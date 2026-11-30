@@ -53,9 +53,13 @@ class MotorPriceRequest extends FormRequest
                 'integer',
                 'min:2000',
                 'max:2100',
-                Rule::unique(MotorPrice::class, 'tahun_produksi')
-                    ->where(fn ($q) => $q->where('item_code', $itemCode))
-                    ->ignore($id),
+                ...($isUpdate
+                    ? [
+                        Rule::unique(MotorPrice::class, 'tahun_produksi')
+                            ->where(fn ($q) => $q->where('item_code', $itemCode)->where('status', true))
+                            ->ignore($id),
+                    ]
+                    : []),
             ],
             'harga_kosong'   => [...$reqRule, 'numeric', 'min:0'],
             'bbn_tnkb_hitam' => [...$reqRule, 'numeric', 'min:0'],

@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Http\Responses\MotorUnitResponse;
 use App\Models\Dealer;
 use App\Models\Motor;
+use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -42,9 +43,20 @@ class MotorUnitRequest extends FormRequest
         $isUpdate = $this->isMethod('put') || $this->isMethod('patch');
         $id       = $this->route('id') ?? $this->route('motor_unit');
         $reqRule  = $isUpdate ? ['sometimes', 'required'] : ['required'];
+        $itemCode = $this->input('item_code');
+
+        if ($isUpdate && !$itemCode && $id) {
+            $itemCode = MotorUnit::where('id', $id)->value('item_code');
+        }
 
         return [
             'item_code'      => [...$reqRule, 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
+            'motor_price_id' => [
+                ...$reqRule,
+                'integer',
+                Rule::exists(MotorPrice::class, 'id')
+                    ->where(fn ($q) => $q->where('item_code', $itemCode)->where('status', true)),
+            ],
             // 'dealer_id'      => [...$reqRule, 'integer', Rule::exists(Dealer::class, 'id')],
             'dealer_id'      => ['nullable', 'integer', Rule::exists(Dealer::class, 'id')],
             'nomor_rangka' => [
@@ -85,6 +97,9 @@ class MotorUnitRequest extends FormRequest
             'item_code.required'     => 'Kode item motor wajib diisi.',
             'item_code.max'          => 'Kode item motor maksimal 6 karakter.',
             'item_code.exists'       => 'Kode item motor tidak ditemukan di master motor.',
+            'motor_price_id.required' => 'ID master harga wajib diisi (unit tidak dapat dibuat jika harga belum tersedia).',
+            'motor_price_id.integer'  => 'ID master harga harus berupa angka.',
+            'motor_price_id.exists'   => 'Master harga aktif untuk kode item ini tidak ditemukan atau sudah non-aktif.',
             // 'dealer_id.required'     => 'Dealer wajib dipilih.',
             'dealer_id.integer'      => 'ID dealer harus berupa angka.',
             'dealer_id.exists'       => 'Data dealer tidak ditemukan.',

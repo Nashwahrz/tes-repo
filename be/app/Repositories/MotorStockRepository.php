@@ -53,15 +53,22 @@ class MotorStockRepository
      */
     public function findById(int|string $id, bool $withUnits = false): ?MotorStock
     {
-        $relations = ['motor', 'dealer'];
-        if ($withUnits) {
-            $relations['units'] = fn ($q) => $q->with('tempMotor.dikunciOleh:id,name,email')->latest('id');
-        }
-
-        $query = MotorStock::query()->with($relations);
+        $query = MotorStock::query()->with(['motor', 'dealer']);
         $this->applyDealerScope($query);
 
-        return $query->find($id);
+        /** @var MotorStock|null $stock */
+        $stock = $query->find($id);
+
+        if ($stock && $withUnits) {
+            $units = $stock->unitsQuery()
+                ->with(['motorPrice', 'tempMotor.dikunciOleh:id,name,email'])
+                ->latest('id')
+                ->get();
+
+            $stock->setRelation('units', $units);
+        }
+
+        return $stock;
     }
 
     /**

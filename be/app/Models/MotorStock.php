@@ -39,9 +39,20 @@ class MotorStock extends Model
         return $this->belongsTo(Motor::class, 'item_code', 'item_code');
     }
 
-    public function units(): HasMany
+    /**
+     * Query unit fisik motor milik baris stok ini (berdasarkan dealer_id + item_code).
+     */
+    public function unitsQuery()
     {
-        return $this->hasMany(MotorUnit::class, 'motor_stock_id');
+        $query = MotorUnit::query()->where('item_code', $this->item_code);
+
+        if ($this->dealer_id === null) {
+            $query->whereNull('dealer_id');
+        } else {
+            $query->where('dealer_id', $this->dealer_id);
+        }
+
+        return $query;
     }
 
     /**
@@ -49,9 +60,9 @@ class MotorStock extends Model
      */
     public function syncFromUnits(): self
     {
-        $tersedia    = $this->units()->where('status', MotorUnit::STATUS_AVAILABLE)->count();
-        $dalamProses = $this->units()->where('status', MotorUnit::STATUS_RESERVED)->count();
-        $terjual     = $this->units()->where('status', MotorUnit::STATUS_SOLD)->count();
+        $tersedia    = $this->unitsQuery()->where('status', MotorUnit::STATUS_AVAILABLE)->count();
+        $dalamProses = $this->unitsQuery()->where('status', MotorUnit::STATUS_RESERVED)->count();
+        $terjual     = $this->unitsQuery()->where('status', MotorUnit::STATUS_SOLD)->count();
         $gudang      = $tersedia + $dalamProses;
 
         $this->update([

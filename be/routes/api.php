@@ -253,6 +253,7 @@ use Illuminate\Support\Facades\Route;
             Route::post('/{id}/lock', [MotorUnitController::class, 'lock'])->middleware('permission:motors.ubah,motor-stocks.ubah,motor-units.ubah');
             Route::post('/{id}/unlock', [MotorUnitController::class, 'unlock'])->middleware('permission:motors.ubah,motor-stocks.ubah,motor-units.ubah');
             Route::get('/{id}/movements', [MotorUnitController::class, 'movements'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
+            Route::get('/{id}/price', [MotorUnitController::class, 'price'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
         });
         Route::prefix('motor-prices')->group(function () {
             Route::get('/', [MotorPriceController::class, 'index'])->middleware('permission:motors.lihat,motor-prices.lihat');

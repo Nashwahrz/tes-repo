@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Dealer;
 use App\Models\Motor;
+use App\Models\MotorPrice;
 use App\Models\MotorStock;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
@@ -32,6 +33,18 @@ class MotorUnitSeeder extends Seeder
             ->pluck('id')
             ->flip();
 
+        $activePricesById = MotorPrice::query()
+            ->where('status', true)
+            ->get(['id', 'item_code'])
+            ->keyBy('id');
+
+        $activePriceIdByItem = MotorPrice::query()
+            ->where('status', true)
+            ->orderByDesc('tahun_produksi')
+            ->get(['id', 'item_code'])
+            ->unique('item_code')
+            ->pluck('id', 'item_code');
+
         $actorId = User::query()->value('id');
 
         $reader = IOFactory::createReaderForFile($path);
@@ -46,6 +59,8 @@ class MotorUnitSeeder extends Seeder
             $sheetRows,
             $validItemCodes,
             $validDealerIds,
+            $activePricesById,
+            $activePriceIdByItem,
             $actorId,
             &$seededCount,
             &$skippedCount,
@@ -54,11 +69,12 @@ class MotorUnitSeeder extends Seeder
             foreach ($sheetRows as $i => $cols) {
                 $dealerId     = $this->clean($cols[0] ?? '');
                 $itemCode     = strtoupper($this->clean($cols[1] ?? ''));
-                $nomorRangka  = strtoupper($this->clean($cols[2] ?? ''));
-                $nomorMesin   = strtoupper($this->clean($cols[3] ?? ''));
-                $status       = strtoupper($this->clean($cols[4] ?? 'AVAILABLE'));
+                $motorPriceId = $this->clean($cols[2] ?? '');
+                $nomorRangka  = strtoupper($this->clean($cols[3] ?? ''));
+                $nomorMesin   = strtoupper($this->clean($cols[4] ?? ''));
+                $status       = strtoupper($this->clean($cols[5] ?? 'AVAILABLE'));
 
-                if ($dealerId === '' && $itemCode === '' && $nomorRangka === '' && $nomorMesin === '') {
+                if ($dealerId === '' && $itemCode === '' && $motorPriceId === '' && $nomorRangka === '' && $nomorMesin === '') {
                     continue;
                 }
 
@@ -86,8 +102,33 @@ class MotorUnitSeeder extends Seeder
                     continue;
                 }
 
-                // Lewati jika nomor rangka atau nomor mesin sudah ada
-                if (MotorUnit::query()->where('nomor_rangka', $nomorRangka)->orWhere('nomor_mesin', $nomorMesin)->exists()) {
+                // Validasi motor_price_id wajib ada & aktif untuk item_code ini (Opsi A)
+                $priceIdInt = is_numeric($motorPriceId) ? (int) $motorPriceId : null;
+                if ($priceIdInt !== null) {
+                    $matchedPrice = $activePricesById->get($priceIdInt);
+                    if (! $matchedPrice || strtoupper($matchedPrice->item_code) !== $itemCode) {
+                        $priceIdInt = $activePriceIdByItem->get($itemCode);
+                    }
+                } else {
+                    $priceIdInt = $activePriceIdByItem->get($itemCode);
+                }
+
+                if ($priceIdInt === null) {
+                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (harga aktif untuk item_code '{$itemCode}' masih null).");
+                    $skippedCount++;
+                    continue;
+                }
+
+                // Lewati jika nomor rangka atau nomor mesin sudah ada (isi motor_price_id jika masih null)
+                $existingUnit = MotorUnit::query()
+                    ->where('nomor_rangka', $nomorRangka)
+                    ->orWhere('nomor_mesin', $nomorMesin)
+                    ->first();
+
+                if ($existingUnit) {
+                    if ($existingUnit->motor_price_id === null) {
+                        $existingUnit->update(['motor_price_id' => $priceIdInt]);
+                    }
                     continue;
                 }
 
@@ -99,9 +140,9 @@ class MotorUnitSeeder extends Seeder
                 $unitStatus = $status !== '' ? $status : MotorUnit::STATUS_AVAILABLE;
 
                 $unit = MotorUnit::query()->create([
-                    'motor_stock_id' => $stock->id,
                     'dealer_id'      => $dealerIdInt,
                     'item_code'      => $itemCode,
+                    'motor_price_id' => $priceIdInt,
                     'nomor_rangka'   => $nomorRangka,
                     'nomor_mesin'    => $nomorMesin,
                     'status'         => $unitStatus,
