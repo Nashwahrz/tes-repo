@@ -3,13 +3,16 @@ import {
   getMotorUnitsPage,
   getDealers,
   errorMessage,
-} from '../../../../api/authServices';
-import Toast from '../../../../shared/components/Toast';
-import Loading from '../../../../shared/components/Loading';
-import Pager from '../../../../shared/components/Pager';
-import IconButton from '../../../../shared/components/IconButton';
-import DetailModal from '../../../../shared/components/DetailModal';
+  importMotorUnits,
+} from '../../../api/authServices';
+import Toast from '../../../shared/components/Toast';
+import Loading from '../../../shared/components/Loading';
+import Pager from '../../../shared/components/Pager';
+import IconButton from '../../../shared/components/IconButton';
+import MotorUnitDetailModal from '../modals/MotorUnitDetailModal';
 import MotorUnitFormModal from '../modals/MotorUnitFormModal';
+import ImportModal from '../../../shared/components/ImportModal';
+import { formatRp } from '../utils/formatters';
 
 const STATUS_STYLES = {
   AVAILABLE:  { label: 'Tersedia',          bg: '#ecfdf3', color: '#067647', border: '#abefc6' }, // hijau
@@ -28,7 +31,7 @@ const STATUS_OPTIONS = [
   { value: 'DAMAGED', label: 'Rusak' },
 ];
 
-export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
+export default function MotorUnitTab({ can = { create: true, import: true }, dealers = [] }) {
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
   const [page, setPage] = useState(1);
@@ -40,6 +43,7 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [detailRow, setDetailRow] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [recentId, setRecentId] = useState(null);
 
@@ -118,6 +122,23 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
           </svg>
           Motor Unit
         </h3>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        {can.import && (
+            <button
+              id="btn-motor-unit-import"
+              data-testid="button-import-motor-unit"
+              className="dash-btn outline"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setImportOpen(true)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Import Excel</span>
+            </button>
+          )}
         {can.create && (
           <button
             id="btn-unit-motor-create"
@@ -132,6 +153,7 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
             <span>Create Unit Motor</span>
           </button>
         )}
+        </div>
       </div>
       <p className="dash-card-desc">Daftar unit fisik motor berdasarkan nomor rangka, nomor mesin, dealer, dan status unit.</p>
 
@@ -197,12 +219,16 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
                   <th>Motor</th>
                   <th>No. Rangka / Mesin</th>
                   <th>Dealer</th>
+                  <th>Harga Dasar</th>
+                  <th>Harga BBN</th>
                   <th>Status</th>
                   <th className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((u, index) => (
+                {rows.map((u, index) => {
+                  const priceObj = u.motor_price ?? u.motor_prices?.[0];
+                  return (
                   <tr
                     key={u.id}
                     style={u.id === recentId ? { background: '#f0fdf4', transition: 'background 0.3s ease' } : undefined}
@@ -239,6 +265,13 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
                       <div className="acc-muted" style={{ fontSize: '0.85em' }}>Mesin: {u.nomor_mesin}</div>
                     </td>
                     <td>{u.dealer?.dealer_name || '-'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {priceObj?.harga_kosong != null ? formatRp(priceObj.harga_kosong) : '-'}
+                    </td>
+                    <td>
+                      <div className="acc-muted" style={{ fontSize: '0.85em' }}>BBN Hitam: {priceObj?.bbn_tnkb_hitam != null ? formatRp(priceObj.bbn_tnkb_hitam) : '-'}</div>
+                      <div className="acc-muted" style={{ fontSize: '0.85em' }}>BBN Merah: {priceObj?.bbn_tnkb_merah != null ? formatRp(priceObj.bbn_tnkb_merah) : '-'}</div>
+                    </td>
                     <td>{renderStatus(u.status)}</td>
                     <td className="col-aksi">
                       <div className="dash-actions">
@@ -252,7 +285,8 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -268,19 +302,8 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
       )}
 
       {detailRow && (
-        <DetailModal
-          title="Detail Motor Unit"
-          items={[
-            ['Nama Pasar', detailRow.motor?.market_name || '-'],
-            ['Nomor Rangka', detailRow.nomor_rangka],
-            ['Nomor Mesin', detailRow.nomor_mesin],
-            ['Kode Item', detailRow.item_code],
-            ['Tipe / Warna', detailRow.motor ? `${detailRow.motor.type_code} - ${detailRow.motor.color_description}` : '-'],
-            ['Dealer', detailRow.dealer?.dealer_name || '-'],
-            ['Status', STATUS_STYLES[detailRow.status]?.label ?? detailRow.status],
-            ...(detailRow.dikunci_oleh ? [['Dikunci Oleh', detailRow.dikunci_oleh?.name || detailRow.dikunciOleh?.name || '-']] : []),
-            ...(detailRow.tanggal_terjual ? [['Tanggal Terjual', detailRow.tanggal_terjual]] : []),
-          ]}
+        <MotorUnitDetailModal
+          unit={detailRow}
           onClose={() => setDetailRow(null)}
         />
       )}
@@ -303,6 +326,21 @@ export default function MotorUnitTab({ can = { create: true }, dealers = [] }) {
             fetchUnits(1, '', '', '');
           }}
           onClose={() => setCreateOpen(false)}
+        />
+      )}
+      {importOpen && (
+        <ImportModal
+          title="Import Unit Motor"
+          description="Pilih berkas Excel dari komputer Anda. Mendukung format .xlsx atau .xls dengan ukuran maksimal 2MB."
+          allowedExtensions={['xlsx', 'xls']}
+          maxSizeBytes={2 * 1024 * 1024}
+          onImport={importMotorUnits}
+          onSuccess={(res) => {
+            setSuccess(res?.message || 'Master unit motor berhasil diimpor.');
+            setPage(1);
+            fetchUnits(1, query, status, dealerId);
+          }}
+          onClose={() => setImportOpen(false)}
         />
       )}
     </div>

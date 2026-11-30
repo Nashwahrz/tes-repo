@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { createMotorPrice, errorMessage } from '../../../../api/authServices';
-import Modal from '../../../../shared/components/Modal';
-import { Spin } from '../../../../shared/components/Loading';
-import MotorSelect from '../MotorSelect';
-import { formatRp, formatThousands } from '../../utils/formatters';
+import { createMotorPrice, errorMessage } from '../../../api/authServices';
+import Modal from '../../../shared/components/Modal';
+import { Spin } from '../../../shared/components/Loading';
+import MotorPriceSelect from '../components/MotorPriceSelect';
+import { formatRp, formatThousands } from '../utils/formatters';
 
 const EMPTY_FORM = {
   item_code: '',
-  tahun_produksi: String(new Date().getFullYear()),
+  tahun_produksi: '',
   harga_kosong: '',
   bbn_tnkb_hitam: '',
   bbn_tnkb_merah: '',
@@ -41,11 +41,6 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
   const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-
-  const setField = (key) => (e) => {
-    setForm((prev) => ({ ...prev, [key]: e.target.value }));
-    setTouched((prev) => ({ ...prev, [key]: true }));
-  };
 
   const setCurrencyField = (key) => (e) => {
     const digits = e.target.value.replace(/\D/g, '');
@@ -93,7 +88,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
   return (
     <Modal onClose={saving ? undefined : onClose} dismissOnBackdrop={!saving}>
       <div className="dash-modal-head">
-        <h3>Tambah Harga Motor</h3>
+        <h3>Pembaruan Harga Motor</h3>
         {!saving && (
           <button
             type="button"
@@ -116,49 +111,41 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
       )}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
-        <MotorSelect
+        <MotorPriceSelect
           id="price-item-code"
           value={form.item_code}
           error={touched.item_code ? errors.item_code : ''}
-          onChange={(itemCode) => {
-            setForm((prev) => ({ ...prev, item_code: itemCode }));
+          onChange={(itemCode, priceObj) => {
+            if (priceObj) {
+              setForm({
+                item_code: priceObj.item_code,
+                tahun_produksi: String(priceObj.tahun_produksi ?? ''),
+                harga_kosong: String(Math.round(Number(priceObj.harga_kosong) || 0)),
+                bbn_tnkb_hitam: String(Math.round(Number(priceObj.bbn_tnkb_hitam) || 0)),
+                bbn_tnkb_merah: String(Math.round(Number(priceObj.bbn_tnkb_merah) || 0)),
+              });
+            } else {
+              setForm(EMPTY_FORM);
+            }
             setTouched((prev) => ({ ...prev, item_code: true }));
           }}
           onError={setFormError}
         />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
-          <div className={`dash-field ${touched.tahun_produksi && errors.tahun_produksi ? 'has-error' : ''}`}>
-            <label htmlFor="price-tahun">
-              Tahun Produksi <span style={{ color: '#ef4444' }}>*</span>
-            </label>
-            <input
-              id="price-tahun"
-              type="number"
-              min="2000"
-              max="2100"
-              className={`dash-input ${touched.tahun_produksi && errors.tahun_produksi ? 'dash-input-error' : ''}`}
-              value={form.tahun_produksi}
-              onChange={setField('tahun_produksi')}
-            />
-            {touched.tahun_produksi && errors.tahun_produksi && <p className="dash-field-error">{errors.tahun_produksi}</p>}
-          </div>
-
-          <div className={`dash-field ${touched.harga_kosong && errors.harga_kosong ? 'has-error' : ''}`}>
-            <label htmlFor="price-kosong">
-              Harga Kosong (Tanpa BBN) <span style={{ color: '#ef4444' }}>*</span>
-            </label>
-            <input
-              id="price-kosong"
-              type="text"
-              inputMode="numeric"
-              className={`dash-input ${touched.harga_kosong && errors.harga_kosong ? 'dash-input-error' : ''}`}
-              value={formatThousands(form.harga_kosong)}
-              onChange={setCurrencyField('harga_kosong')}
-              placeholder="Contoh: 18.000.000"
-            />
-            {touched.harga_kosong && errors.harga_kosong && <p className="dash-field-error">{errors.harga_kosong}</p>}
-          </div>
+        <div className={`dash-field ${touched.harga_kosong && errors.harga_kosong ? 'has-error' : ''}`}>
+          <label htmlFor="price-kosong">
+            Harga Kosong (Tanpa BBN) <span style={{ color: '#ef4444' }}>*</span>
+          </label>
+          <input
+            id="price-kosong"
+            type="text"
+            inputMode="numeric"
+            className={`dash-input ${touched.harga_kosong && errors.harga_kosong ? 'dash-input-error' : ''}`}
+            value={formatThousands(form.harga_kosong)}
+            onChange={setCurrencyField('harga_kosong')}
+            placeholder="Contoh: 18.000.000"
+          />
+          {touched.harga_kosong && errors.harga_kosong && <p className="dash-field-error">{errors.harga_kosong}</p>}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import MotorCatalogTab from './tabs/MotorCatalogTab';
-import MotorUnitTab from './tabs/MotorUnitTab';
-import MotorPriceTab from './tabs/MotorPriceTab';
+import MotorCatalogTab from '../tabs/MotorCatalogTab';
+import MotorUnitTab from '../tabs/MotorUnitTab';
+import MotorPriceTab from '../tabs/MotorPriceTab';
 
 const TABS = {
   'daftar-motor': { label: 'Daftar Motor' },
-  'motor-unit': { label: 'Motor Unit' },
   'harga-motor': { label: 'Harga Motor' },
+  'motor-unit': { label: 'Motor Unit' },
 };
 
 export default function MotorPanel({
@@ -20,8 +20,8 @@ export default function MotorPanel({
 
   const tabs = [
     ...(lihatMotor ? ['daftar-motor'] : []),
-    ...(lihatUnit ? ['motor-unit'] : []),
     ...(lihatPrice ? ['harga-motor'] : []),
+    ...(lihatUnit ? ['motor-unit'] : []),
   ];
 
   const [tab, setTab] = useState(tabs[0] ?? 'daftar-motor');
@@ -52,10 +52,6 @@ export default function MotorPanel({
       {activeTab === 'daftar-motor' && (
         <MotorCatalogTab can={{ import: can.import, export: can.export }} />
       )}
-
-      {activeTab === 'motor-unit' && (
-        <MotorUnitTab can={{ create: createUnit }} dealers={dealers} />
-      )}
       {activeTab === 'harga-motor' && (
         <MotorPriceTab
           can={{
@@ -64,6 +60,9 @@ export default function MotorPanel({
             ubah: can.updatePrice ?? true,
           }}
         />
+      )}
+      {activeTab === 'motor-unit' && (
+        <MotorUnitTab can={{ import: can.import,create: createUnit }} dealers={dealers} />
       )}
     </div>
   );

@@ -4,13 +4,13 @@ import {
   importMotors,
   exportMotors,
   errorMessage,
-} from '../../../../api/authServices';
-import Toast from '../../../../shared/components/Toast';
-import Loading from '../../../../shared/components/Loading';
-import Pager from '../../../../shared/components/Pager';
-import IconButton from '../../../../shared/components/IconButton';
-import ImportModal from '../../../../shared/components/ImportModal';
-import DetailModal from '../../../../shared/components/DetailModal';
+} from '../../../api/authServices';
+import Toast from '../../../shared/components/Toast';
+import Loading from '../../../shared/components/Loading';
+import Pager from '../../../shared/components/Pager';
+import IconButton from '../../../shared/components/IconButton';
+import ImportModal from '../../../shared/components/ImportModal';
+import DetailModal from '../../../shared/components/DetailModal';
 
 export default function MotorCatalogTab({ can = { import: true, export: true } }) {
   const [rows, setRows] = useState([]);
