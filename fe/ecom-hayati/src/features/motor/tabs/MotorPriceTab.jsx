@@ -1,7 +1,9 @@
+// src/features/motor/components/MotorPriceTab.jsx
 import { useEffect, useState } from 'react';
 import {
   getMotorPricesPage,
   setMotorPriceStatus,
+  importMotorPrice,
   errorMessage,
 } from '../../../api/authServices';
 import Toast from '../../../shared/components/Toast';
@@ -11,10 +13,9 @@ import IconButton from '../../../shared/components/IconButton';
 import Switch from '../../../shared/components/Switch';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import DetailModal from '../../../shared/components/DetailModal';
-import MotorPriceFormModal from './MotorPriceFormModal';
-
-const formatRp = (val) =>
-  `Rp ${new Intl.NumberFormat('id-ID').format(Number(val) || 0)}`;
+import MotorPriceFormModal from '../modals/MotorPriceFormModal';
+import { formatRp } from '../utils/formatters';
+import ImportModal from '../../../shared/components/ImportModal';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Semua Status' },
@@ -24,7 +25,7 @@ const STATUS_OPTIONS = [
 
 const isAktif = (val) => String(val).toLowerCase() === 'aktif';
 
-export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
+export default function MotorPriceTab({ can = { import: true, create: true, ubah: true } }) {
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
   const [page, setPage] = useState(1);
@@ -35,7 +36,8 @@ export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
   const [success, setSuccess] = useState('');
   const [detailRow, setDetailRow] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
-
+  const [recentId, setRecentId] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [toToggle, setToToggle] = useState(null);
   const [toggling, setToggling] = useState(false);
 
@@ -101,20 +103,41 @@ export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
           </svg>
           Harga Motor
         </h3>
-        {can.create && (
-          <button
-            id="btn-motor-price-create"
-            data-testid="button-motor-price-create"
-            className="dash-btn solid"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            onClick={() => setCreateOpen(true)}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span>Create Harga Motor</span>
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {can.import && (
+            <button
+              id="btn-motor-price-import"
+              data-testid="button-import-price-motor"
+              className="dash-btn outline"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setImportOpen(true)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Import Excel</span>
+            </button>
+          )}
+          {can.create && (
+            <button
+              id="btn-motor-price-create"
+              data-testid="button-motor-price-create"
+              className="dash-btn solid"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setCreateOpen(true)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+                <path d="m21 16-4 4-4-4" />
+                <path d="M17 20V4" />
+                <path d="m3 8 4-4 4 4" />
+                <path d="M7 4v16" />
+              </svg>
+              <span>Perubahan Harga Motor</span>
+            </button>
+          )}
+        </div>
       </div>
       <p className="dash-card-desc">Daftar master harga motor: harga kosong, BBN TNKB, dan harga OTR (Hitam & Merah).</p>
 
@@ -173,12 +196,33 @@ export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
               </thead>
               <tbody>
                 {rows.map((p, index) => (
-                  <tr key={p.id}>
+                  <tr
+                    key={p.id}
+                    style={p.id === recentId ? { background: '#f0fdf4', transition: 'background 0.3s ease' } : undefined}
+                  >
                     <td style={{ textAlign: 'center' }} className="acc-muted">
                       {((meta.page || 1) - 1) * (meta.perPage || 10) + index + 1}
                     </td>
                     <td>
-                      <strong className="dash-cell-name">{p.motor?.market_name || p.item_code}</strong>
+                      <div>
+                        <strong className="dash-cell-name">{p.motor?.market_name || p.item_code}</strong>
+                        {p.id === recentId && (
+                          <span
+                            style={{
+                              marginLeft: 6,
+                              padding: '1px 6px',
+                              fontSize: '0.72em',
+                              fontWeight: 700,
+                              borderRadius: 4,
+                              background: '#16a34a',
+                              color: '#fff',
+                              verticalAlign: 'middle',
+                            }}
+                          >
+                            Baru
+                          </span>
+                        )}
+                      </div>
                       <div className="acc-muted" style={{ fontSize: '0.85em' }}>
                         {p.item_code} {p.motor ? `· ${p.motor.type_code} · ${p.motor.color_description}` : ''}
                       </div>
@@ -248,9 +292,17 @@ export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
       {createOpen && (
         <MotorPriceFormModal
           onSuccess={(res) => {
-            setSuccess(res?.message || 'Harga motor baru berhasil diinput ke sistem.');
+            const created = res?.data;
+            setRecentId(created?.id ?? null);
+            setSuccess(
+              created?.item_code
+                ? `Harga motor ${created.item_code} (${created.tahun_produksi}) berhasil ditambahkan.`
+                : (res?.message || 'Harga motor baru berhasil diinput ke sistem.'),
+            );
+            setQuery('');
+            setStatus('');
             setPage(1);
-            fetchPrices(1, query, status);
+            fetchPrices(1, '', '');
           }}
           onClose={() => setCreateOpen(false)}
         />
@@ -268,6 +320,21 @@ export default function MotorPriceTab({ can = { create: true, ubah: true } }) {
             <strong>{toToggle.item_code} ({toToggle.tahun_produksi})</strong>?
           </p>
         </ConfirmModal>
+      )}
+      {importOpen && (
+        <ImportModal
+          title="Import Harga Motor"
+          description="Pilih berkas Excel dari komputer Anda. Mendukung format .xlsx atau .xls dengan ukuran maksimal 2MB."
+          allowedExtensions={['xlsx', 'xls']}
+          maxSizeBytes={2 * 1024 * 1024}
+          onImport={importMotorPrice}
+          onSuccess={(res) => {
+            setSuccess(res?.message || 'Master harga motor berhasil diimpor.');
+            setPage(1);
+            fetchPrices(1, query, status);
+          }}
+          onClose={() => setImportOpen(false)}
+        />
       )}
     </div>
   );

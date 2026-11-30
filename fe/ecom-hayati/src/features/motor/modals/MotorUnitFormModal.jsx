@@ -3,10 +3,10 @@ import {
   createMotorUnit,
   getDealers,
   errorMessage,
-} from '../../../../api/authServices';
-import Modal from '../../../../shared/components/Modal';
-import Loading, { Spin } from '../../../../shared/components/Loading';
-import MotorSelect from '../MotorSelect';
+} from '../../../api/authServices';
+import Modal from '../../../shared/components/Modal';
+import Loading, { Spin } from '../../../shared/components/Loading';
+import MotorSelect from '../components/MotorSelect';
 
 const EMPTY_FORM = {
   item_code: '',
