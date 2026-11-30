@@ -10,6 +10,7 @@ use App\Repositories\MotorPriceRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 class MotorPriceController extends Controller
@@ -23,6 +24,31 @@ class MotorPriceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $status = null;
+        if ($request->has('status') && $request->query('status') !== '') {
+            $rawStatus = strtolower(trim((string) $request->query('status')));
+            if (in_array($rawStatus, ['aktif', '1', 'true'], true)) {
+                $status = true;
+            } elseif (in_array($rawStatus, ['0', 'false'], true)) {
+                $status = false;
+            }
+        }
+
+        return $this->listByStatus($request, $status, 'Data master harga motor berhasil diambil.');
+    }
+
+    public function active(Request $request): JsonResponse
+    {
+        return $this->listByStatus($request, true, 'Data master harga motor aktif berhasil diambil.');
+    }
+
+    public function inactive(Request $request): JsonResponse
+    {
+        return $this->listByStatus($request, false, 'Data master harga motor tidak aktif berhasil diambil.');
+    }
+
+    private function listByStatus(Request $request, ?bool $status, string $message): JsonResponse
+    {
         try {
             $request->integer('page', 1);
             $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
@@ -30,20 +56,10 @@ class MotorPriceController extends Controller
             $search        = $request->query('search');
             $tahunProduksi = $request->query('tahun_produksi') ? (int) $request->query('tahun_produksi') : null;
             $itemCode      = $request->query('item_code');
-            $status        = null;
-
-            if ($request->has('status') && $request->query('status') !== '') {
-                $rawStatus = strtolower(trim((string) $request->query('status')));
-                if (in_array($rawStatus, ['aktif', '1', 'true'], true)) {
-                    $status = true;
-                } elseif (in_array($rawStatus, ['non-aktif', 'nonaktif', '0', 'false'], true)) {
-                    $status = false;
-                }
-            }
 
             $prices = $this->repository->index($perPage, $search, $tahunProduksi, $itemCode, $status);
 
-            return $this->response->list($prices);
+            return $this->response->list($prices, $message);
         } catch (Throwable $e) {
             Log::error('Gagal mengambil daftar master harga motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
@@ -68,6 +84,10 @@ class MotorPriceController extends Controller
                 : 'Master harga motor berhasil ditambahkan.';
 
             return $this->response->success($price->load('motor'), $message);
+        } catch (RuntimeException $e) {
+            return $this->response->validationError([
+                'tahun_produksi' => [$e->getMessage()],
+            ]);
         } catch (Throwable $e) {
             Log::error('Gagal menambahkan master harga motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),

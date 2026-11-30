@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use RuntimeException;
 
 class MotorPriceRepository
 {
@@ -79,13 +80,27 @@ class MotorPriceRepository
 
             $oldActiveIds = [];
             if ($isActive) {
-                $oldActiveIds = MotorPrice::query()
+                $existingActives = MotorPrice::query()
                     ->where('item_code', $itemCode)
                     ->where('tahun_produksi', $tahunProduksi)
                     ->where('status', true)
                     ->lockForUpdate()
-                    ->pluck('id')
-                    ->all();
+                    ->get();
+
+                $firstActive = $existingActives->first();
+                if (
+                    $firstActive
+                    && $this->isSamePriceValues(
+                        $firstActive,
+                        (float) $data['harga_kosong'],
+                        (float) $data['bbn_tnkb_hitam'],
+                        (float) $data['bbn_tnkb_merah']
+                    )
+                ) {
+                    throw new RuntimeException('Master harga untuk kode item dan tahun produksi ini sudah terdaftar dengan nominal yang sama.');
+                }
+
+                $oldActiveIds = $existingActives->pluck('id')->all();
 
                 if (! empty($oldActiveIds)) {
                     MotorPrice::query()
@@ -304,6 +319,21 @@ class MotorPriceRepository
                     continue;
                 }
 
+                if ($statusBool) {
+                    $existingActive = $this->findByItemAndYear($itemCode, (int) $tahunProduksi);
+                    if (
+                        $existingActive
+                        && $this->isSamePriceValues(
+                            $existingActive,
+                            (float) $hargaKosong,
+                            (float) $bbnTnkbHitam,
+                            (float) $bbnTnkbMerah
+                        )
+                    ) {
+                        continue;
+                    }
+                }
+
                 $price = $this->create([
                     'item_code'      => $itemCode,
                     'tahun_produksi' => (int) $tahunProduksi,
@@ -324,6 +354,17 @@ class MotorPriceRepository
                 'imported' => $imported,
             ];
         });
+    }
+
+    private function isSamePriceValues(
+        MotorPrice $existing,
+        float $hargaKosong,
+        float $bbnHitam,
+        float $bbnMerah
+    ): bool {
+        return round((float) $existing->harga_kosong, 2) === round($hargaKosong, 2)
+            && round((float) $existing->bbn_tnkb_hitam, 2) === round($bbnHitam, 2)
+            && round((float) $existing->bbn_tnkb_merah, 2) === round($bbnMerah, 2);
     }
 
     private function cleanNumber(mixed $val): string|float|int

@@ -257,6 +257,8 @@ use Illuminate\Support\Facades\Route;
         });
         Route::prefix('motor-prices')->group(function () {
             Route::get('/', [MotorPriceController::class, 'index'])->middleware('permission:motors.lihat,motor-prices.lihat');
+            Route::get('/aktif', [MotorPriceController::class, 'active'])->middleware('permission:motors.lihat,motor-prices.lihat');
+            Route::get('/nonaktif', [MotorPriceController::class, 'inactive'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::post('/', [MotorPriceController::class, 'store'])->middleware('permission:motors.tambah,motor-prices.tambah');
             Route::post('/import', [MotorPriceController::class, 'import'])->middleware('permission:motors.tambah,motor-prices.tambah');
             Route::get('/{id}', [MotorPriceController::class, 'show'])->middleware('permission:motors.lihat,motor-prices.lihat');
