@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Enums\RoleEnum;
+use App\Models\MotorStock;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -23,8 +24,8 @@ class MotorUnitRepository
     ): LengthAwarePaginator {
         $query = MotorUnit::query()
             ->with([
-                'stock',
                 'motor:id,item_code,type_code,type_description,color_code,color_description,market_name,class',
+                'motorPrice',
                 'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'),
                 'dealer:id,dealer_name,address',
                 'tempMotor.dikunciOleh:id,name,email',
@@ -37,7 +38,17 @@ class MotorUnitRepository
         }
 
         if ($stockId !== null && $stockId > 0) {
-            $query->where('motor_stock_id', $stockId);
+            $stock = MotorStock::query()->find($stockId);
+            if ($stock) {
+                $query->where('item_code', $stock->item_code);
+                if ($stock->dealer_id === null) {
+                    $query->whereNull('dealer_id');
+                } else {
+                    $query->where('dealer_id', $stock->dealer_id);
+                }
+            } else {
+                $query->where('id', 0);
+            }
         }
 
         if ($status !== null && $status !== '') {
@@ -69,8 +80,8 @@ class MotorUnitRepository
     public function findById(int|string $id, bool $withMovements = false): ?MotorUnit
     {
         $relations = [
-            'stock',
             'motor',
+            'motorPrice',
             'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'),
             'dealer',
             'tempMotor.dikunciOleh:id,name,email',
@@ -92,7 +103,7 @@ class MotorUnitRepository
     public function findByNomorRangka(string $nomorRangka): ?MotorUnit
     {
         return MotorUnit::query()
-            ->with(['stock', 'motor', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
+            ->with(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
             ->where('nomor_rangka', strtoupper(trim($nomorRangka)))
             ->first();
     }
@@ -103,7 +114,7 @@ class MotorUnitRepository
     public function findByNomorMesin(string $nomorMesin): ?MotorUnit
     {
         return MotorUnit::query()
-            ->with(['stock', 'motor', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
+            ->with(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
             ->where('nomor_mesin', strtoupper(trim($nomorMesin)))
             ->first();
     }

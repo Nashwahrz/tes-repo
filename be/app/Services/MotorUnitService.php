@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\RoleEnum;
 use App\Models\Dealer;
 use App\Models\Motor;
+use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
 use App\Models\TempMotor;
@@ -44,13 +45,28 @@ class MotorUnitService
                 throw new RuntimeException("Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.");
             }
 
+            $priceId = isset($data['motor_price_id']) && $data['motor_price_id'] !== '' ? (int) $data['motor_price_id'] : null;
+            if ($priceId === null) {
+                throw new RuntimeException("Unit dengan nomor rangka {$nomorRangka} dilewati karena ID master harga masih kosong (null).");
+            }
+
+            $price = MotorPrice::query()
+                ->where('id', $priceId)
+                ->where('item_code', $itemCode)
+                ->where('status', true)
+                ->first();
+
+            if (! $price) {
+                throw new RuntimeException("Master harga aktif (ID {$priceId}) untuk kode item {$itemCode} tidak ditemukan atau sudah non-aktif.");
+            }
+
             $dealerId = isset($data['dealer_id']) && $data['dealer_id'] !== '' ? (int) $data['dealer_id'] : null;
             $stock    = $this->stockRepo->findOrCreate($dealerId, $itemCode);
 
             $unit = MotorUnit::query()->create([
-                'motor_stock_id' => $stock->id,
                 'dealer_id'      => $dealerId,
                 'item_code'      => $itemCode,
+                'motor_price_id' => $price->id,
                 'nomor_rangka'   => $nomorRangka,
                 'nomor_mesin'    => $nomorMesin,
                 'status'         => MotorUnit::STATUS_AVAILABLE,
@@ -63,17 +79,18 @@ class MotorUnitService
                 statusAkhir: MotorUnit::STATUS_AVAILABLE,
                 userId: $userId,
                 catatan: $data['catatan'] ?? 'Penerimaan unit fisik motor baru dari AHM',
+                motorStockId: $stock->id,
             );
 
             $stock->syncFromUnits();
 
-            return $unit->fresh(['stock', 'motor', 'motorPrices', 'dealer']);
+            return $unit->fresh(['motor', 'motorPrice', 'motorPrices', 'dealer']);
         });
     }
 
     /**
      * Import data penerimaan unit fisik motor secara massal dari file Excel (.xlsx / .xls).
-     * Format kolom wajib: dealer_id, item_code, nomor_rangka, nomor_mesin
+     * Format kolom wajib: dealer_id, item_code, motor_price_id, nomor_rangka, nomor_mesin
      * Format kolom opsional: catatan
      */
     public function importFromExcel(string $filePath, ?int $userId = null): array
@@ -93,7 +110,7 @@ class MotorUnitService
 
         $header           = array_shift($rows);
         $normalizedHeader = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
-        $expectedHeader   = ['dealer_id', 'item_code', 'nomor_rangka', 'nomor_mesin'];
+        $expectedHeader   = ['dealer_id', 'item_code', 'motor_price_id', 'nomor_rangka', 'nomor_mesin'];
         $actualHeader     = array_values(array_filter($normalizedHeader, fn ($h) => $h !== ''));
 
         if (array_slice($actualHeader, 0, count($expectedHeader)) !== $expectedHeader) {
@@ -111,6 +128,7 @@ class MotorUnitService
             // 'dealer_id'      => ['required', 'integer', Rule::exists(Dealer::class, 'id')],
             'dealer_id'      => ['nullable', 'integer', Rule::exists(Dealer::class, 'id')],
             'item_code'      => ['required', 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
+            'motor_price_id' => ['required', 'integer', Rule::exists(MotorPrice::class, 'id')],
             'nomor_rangka'   => ['required', 'string', 'max:50'],
             'nomor_mesin'    => ['required', 'string', 'max:50'],
             'catatan'        => ['nullable', 'string', 'max:500'],
@@ -123,6 +141,9 @@ class MotorUnitService
             'item_code.required'      => 'Kode item motor wajib diisi.',
             'item_code.max'           => 'Kode item motor maksimal 6 karakter.',
             'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
+            'motor_price_id.required' => 'ID master harga wajib diisi (baris dilewati karena harga masih null).',
+            'motor_price_id.integer'  => 'ID master harga harus berupa angka.',
+            'motor_price_id.exists'   => 'Master harga tidak ditemukan.',
             'nomor_rangka.required'   => 'Nomor rangka wajib diisi.',
             'nomor_rangka.max'        => 'Nomor rangka maksimal 50 karakter.',
             'nomor_mesin.required'    => 'Nomor mesin wajib diisi.',
@@ -152,17 +173,19 @@ class MotorUnitService
 
             $dealerRaw   = trim((string) ($row[$columnMap['dealer_id']] ?? ''));
             $itemCode    = strtoupper(trim((string) ($row[$columnMap['item_code']] ?? '')));
+            $priceRaw    = trim((string) ($row[$columnMap['motor_price_id']] ?? ''));
             $nomorRangka = strtoupper(trim((string) ($row[$columnMap['nomor_rangka']] ?? '')));
             $nomorMesin  = strtoupper(trim((string) ($row[$columnMap['nomor_mesin']] ?? '')));
             $catatanRaw  = isset($columnMap['catatan']) ? trim((string) ($row[$columnMap['catatan']] ?? '')) : '';
 
-            if ($dealerRaw === '' && $itemCode === '' && $nomorRangka === '' && $nomorMesin === '') {
+            if ($dealerRaw === '' && $itemCode === '' && $priceRaw === '' && $nomorRangka === '' && $nomorMesin === '') {
                 continue;
             }
 
             $rowData = [
                 'dealer_id'      => $dealerRaw !== '' ? (is_numeric($dealerRaw) ? (int) $dealerRaw : $dealerRaw) : null,
                 'item_code'      => $itemCode,
+                'motor_price_id' => $priceRaw !== '' ? (is_numeric($priceRaw) ? (int) $priceRaw : $priceRaw) : null,
                 'nomor_rangka'   => $nomorRangka,
                 'nomor_mesin'    => $nomorMesin,
                 'catatan'        => $catatanRaw !== '' ? $catatanRaw : null,
@@ -218,6 +241,25 @@ class MotorUnitService
 
             $updatePayload = [];
 
+            if (array_key_exists('motor_price_id', $data)) {
+                $newPriceId = $data['motor_price_id'] !== null ? (int) $data['motor_price_id'] : null;
+                if ($newPriceId === null) {
+                    throw new RuntimeException('ID master harga tidak boleh dikosongkan.');
+                }
+
+                $validPrice = MotorPrice::query()
+                    ->where('id', $newPriceId)
+                    ->where('item_code', $unit->item_code)
+                    ->where('status', true)
+                    ->exists();
+
+                if (! $validPrice) {
+                    throw new RuntimeException("Master harga aktif (ID {$newPriceId}) untuk kode item {$unit->item_code} tidak ditemukan atau sudah non-aktif.");
+                }
+
+                $updatePayload['motor_price_id'] = $newPriceId;
+            }
+
             if (isset($data['nomor_rangka'])) {
                 $newRangka = strtoupper(trim((string) $data['nomor_rangka']));
                 if ($newRangka !== $unit->nomor_rangka && MotorUnit::query()->where('nomor_rangka', $newRangka)->where('id', '!=', $unit->id)->lockForUpdate()->exists()) {
@@ -251,10 +293,10 @@ class MotorUnitService
 
             if (!empty($updatePayload)) {
                 $unit->update($updatePayload);
-                $unit->stock?->syncFromUnits();
+                $this->syncStockForUnit($unit);
             }
 
-            return $unit->fresh(['stock', 'motor', 'dealer', 'tempMotor.dikunciOleh']);
+            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh']);
         });
     }
 
@@ -304,9 +346,9 @@ class MotorUnitService
                 catatan: $catatan ?? 'Unit dikunci untuk proses penjualan',
             );
 
-            $unit->stock?->syncFromUnits();
+            $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['stock', 'motor', 'dealer', 'tempMotor.dikunciOleh']);
+            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh']);
         });
     }
 
@@ -348,9 +390,9 @@ class MotorUnitService
                 catatan: $catatan ?? 'Kunci unit dilepas kembali ke AVAILABLE',
             );
 
-            $unit->stock?->syncFromUnits();
+            $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['stock', 'motor', 'dealer', 'tempMotor']);
+            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor']);
         });
     }
 
@@ -392,10 +434,15 @@ class MotorUnitService
                 catatan: $catatan ?? 'Penjualan unit selesai (SOLD)',
             );
 
-            $unit->stock?->syncFromUnits();
+            $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['stock', 'motor', 'dealer']);
+            return $unit->fresh(['motor', 'motorPrice', 'dealer']);
         });
+    }
+
+    private function syncStockForUnit(MotorUnit $unit): void
+    {
+        $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code)->syncFromUnits();
     }
 
     private function recordMovement(
@@ -405,10 +452,13 @@ class MotorUnitService
         string $statusAkhir,
         ?int $userId,
         ?string $catatan,
+        ?int $motorStockId = null,
     ): void {
+        $stockId = $motorStockId ?? $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code)->id;
+
         MotorUnitMovement::query()->create([
             'motor_unit_id'    => $unit->id,
-            'motor_stock_id'   => $unit->motor_stock_id,
+            'motor_stock_id'   => $stockId,
             'dealer_id'        => $unit->dealer_id,
             'item_code'        => $unit->item_code,
             'jenis_pergerakan' => $jenisPergerakan,

@@ -220,4 +220,82 @@ class MotorUnitController extends Controller
             return $this->importResponse->serverError('Gagal import unit fisik motor. Silakan coba lagi.');
         }
     }
+
+    /**
+     * Cek harga unit fisik motor (otomatis cocokkan tahun dari nomor rangka atau pilih tahun_produksi & jenis_bbn).
+     */
+    public function price(int $id, Request $request): JsonResponse
+    {
+        try {
+            $unit = $this->repository->findById($id);
+            if (!$unit) {
+                return $this->response->notFound('Unit fisik motor tidak ditemukan.');
+            }
+
+            $tahunProduksi = $request->query('tahun_produksi') ? (int) $request->query('tahun_produksi') : null;
+            $jenisBbn      = $request->query('jenis_bbn') ? strtoupper(trim((string) $request->query('jenis_bbn'))) : null;
+
+            if ($jenisBbn !== null && !in_array($jenisBbn, ['HITAM', 'MERAH'], true)) {
+                return $this->response->error('Jenis BBN harus HITAM atau MERAH.', 422);
+            }
+
+            $prices        = $unit->motorPrices;
+            $detectedYear  = $unit->detected_tahun_produksi;
+            $selectedPrice = null;
+            $matchSource   = 'not_found';
+
+            if ($tahunProduksi !== null) {
+                $selectedPrice = $prices->firstWhere('tahun_produksi', $tahunProduksi);
+                if (!$selectedPrice) {
+                    return $this->response->error(
+                        "Harga aktif untuk kode item {$unit->item_code} tahun {$tahunProduksi} tidak ditemukan.",
+                        422
+                    );
+                }
+                $matchSource = 'manual';
+            } elseif ($unit->motorPrice) {
+                $selectedPrice = $unit->motorPrice;
+                $matchSource   = 'motor_price_id';
+            } elseif ($prices->isNotEmpty()) {
+                if ($detectedYear !== null) {
+                    $selectedPrice = $prices->firstWhere('tahun_produksi', $detectedYear);
+                    if ($selectedPrice) {
+                        $matchSource = 'vin';
+                    }
+                }
+
+                if (!$selectedPrice) {
+                    $selectedPrice = $prices->first();
+                    $matchSource   = 'fallback_latest';
+                }
+            }
+
+            $hargaOtr = null;
+            if ($selectedPrice && $jenisBbn !== null) {
+                $hargaOtr = $jenisBbn === 'HITAM'
+                    ? $selectedPrice->otr_hitam
+                    : $selectedPrice->otr_merah;
+            }
+
+            return $this->response->success([
+                'unit' => [
+                    'id'                      => $unit->id,
+                    'item_code'               => $unit->item_code,
+                    'nomor_rangka'            => $unit->nomor_rangka,
+                    'nomor_mesin'             => $unit->nomor_mesin,
+                    'detected_tahun_produksi' => $detectedYear,
+                ],
+                'match_source'     => $matchSource,
+                'selected_bbn'     => $jenisBbn,
+                'harga_otr'        => $hargaOtr,
+                'selected_price'   => $selectedPrice,
+                'available_prices' => $prices->values(),
+            ], 'Harga unit fisik motor berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error("Gagal mengambil harga unit motor ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
 }

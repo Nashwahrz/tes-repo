@@ -55,9 +55,19 @@ class MotorPriceController extends Controller
     public function store(MotorPriceRequest $request): JsonResponse
     {
         try {
-            $price = $this->repository->create($request->validated());
+            $validated = $request->validated();
+            $hadPreviousActive = $this->repository->findByItemAndYear(
+                $validated['item_code'],
+                (int) $validated['tahun_produksi']
+            ) !== null;
 
-            return $this->response->success($price->load('motor'), 'Master harga motor berhasil ditambahkan.');
+            $price = $this->repository->create($validated);
+
+            $message = $hadPreviousActive
+                ? 'Master harga motor berhasil diubah.'
+                : 'Master harga motor berhasil ditambahkan.';
+
+            return $this->response->success($price->load('motor'), $message);
         } catch (Throwable $e) {
             Log::error('Gagal menambahkan master harga motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),

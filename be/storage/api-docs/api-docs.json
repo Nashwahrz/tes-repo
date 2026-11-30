@@ -10669,7 +10669,10 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "const": "Master harga motor berhasil ditambahkan."
+                                            "enum": [
+                                                "Master harga motor berhasil diubah.",
+                                                "Master harga motor berhasil ditambahkan."
+                                            ]
                                         },
                                         "data": {
                                             "$ref": "#/components/schemas/MotorPrice"
@@ -12463,6 +12466,214 @@
                                         "success",
                                         "message",
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Unit fisik motor tidak ditemukan."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/motor-units/{id}/price": {
+            "get": {
+                "operationId": "motorUnit.price",
+                "summary": "Cek harga unit fisik motor (otomatis cocokkan tahun dari nomor rangka atau pilih tahun_produksi & jenis_bbn)",
+                "tags": [
+                    "MotorUnit"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Harga unit fisik motor berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "unit": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "item_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "nomor_rangka": {
+                                                            "type": "string"
+                                                        },
+                                                        "nomor_mesin": {
+                                                            "type": "string"
+                                                        },
+                                                        "detected_tahun_produksi": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "item_code",
+                                                        "nomor_rangka",
+                                                        "nomor_mesin",
+                                                        "detected_tahun_produksi"
+                                                    ]
+                                                },
+                                                "match_source": {
+                                                    "type": "string",
+                                                    "const": "fallback_latest"
+                                                },
+                                                "selected_bbn": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "harga_otr": {
+                                                    "type": "number"
+                                                },
+                                                "selected_price": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MotorPrice"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "available_prices": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MotorPrice"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "unit",
+                                                "match_source",
+                                                "selected_bbn",
+                                                "harga_otr",
+                                                "selected_price",
+                                                "available_prices"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Jenis BBN harus HITAM atau MERAH."
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message"
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -19913,9 +20124,6 @@
                     "id": {
                         "type": "integer"
                     },
-                    "motor_stock_id": {
-                        "type": "integer"
-                    },
                     "item_code": {
                         "type": "string"
                     },
@@ -19954,11 +20162,28 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "motor_price_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "detected_tahun_produksi": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "recommended_motor_price_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
                     "id",
-                    "motor_stock_id",
                     "item_code",
                     "nomor_rangka",
                     "nomor_mesin",
@@ -19966,7 +20191,10 @@
                     "tanggal_terjual",
                     "created_at",
                     "updated_at",
-                    "dealer_id"
+                    "dealer_id",
+                    "motor_price_id",
+                    "detected_tahun_produksi",
+                    "recommended_motor_price_id"
                 ],
                 "title": "MotorUnit"
             },
@@ -19996,6 +20224,9 @@
                     "item_code": {
                         "type": "string",
                         "maxLength": 6
+                    },
+                    "motor_price_id": {
+                        "type": "integer"
                     },
                     "dealer_id": {
                         "type": [
@@ -20032,6 +20263,7 @@
                 },
                 "required": [
                     "item_code",
+                    "motor_price_id",
                     "nomor_rangka",
                     "nomor_mesin"
                 ],

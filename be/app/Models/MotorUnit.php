@@ -17,16 +17,15 @@ class MotorUnit extends Model
 
     protected $table = 'master.master_units';
 
-    // Disimpan sebagai catatan untuk modul Penjualan nanti:
-    // protected $appends = [
-    //     'detected_tahun_produksi',
-    //     'recommended_motor_price_id',
-    // ];
+    protected $appends = [
+        'detected_tahun_produksi',
+        'recommended_motor_price_id',
+    ];
 
     protected $fillable = [
-        'motor_stock_id',
         'dealer_id',
         'item_code',
+        'motor_price_id',
         'nomor_rangka',
         'nomor_mesin',
         'status',
@@ -40,11 +39,6 @@ class MotorUnit extends Model
         ];
     }
 
-    public function stock(): BelongsTo
-    {
-        return $this->belongsTo(MotorStock::class, 'motor_stock_id');
-    }
-
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id');
@@ -53,6 +47,11 @@ class MotorUnit extends Model
     public function motor(): BelongsTo
     {
         return $this->belongsTo(Motor::class, 'item_code', 'item_code');
+    }
+
+    public function motorPrice(): BelongsTo
+    {
+        return $this->belongsTo(MotorPrice::class, 'motor_price_id');
     }
 
     public function motorPrices(): HasMany
@@ -71,8 +70,9 @@ class MotorUnit extends Model
         return $this->hasMany(MotorUnitMovement::class, 'motor_unit_id');
     }
 
-    /*
-    // Catatan untuk pencocokan otomatis tahun produksi saat masuk modul Penjualan:
+    /**
+     * Ekstrak tahun produksi dari digit ke-10 Nomor Rangka (VIN 17 karakter ISO 3779).
+     */
     public function getDetectedTahunProduksiAttribute(): ?int
     {
         $vin = strtoupper(trim((string) $this->nomor_rangka));
@@ -97,6 +97,9 @@ class MotorUnit extends Model
         return $map[$vin[9]] ?? null;
     }
 
+    /**
+     * Rekomendasi ID master harga: cocokkan tahun VIN dengan motorPrices, fallback ke tahun terbaru aktif.
+     */
     public function getRecommendedMotorPriceIdAttribute(): ?int
     {
         if (! $this->relationLoaded('motorPrices')) {
@@ -118,5 +121,4 @@ class MotorUnit extends Model
 
         return $prices->first()?->id;
     }
-    */
 }
