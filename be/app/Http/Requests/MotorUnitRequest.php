@@ -81,8 +81,6 @@ class MotorUnitRequest extends FormRequest
                 'string',
                 Rule::in([
                     MotorUnit::STATUS_AVAILABLE,
-                    MotorUnit::STATUS_RESERVED,
-                    MotorUnit::STATUS_SOLD,
                     MotorUnit::STATUS_IN_TRANSIT,
                     MotorUnit::STATUS_DAMAGED,
                 ]),
@@ -109,7 +107,7 @@ class MotorUnitRequest extends FormRequest
             'nomor_mesin.required'   => 'Nomor mesin wajib diisi.',
             'nomor_mesin.max'        => 'Nomor mesin maksimal 50 karakter.',
             'nomor_mesin.unique'     => 'Nomor mesin sudah terdaftar pada unit lain.',
-            'status.in'              => 'Status unit tidak valid.',
+            'status.in'              => 'Status unit pada pembaruan manual hanya boleh AVAILABLE, IN_TRANSIT, atau DAMAGED.',
             'catatan.max'            => 'Catatan maksimal 500 karakter.',
         ];
     }

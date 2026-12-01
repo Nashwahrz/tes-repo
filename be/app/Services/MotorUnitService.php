@@ -90,7 +90,7 @@ class MotorUnitService
 
     /**
      * Import data penerimaan unit fisik motor secara massal dari file Excel (.xlsx / .xls).
-     * Format kolom wajib: dealer_id, item_code, motor_price_id, nomor_rangka, nomor_mesin
+     * Format kolom wajib: dealer_id, item_code, tahun_produksi, nomor_rangka, nomor_mesin
      * Format kolom opsional: catatan
      */
     public function importFromExcel(string $filePath, ?int $userId = null): array
@@ -110,7 +110,7 @@ class MotorUnitService
 
         $header           = array_shift($rows);
         $normalizedHeader = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
-        $expectedHeader   = ['dealer_id', 'item_code', 'motor_price_id', 'nomor_rangka', 'nomor_mesin'];
+        $expectedHeader   = ['dealer_id', 'item_code', 'tahun_produksi', 'nomor_rangka', 'nomor_mesin'];
         $actualHeader     = array_values(array_filter($normalizedHeader, fn ($h) => $h !== ''));
 
         if (array_slice($actualHeader, 0, count($expectedHeader)) !== $expectedHeader) {
@@ -128,7 +128,7 @@ class MotorUnitService
             // 'dealer_id'      => ['required', 'integer', Rule::exists(Dealer::class, 'id')],
             'dealer_id'      => ['nullable', 'integer', Rule::exists(Dealer::class, 'id')],
             'item_code'      => ['required', 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
-            'motor_price_id' => ['required', 'integer', Rule::exists(MotorPrice::class, 'id')],
+            'tahun_produksi' => ['required', 'integer', 'min:2000', 'max:2100'],
             'nomor_rangka'   => ['required', 'string', 'max:50'],
             'nomor_mesin'    => ['required', 'string', 'max:50'],
             'catatan'        => ['nullable', 'string', 'max:500'],
@@ -141,9 +141,10 @@ class MotorUnitService
             'item_code.required'      => 'Kode item motor wajib diisi.',
             'item_code.max'           => 'Kode item motor maksimal 6 karakter.',
             'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
-            'motor_price_id.required' => 'ID master harga wajib diisi (baris dilewati karena harga masih null).',
-            'motor_price_id.integer'  => 'ID master harga harus berupa angka.',
-            'motor_price_id.exists'   => 'Master harga tidak ditemukan.',
+            'tahun_produksi.required' => 'Tahun produksi wajib diisi.',
+            'tahun_produksi.integer'  => 'Tahun produksi harus berupa angka tahun.',
+            'tahun_produksi.min'      => 'Tahun produksi minimal tahun 2000.',
+            'tahun_produksi.max'      => 'Tahun produksi maksimal tahun 2100.',
             'nomor_rangka.required'   => 'Nomor rangka wajib diisi.',
             'nomor_rangka.max'        => 'Nomor rangka maksimal 50 karakter.',
             'nomor_mesin.required'    => 'Nomor mesin wajib diisi.',
@@ -173,19 +174,19 @@ class MotorUnitService
 
             $dealerRaw   = trim((string) ($row[$columnMap['dealer_id']] ?? ''));
             $itemCode    = strtoupper(trim((string) ($row[$columnMap['item_code']] ?? '')));
-            $priceRaw    = trim((string) ($row[$columnMap['motor_price_id']] ?? ''));
+            $tahunRaw    = trim((string) ($row[$columnMap['tahun_produksi']] ?? ''));
             $nomorRangka = strtoupper(trim((string) ($row[$columnMap['nomor_rangka']] ?? '')));
             $nomorMesin  = strtoupper(trim((string) ($row[$columnMap['nomor_mesin']] ?? '')));
             $catatanRaw  = isset($columnMap['catatan']) ? trim((string) ($row[$columnMap['catatan']] ?? '')) : '';
 
-            if ($dealerRaw === '' && $itemCode === '' && $priceRaw === '' && $nomorRangka === '' && $nomorMesin === '') {
+            if ($dealerRaw === '' && $itemCode === '' && $tahunRaw === '' && $nomorRangka === '' && $nomorMesin === '') {
                 continue;
             }
 
             $rowData = [
                 'dealer_id'      => $dealerRaw !== '' ? (is_numeric($dealerRaw) ? (int) $dealerRaw : $dealerRaw) : null,
                 'item_code'      => $itemCode,
-                'motor_price_id' => $priceRaw !== '' ? (is_numeric($priceRaw) ? (int) $priceRaw : $priceRaw) : null,
+                'tahun_produksi' => $tahunRaw !== '' ? (is_numeric($tahunRaw) ? (int) $tahunRaw : $tahunRaw) : null,
                 'nomor_rangka'   => $nomorRangka,
                 'nomor_mesin'    => $nomorMesin,
                 'catatan'        => $catatanRaw !== '' ? $catatanRaw : null,
@@ -198,6 +199,20 @@ class MotorUnitService
                 $errors[] = "Baris {$rowNumber}: " . implode(', ', $validator->errors()->all());
                 continue;
             }
+
+            $matchedPrice = MotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('tahun_produksi', (int) $rowData['tahun_produksi'])
+                ->where('status', true)
+                ->first();
+
+            if (! $matchedPrice) {
+                $failed++;
+                $errors[] = "Baris {$rowNumber}: Master harga aktif untuk kode item {$itemCode} tahun {$rowData['tahun_produksi']} tidak ditemukan.";
+                continue;
+            }
+
+            $rowData['motor_price_id'] = $matchedPrice->id;
 
             if ($restrictedDealerId !== null) {
                 if ($rowData['dealer_id'] === null) {
@@ -239,7 +254,24 @@ class MotorUnitService
                 throw new RuntimeException('Unit fisik motor tidak ditemukan.');
             }
 
+            if ($unit->status === MotorUnit::STATUS_SOLD) {
+                throw new RuntimeException('Unit yang sudah terjual (SOLD) tidak dapat diubah.');
+            }
+
             $updatePayload = [];
+            $oldDealerId   = $unit->dealer_id;
+            $dealerChanged = false;
+
+            if (array_key_exists('dealer_id', $data)) {
+                $newDealerId = $data['dealer_id'] !== null && $data['dealer_id'] !== '' ? (int) $data['dealer_id'] : null;
+                if ($newDealerId !== $oldDealerId) {
+                    if ($unit->status === MotorUnit::STATUS_RESERVED) {
+                        throw new RuntimeException('Unit yang sedang dikunci (RESERVED) tidak dapat dipindahkan ke dealer lain.');
+                    }
+                    $updatePayload['dealer_id'] = $newDealerId;
+                    $dealerChanged = true;
+                }
+            }
 
             if (array_key_exists('motor_price_id', $data)) {
                 $newPriceId = $data['motor_price_id'] !== null ? (int) $data['motor_price_id'] : null;
@@ -276,23 +308,53 @@ class MotorUnitService
                 $updatePayload['nomor_mesin'] = $newMesin;
             }
 
-            $statusAwal = $unit->status;
-            if (isset($data['status']) && $data['status'] !== $unit->status) {
+            $statusAwal    = $unit->status;
+            $statusChanged = false;
+            if (isset($data['status'])) {
                 $statusAkhir = strtoupper(trim((string) $data['status']));
-                $updatePayload['status'] = $statusAkhir;
+                if ($statusAkhir !== $statusAwal) {
+                    if ($statusAwal === MotorUnit::STATUS_RESERVED) {
+                        throw new RuntimeException('Unit sedang dikunci (RESERVED). Gunakan lepas kunci (unlock) untuk mengubah status.');
+                    }
 
-                $this->recordMovement(
-                    unit: $unit,
-                    jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,
-                    statusAwal: $statusAwal,
-                    statusAkhir: $statusAkhir,
-                    userId: $userId,
-                    catatan: $data['catatan'] ?? "Perubahan status unit dari {$statusAwal} ke {$statusAkhir}",
-                );
+                    if (! in_array($statusAkhir, [MotorUnit::STATUS_AVAILABLE, MotorUnit::STATUS_IN_TRANSIT, MotorUnit::STATUS_DAMAGED], true)) {
+                        throw new RuntimeException('Status RESERVED dan SOLD tidak dapat diubah langsung melalui pembaruan unit.');
+                    }
+
+                    $updatePayload['status'] = $statusAkhir;
+                    $statusChanged = true;
+                }
             }
 
-            if (!empty($updatePayload)) {
+            if (! empty($updatePayload)) {
                 $unit->update($updatePayload);
+
+                if ($statusChanged) {
+                    $this->recordMovement(
+                        unit: $unit,
+                        jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,
+                        statusAwal: $statusAwal,
+                        statusAkhir: $unit->status,
+                        userId: $userId,
+                        catatan: $data['catatan'] ?? "Perubahan status unit dari {$statusAwal} ke {$unit->status}",
+                    );
+                } elseif ($dealerChanged) {
+                    $fromLabel = $oldDealerId ?? 'PUSAT';
+                    $toLabel   = $unit->dealer_id ?? 'PUSAT';
+                    $this->recordMovement(
+                        unit: $unit,
+                        jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,
+                        statusAwal: $statusAwal,
+                        statusAkhir: $unit->status,
+                        userId: $userId,
+                        catatan: $data['catatan'] ?? "Mutasi dealer unit dari {$fromLabel} ke {$toLabel}",
+                    );
+                }
+
+                if ($dealerChanged) {
+                    $this->stockRepo->findOrCreate($oldDealerId, $unit->item_code)->syncFromUnits();
+                }
+
                 $this->syncStockForUnit($unit);
             }
 

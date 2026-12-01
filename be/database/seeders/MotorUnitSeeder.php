@@ -33,17 +33,10 @@ class MotorUnitSeeder extends Seeder
             ->pluck('id')
             ->flip();
 
-        $activePricesById = MotorPrice::query()
+        $activePriceIdByItemYear = MotorPrice::query()
             ->where('status', true)
-            ->get(['id', 'item_code'])
-            ->keyBy('id');
-
-        $activePriceIdByItem = MotorPrice::query()
-            ->where('status', true)
-            ->orderByDesc('tahun_produksi')
-            ->get(['id', 'item_code'])
-            ->unique('item_code')
-            ->pluck('id', 'item_code');
+            ->get(['id', 'item_code', 'tahun_produksi'])
+            ->mapWithKeys(fn ($p) => [strtoupper(trim((string) $p->item_code)) . '|' . (int) $p->tahun_produksi => $p->id]);
 
         $actorId = User::query()->value('id');
 
@@ -59,22 +52,21 @@ class MotorUnitSeeder extends Seeder
             $sheetRows,
             $validItemCodes,
             $validDealerIds,
-            $activePricesById,
-            $activePriceIdByItem,
+            $activePriceIdByItemYear,
             $actorId,
             &$seededCount,
             &$skippedCount,
             &$affectedStockIds
         ) {
             foreach ($sheetRows as $i => $cols) {
-                $dealerId     = $this->clean($cols[0] ?? '');
-                $itemCode     = strtoupper($this->clean($cols[1] ?? ''));
-                $motorPriceId = $this->clean($cols[2] ?? '');
-                $nomorRangka  = strtoupper($this->clean($cols[3] ?? ''));
-                $nomorMesin   = strtoupper($this->clean($cols[4] ?? ''));
-                $status       = strtoupper($this->clean($cols[5] ?? 'AVAILABLE'));
+                $dealerId      = $this->clean($cols[0] ?? '');
+                $itemCode      = strtoupper($this->clean($cols[1] ?? ''));
+                $tahunProduksi = $this->clean($cols[2] ?? '');
+                $nomorRangka   = strtoupper($this->clean($cols[3] ?? ''));
+                $nomorMesin    = strtoupper($this->clean($cols[4] ?? ''));
+                $status        = strtoupper($this->clean($cols[5] ?? 'AVAILABLE'));
 
-                if ($dealerId === '' && $itemCode === '' && $motorPriceId === '' && $nomorRangka === '' && $nomorMesin === '') {
+                if ($dealerId === '' && $itemCode === '' && $tahunProduksi === '' && $nomorRangka === '' && $nomorMesin === '') {
                     continue;
                 }
 
@@ -83,7 +75,7 @@ class MotorUnitSeeder extends Seeder
                     continue;
                 }
 
-                if ($itemCode === '' || $nomorRangka === '' || $nomorMesin === '') {
+                if ($itemCode === '' || $tahunProduksi === '' || $nomorRangka === '' || $nomorMesin === '') {
                     $this->command?->warn('Baris ' . ($i + 1) . ' dilewati (data kurang).');
                     $skippedCount++;
                     continue;
@@ -102,19 +94,12 @@ class MotorUnitSeeder extends Seeder
                     continue;
                 }
 
-                // Validasi motor_price_id wajib ada & aktif untuk item_code ini (Opsi A)
-                $priceIdInt = is_numeric($motorPriceId) ? (int) $motorPriceId : null;
-                if ($priceIdInt !== null) {
-                    $matchedPrice = $activePricesById->get($priceIdInt);
-                    if (! $matchedPrice || strtoupper($matchedPrice->item_code) !== $itemCode) {
-                        $priceIdInt = $activePriceIdByItem->get($itemCode);
-                    }
-                } else {
-                    $priceIdInt = $activePriceIdByItem->get($itemCode);
-                }
+                // Cari motor_price_id aktif berdasarkan item_code + tahun_produksi
+                $tahunInt   = is_numeric($tahunProduksi) ? (int) $tahunProduksi : 0;
+                $priceIdInt = $activePriceIdByItemYear->get($itemCode . '|' . $tahunInt);
 
                 if ($priceIdInt === null) {
-                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (harga aktif untuk item_code '{$itemCode}' masih null).");
+                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (harga aktif untuk {$itemCode} tahun {$tahunProduksi} belum tersedia).");
                     $skippedCount++;
                     continue;
                 }
