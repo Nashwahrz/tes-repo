@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createMotorPrice, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import { Spin } from '../../../shared/components/Loading';
-import MotorPriceSelect from '../components/MotorPriceSelect';
+import MotorSelect from '../components/MotorSelect';
 import { formatRp, formatThousands } from '../utils/formatters';
 
 const EMPTY_FORM = {
@@ -48,9 +48,14 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
     setTouched((prev) => ({ ...prev, [key]: true }));
   };
 
+  const setYearField = (e) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+    setForm((prev) => ({ ...prev, tahun_produksi: digits }));
+    setTouched((prev) => ({ ...prev, tahun_produksi: true }));
+  };
+
   const errors = validateForm(form);
   const hasError = Object.keys(errors).length > 0;
-
   const otrHitam = (Number(form.harga_kosong) || 0) + (Number(form.bbn_tnkb_hitam) || 0);
   const otrMerah = (Number(form.harga_kosong) || 0) + (Number(form.bbn_tnkb_merah) || 0);
 
@@ -88,10 +93,11 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
   return (
     <Modal onClose={saving ? undefined : onClose} dismissOnBackdrop={!saving}>
       <div className="dash-modal-head">
-        <h3>Pembaruan Harga Motor</h3>
+        <h3>Tambah Harga Motor</h3>
         {!saving && (
           <button
             type="button"
+            data-testid="btn-motor-price-form-close"
             className="dash-modal-close"
             onClick={onClose}
             aria-label="Tutup"
@@ -111,26 +117,33 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
       )}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
-        <MotorPriceSelect
+        <MotorSelect
           id="price-item-code"
           value={form.item_code}
           error={touched.item_code ? errors.item_code : ''}
-          onChange={(itemCode, priceObj) => {
-            if (priceObj) {
-              setForm({
-                item_code: priceObj.item_code,
-                tahun_produksi: String(priceObj.tahun_produksi ?? ''),
-                harga_kosong: String(Math.round(Number(priceObj.harga_kosong) || 0)),
-                bbn_tnkb_hitam: String(Math.round(Number(priceObj.bbn_tnkb_hitam) || 0)),
-                bbn_tnkb_merah: String(Math.round(Number(priceObj.bbn_tnkb_merah) || 0)),
-              });
-            } else {
-              setForm(EMPTY_FORM);
-            }
+          onChange={(itemCode) => {
+            setForm((prev) => ({ ...prev, item_code: itemCode }));
             setTouched((prev) => ({ ...prev, item_code: true }));
           }}
           onError={setFormError}
         />
+
+        <div className={`dash-field ${touched.tahun_produksi && errors.tahun_produksi ? 'has-error' : ''}`}>
+          <label htmlFor="price-tahun-produksi">
+            Tahun Produksi <span style={{ color: '#ef4444' }}>*</span>
+          </label>
+          <input
+            id="price-tahun-produksi"
+            data-testid="price-tahun-produksi"
+            type="text"
+            inputMode="numeric"
+            className={`dash-input ${touched.tahun_produksi && errors.tahun_produksi ? 'dash-input-error' : ''}`}
+            value={form.tahun_produksi}
+            onChange={setYearField}
+            placeholder="Contoh: 2025"
+          />
+          {touched.tahun_produksi && errors.tahun_produksi && <p className="dash-field-error">{errors.tahun_produksi}</p>}
+        </div>
 
         <div className={`dash-field ${touched.harga_kosong && errors.harga_kosong ? 'has-error' : ''}`}>
           <label htmlFor="price-kosong">
@@ -138,6 +151,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
           </label>
           <input
             id="price-kosong"
+            data-testid="price-kosong"
             type="text"
             inputMode="numeric"
             className={`dash-input ${touched.harga_kosong && errors.harga_kosong ? 'dash-input-error' : ''}`}
@@ -155,6 +169,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
             </label>
             <input
               id="price-bbn-hitam"
+              data-testid="price-bbn-hitam"
               type="text"
               inputMode="numeric"
               className={`dash-input ${touched.bbn_tnkb_hitam && errors.bbn_tnkb_hitam ? 'dash-input-error' : ''}`}
@@ -171,6 +186,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
             </label>
             <input
               id="price-bbn-merah"
+              data-testid="price-bbn-merah"
               type="text"
               inputMode="numeric"
               className={`dash-input ${touched.bbn_tnkb_merah && errors.bbn_tnkb_merah ? 'dash-input-error' : ''}`}
@@ -188,10 +204,21 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
         </div>
 
         <div className="dash-modal-actions" style={{ marginTop: 18 }}>
-          <button type="button" className="dash-btn outline" onClick={onClose} disabled={saving}>
+          <button
+            type="button"
+            data-testid="btn-motor-price-form-cancel"
+            className="dash-btn outline"
+            onClick={onClose}
+            disabled={saving}
+          >
             Batal
           </button>
-          <button type="submit" className="dash-btn solid" disabled={saving}>
+          <button
+            type="submit"
+            data-testid="btn-motor-price-form-submit"
+            className="dash-btn solid"
+            disabled={saving}
+          >
             {saving ? <Spin /> : 'Simpan Harga'}
           </button>
         </div>

@@ -15,10 +15,29 @@ export const getMotorUnit = async (id) => (await api.get(`/motor-units/${id}`)).
 
 export const createMotorUnit = async (payload) => (await api.post('/motor-units', payload)).data;
 
+export const distributeMotorUnits = async (payload) =>
+  (await api.post('/motor-units/distribute', payload)).data;
+
 export const importMotorUnits = async (file) => {
   const formData = new FormData();
   formData.append('file', file);
   return (await api.post('/motor-units/import', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })).data;
+};
+
+export const exportMotorUnits = async (params = {}) => {
+  const res = await api.get('/motor-units/export', {
+    params,
+    responseType: 'blob',
+  });
+  const name =
+    /filename="?([^";]+)"?/i.exec(res.headers?.['content-disposition'] ?? '')?.[1] ??
+    `data_unit_motor_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
 };
