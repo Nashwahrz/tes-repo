@@ -246,6 +246,7 @@ use Illuminate\Support\Facades\Route;
         Route::prefix('motor-units')->group(function () {
             Route::get('/', [MotorUnitController::class, 'index'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
             Route::get('/logs', [MotorUnitController::class, 'logs'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
+            Route::get('/export', [MotorUnitController::class, 'export'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
             Route::post('/import', [MotorUnitController::class, 'import'])->middleware('permission:motors.tambah,motor-stocks.tambah,motor-units.tambah');
             Route::get('/{id}', [MotorUnitController::class, 'show'])->middleware('permission:motors.lihat,motor-stocks.lihat,motor-units.lihat');
             Route::post('/', [MotorUnitController::class, 'store'])->middleware('permission:motors.tambah,motor-stocks.tambah,motor-units.tambah');
@@ -260,6 +261,7 @@ use Illuminate\Support\Facades\Route;
             Route::get('/aktif', [MotorPriceController::class, 'active'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::get('/nonaktif', [MotorPriceController::class, 'inactive'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::post('/', [MotorPriceController::class, 'store'])->middleware('permission:motors.tambah,motor-prices.tambah');
+            Route::post('/kenaikan-harga', [MotorPriceController::class, 'kenaikanHarga'])->name('motor-prices.kenaikan-harga')->middleware('permission:motors.ubah,motor-prices.ubah');
             Route::post('/import', [MotorPriceController::class, 'import'])->middleware('permission:motors.tambah,motor-prices.tambah');
             Route::get('/{id}', [MotorPriceController::class, 'show'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::put('/{id}', [MotorPriceController::class, 'update'])->middleware('permission:motors.ubah,motor-prices.ubah');

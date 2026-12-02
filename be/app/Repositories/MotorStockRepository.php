@@ -20,7 +20,7 @@ class MotorStockRepository
     ): LengthAwarePaginator {
         $query = MotorStock::query()
             ->with([
-                'motor:id,item_code,type_code,type_description,color_code,color_description,market_name,class',
+                'motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
                 'dealer:id,dealer_name,address',
             ]);
 
@@ -61,7 +61,7 @@ class MotorStockRepository
 
         if ($stock && $withUnits) {
             $units = $stock->unitsQuery()
-                ->with(['motorPrice', 'tempMotor.dikunciOleh:id,name,email'])
+                ->with(['motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'), 'tempMotor.dikunciOleh:id,name,email'])
                 ->latest('id')
                 ->get();
 

@@ -17,7 +17,7 @@ class MotorRepository
 {
     public function findById(int|string $id): ?Motor
     {
-        return Motor::find($id);
+        return Motor::find(strtoupper(trim((string) $id)));
     }
 
     public function create(array $data): Motor
@@ -64,7 +64,8 @@ class MotorRepository
     public function index(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
         return $this->applySearch(Motor::query(), $search)
-            ->latest('id')
+            ->latest('created_at')
+            ->orderBy('item_code', 'asc')
             ->paginate($perPage)
             ->withQueryString();
     }

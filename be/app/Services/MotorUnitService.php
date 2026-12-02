@@ -45,19 +45,19 @@ class MotorUnitService
                 throw new RuntimeException("Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.");
             }
 
-            $priceId = isset($data['motor_price_id']) && $data['motor_price_id'] !== '' ? (int) $data['motor_price_id'] : null;
-            if ($priceId === null) {
-                throw new RuntimeException("Unit dengan nomor rangka {$nomorRangka} dilewati karena ID master harga masih kosong (null).");
+            $tahunProduksi = isset($data['tahun_produksi']) && $data['tahun_produksi'] !== '' ? (int) $data['tahun_produksi'] : null;
+            if ($tahunProduksi === null) {
+                throw new RuntimeException("Unit dengan nomor rangka {$nomorRangka} dilewati karena tahun produksi masih kosong.");
             }
 
-            $price = MotorPrice::query()
-                ->where('id', $priceId)
+            $priceExists = MotorPrice::query()
                 ->where('item_code', $itemCode)
+                ->where('tahun_produksi', $tahunProduksi)
                 ->where('status', true)
-                ->first();
+                ->exists();
 
-            if (! $price) {
-                throw new RuntimeException("Master harga aktif (ID {$priceId}) untuk kode item {$itemCode} tidak ditemukan atau sudah non-aktif.");
+            if (! $priceExists) {
+                throw new RuntimeException("Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.");
             }
 
             $dealerId = isset($data['dealer_id']) && $data['dealer_id'] !== '' ? (int) $data['dealer_id'] : null;
@@ -66,7 +66,7 @@ class MotorUnitService
             $unit = MotorUnit::query()->create([
                 'dealer_id'      => $dealerId,
                 'item_code'      => $itemCode,
-                'motor_price_id' => $price->id,
+                'tahun_produksi' => $tahunProduksi,
                 'nomor_rangka'   => $nomorRangka,
                 'nomor_mesin'    => $nomorMesin,
                 'status'         => MotorUnit::STATUS_AVAILABLE,
@@ -84,7 +84,7 @@ class MotorUnitService
 
             $stock->syncFromUnits();
 
-            return $unit->fresh(['motor', 'motorPrice', 'motorPrices', 'dealer']);
+            return $unit->fresh(['motor', 'motorPrices', 'dealer']);
         });
     }
 
@@ -212,8 +212,6 @@ class MotorUnitService
                 continue;
             }
 
-            $rowData['motor_price_id'] = $matchedPrice->id;
-
             if ($restrictedDealerId !== null) {
                 if ($rowData['dealer_id'] === null) {
                     $rowData['dealer_id'] = $restrictedDealerId;
@@ -230,6 +228,129 @@ class MotorUnitService
             } catch (RuntimeException $e) {
                 $failed++;
                 $errors[] = "Baris {$rowNumber}: " . $e->getMessage();
+            }
+        }
+
+        return [
+            'success'  => $success,
+            'failed'   => $failed,
+            'errors'   => $errors,
+            'imported' => $imported,
+        ];
+    }
+
+    /**
+     * Import data penerimaan unit fisik motor secara massal dari file .sl (semicolon-separated).
+     * Kolom: NO_MESIN(spasi);NO_RANGKA;kode_tipe;kode_warna;kode_md;kode_do;no_surat_jalan;tgl_surat_jalan;no_polisi;nama_ekspedisi;kode_md;no_mesin;kode_negara;nama_md;kota_md;tahun_produksi(default 2026)
+     */
+    public function importFromSl(string $filePath, ?int $userId = null, ?int $dealerId = null): array
+    {
+        $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false || empty($lines)) {
+            return [
+                'success'  => 0,
+                'failed'   => 0,
+                'errors'   => ['File shipping list kosong atau tidak dapat dibaca.'],
+                'imported' => [],
+            ];
+        }
+
+        $restrictedDealerId = null;
+        if (Auth::check()) {
+            $authUser = Auth::user();
+            $roleName = $authUser->relationLoaded('role')
+                ? $authUser->role?->role_name
+                : $authUser->role()->value('role_name');
+
+            if ($roleName !== RoleEnum::SuperAdmin->value && $authUser->fk_dealer) {
+                $restrictedDealerId = (int) $authUser->fk_dealer;
+            }
+        }
+
+        $targetDealerId = $restrictedDealerId ?? $dealerId;
+
+        $rules = [
+            'item_code'      => ['required', 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
+            'tahun_produksi' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'nomor_rangka'   => ['required', 'string', 'max:50'],
+            'nomor_mesin'    => ['required', 'string', 'max:50'],
+        ];
+
+        $messages = [
+            'item_code.required'      => 'Kode item motor wajib diisi.',
+            'item_code.max'           => 'Kode item motor maksimal 6 karakter.',
+            'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
+            'tahun_produksi.required' => 'Tahun produksi wajib diisi.',
+            'tahun_produksi.integer'  => 'Tahun produksi harus berupa angka tahun.',
+            'tahun_produksi.min'      => 'Tahun produksi minimal tahun 2000.',
+            'tahun_produksi.max'      => 'Tahun produksi maksimal tahun 2100.',
+            'nomor_rangka.required'   => 'Nomor rangka wajib diisi.',
+            'nomor_rangka.max'        => 'Nomor rangka maksimal 50 karakter.',
+            'nomor_mesin.required'    => 'Nomor mesin wajib diisi.',
+            'nomor_mesin.max'         => 'Nomor mesin maksimal 50 karakter.',
+        ];
+
+        $success  = 0;
+        $failed   = 0;
+        $errors   = [];
+        $imported = [];
+
+        foreach ($lines as $index => $line) {
+            $lineNumber = $index + 1;
+            $line = preg_replace('/^\xEF\xBB\xBF/', '', trim($line));
+            if ($line === '') {
+                continue;
+            }
+
+            $cols = explode(';', $line);
+            if (count($cols) < 4) {
+                $failed++;
+                $errors[] = "Baris {$lineNumber}: Format kolom shipping list tidak lengkap.";
+                continue;
+            }
+
+            $mesinTanpaSpasi = strtoupper(str_replace(' ', '', trim((string) ($cols[11] ?? ''))));
+            $mesinSpasi      = strtoupper(str_replace(' ', '', trim((string) ($cols[0] ?? ''))));
+            $nomorMesin      = $mesinTanpaSpasi !== '' ? $mesinTanpaSpasi : $mesinSpasi;
+            $nomorRangka     = strtoupper(trim((string) ($cols[1] ?? '')));
+            $typeCode        = strtoupper(trim((string) ($cols[2] ?? '')));
+            $colorCode       = strtoupper(trim((string) ($cols[3] ?? '')));
+            $itemCode        = ($typeCode !== '' && $colorCode !== '') ? "{$typeCode}-{$colorCode}" : '';
+            $tahunRaw        = trim((string) ($cols[15] ?? ''));
+            $tahunProduksi   = $tahunRaw !== '' ? (is_numeric($tahunRaw) ? (int) $tahunRaw : $tahunRaw) : 2026;
+
+            $kodeDo       = trim((string) ($cols[5] ?? ''));
+            $noSuratJalan = trim((string) ($cols[6] ?? ''));
+            $catatanParts = ['Import file shipping list'];
+            if ($kodeDo !== '') {
+                $catatanParts[] = "DO: {$kodeDo}";
+            }
+            if ($noSuratJalan !== '') {
+                $catatanParts[] = "SJ: {$noSuratJalan}";
+            }
+
+            $rowData = [
+                'dealer_id'      => $targetDealerId,
+                'item_code'      => $itemCode,
+                'tahun_produksi' => $tahunProduksi,
+                'nomor_rangka'   => $nomorRangka,
+                'nomor_mesin'    => $nomorMesin,
+                'catatan'        => implode(' | ', $catatanParts),
+            ];
+
+            $validator = Validator::make($rowData, $rules, $messages);
+            if ($validator->fails()) {
+                $failed++;
+                $errors[] = "Baris {$lineNumber}: " . implode(', ', $validator->errors()->all());
+                continue;
+            }
+
+            try {
+                $imported[] = $this->addUnit($rowData, $userId);
+                $success++;
+            } catch (RuntimeException $e) {
+                $failed++;
+                $errors[] = "Baris {$lineNumber}: " . $e->getMessage();
             }
         }
 
@@ -273,23 +394,23 @@ class MotorUnitService
                 }
             }
 
-            if (array_key_exists('motor_price_id', $data)) {
-                $newPriceId = $data['motor_price_id'] !== null ? (int) $data['motor_price_id'] : null;
-                if ($newPriceId === null) {
-                    throw new RuntimeException('ID master harga tidak boleh dikosongkan.');
+            if (array_key_exists('tahun_produksi', $data)) {
+                $newTahun = $data['tahun_produksi'] !== null ? (int) $data['tahun_produksi'] : null;
+                if ($newTahun === null) {
+                    throw new RuntimeException('Tahun produksi tidak boleh dikosongkan.');
                 }
 
                 $validPrice = MotorPrice::query()
-                    ->where('id', $newPriceId)
                     ->where('item_code', $unit->item_code)
+                    ->where('tahun_produksi', $newTahun)
                     ->where('status', true)
                     ->exists();
 
                 if (! $validPrice) {
-                    throw new RuntimeException("Master harga aktif (ID {$newPriceId}) untuk kode item {$unit->item_code} tidak ditemukan atau sudah non-aktif.");
+                    throw new RuntimeException("Master harga aktif untuk kode item {$unit->item_code} tahun {$newTahun} tidak ditemukan atau sudah non-aktif.");
                 }
 
-                $updatePayload['motor_price_id'] = $newPriceId;
+                $updatePayload['tahun_produksi'] = $newTahun;
             }
 
             if (isset($data['nomor_rangka'])) {
@@ -358,7 +479,7 @@ class MotorUnitService
                 $this->syncStockForUnit($unit);
             }
 
-            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh']);
+            return $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
         });
     }
 
@@ -410,7 +531,7 @@ class MotorUnitService
 
             $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh']);
+            return $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
         });
     }
 
@@ -454,7 +575,7 @@ class MotorUnitService
 
             $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['motor', 'motorPrice', 'dealer', 'tempMotor']);
+            return $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor']);
         });
     }
 
@@ -498,7 +619,7 @@ class MotorUnitService
 
             $this->syncStockForUnit($unit);
 
-            return $unit->fresh(['motor', 'motorPrice', 'dealer']);
+            return $unit->fresh(['motor', 'motorPrices', 'dealer']);
         });
     }
 

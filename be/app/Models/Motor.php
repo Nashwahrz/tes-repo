@@ -8,6 +8,12 @@ class Motor extends Model
 {
     protected $table = 'master.motors';
 
+    protected $primaryKey = 'item_code';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
     protected $fillable = [
         'item_code',
         'type_code',

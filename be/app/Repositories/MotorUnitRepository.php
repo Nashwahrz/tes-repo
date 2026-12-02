@@ -6,8 +6,12 @@ use App\Enums\RoleEnum;
 use App\Models\MotorStock;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MotorUnitRepository
 {
@@ -22,10 +26,90 @@ class MotorUnitRepository
         ?int $stockId = null,
         ?string $status = null
     ): LengthAwarePaginator {
+        return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status)
+            ->latest('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Export daftar unit fisik motor ke format Excel (.xlsx) sesuai filter aktif.
+     */
+    public function exportToExcel(
+        ?string $search = null,
+        ?int $dealerId = null,
+        ?string $itemCode = null,
+        ?int $stockId = null,
+        ?string $status = null
+    ): string {
+        $units = $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status)
+            ->latest('id')
+            ->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Data Unit Motor');
+
+        $headers = [
+            'No',
+            'dealer_id',
+            'nama_dealer',
+            'item_code',
+            'market_name',
+            'tahun_produksi',
+            'harga_otr_hitam',
+            'harga_otr_merah',
+            'nomor_rangka',
+            'nomor_mesin',
+            'status',
+            'tanggal_terjual',
+        ];
+        $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+
+        foreach ($headers as $index => $headerTitle) {
+            $col = $columns[$index];
+            $sheet->setCellValue("{$col}1", $headerTitle);
+            $sheet->getStyle("{$col}1")->getFont()->setBold(true);
+        }
+
+        $rowNumber = 2;
+        foreach ($units as $i => $unit) {
+            $sheet->setCellValue("A{$rowNumber}", $i + 1);
+            $sheet->setCellValue("B{$rowNumber}", $unit->dealer_id);
+            $sheet->setCellValue("C{$rowNumber}", $unit->dealer?->dealer_name ?? '-');
+            $sheet->setCellValueExplicit("D{$rowNumber}", (string) $unit->item_code, DataType::TYPE_STRING);
+            $sheet->setCellValue("E{$rowNumber}", $unit->motor?->market_name ?? '-');
+            $sheet->setCellValue("F{$rowNumber}", $unit->tahun_produksi ?? $unit->motor_price?->tahun_produksi);
+            $sheet->setCellValue("G{$rowNumber}", $unit->motor_price?->otr_hitam);
+            $sheet->setCellValue("H{$rowNumber}", $unit->motor_price?->otr_merah);
+            $sheet->setCellValueExplicit("I{$rowNumber}", (string) $unit->nomor_rangka, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("J{$rowNumber}", (string) $unit->nomor_mesin, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("K{$rowNumber}", (string) $unit->status, DataType::TYPE_STRING);
+            $sheet->setCellValue("L{$rowNumber}", $unit->tanggal_terjual?->format('Y-m-d H:i:s'));
+            $rowNumber++;
+        }
+
+        foreach ($columns as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+
+        return (string) ob_get_clean();
+    }
+
+    private function buildFilteredQuery(
+        ?string $search = null,
+        ?int $dealerId = null,
+        ?string $itemCode = null,
+        ?int $stockId = null,
+        ?string $status = null
+    ): Builder {
         $query = MotorUnit::query()
             ->with([
-                'motor:id,item_code,type_code,type_description,color_code,color_description,market_name,class',
-                'motorPrice',
+                'motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
                 'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'),
                 'dealer:id,dealer_name,address',
                 'tempMotor.dikunciOleh:id,name,email',
@@ -71,7 +155,7 @@ class MotorUnitRepository
             });
         }
 
-        return $query->latest('id')->paginate($perPage)->withQueryString();
+        return $query;
     }
 
     /**
@@ -81,7 +165,6 @@ class MotorUnitRepository
     {
         $relations = [
             'motor',
-            'motorPrice',
             'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'),
             'dealer',
             'tempMotor.dikunciOleh:id,name,email',
@@ -103,7 +186,7 @@ class MotorUnitRepository
     public function findByNomorRangka(string $nomorRangka): ?MotorUnit
     {
         return MotorUnit::query()
-            ->with(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
+            ->with(['motor', 'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'), 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
             ->where('nomor_rangka', strtoupper(trim($nomorRangka)))
             ->first();
     }
@@ -114,7 +197,7 @@ class MotorUnitRepository
     public function findByNomorMesin(string $nomorMesin): ?MotorUnit
     {
         return MotorUnit::query()
-            ->with(['motor', 'motorPrice', 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
+            ->with(['motor', 'motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi'), 'dealer', 'tempMotor.dikunciOleh:id,name,email'])
             ->where('nomor_mesin', strtoupper(trim($nomorMesin)))
             ->first();
     }
@@ -125,7 +208,7 @@ class MotorUnitRepository
     public function getMovements(int $motorUnitId, int $perPage = 15): LengthAwarePaginator
     {
         return MotorUnitMovement::query()
-            ->with(['user:id,name,email', 'motor:id,item_code,market_name', 'dealer:id,dealer_name'])
+            ->with(['user:id,name,email', 'motor:item_code,market_name', 'dealer:id,dealer_name'])
             ->where('motor_unit_id', $motorUnitId)
             ->latest('id')
             ->paginate($perPage)
@@ -147,7 +230,7 @@ class MotorUnitRepository
             ->with([
                 'unit:id,nomor_rangka,nomor_mesin,status',
                 'user:id,name,email',
-                'motor:id,item_code,type_code,market_name,color_description',
+                'motor:item_code,type_code,market_name,color_description',
                 'dealer:id,dealer_name',
             ]);
 

@@ -15,9 +15,10 @@ class MotorUnit extends Model
     public const STATUS_IN_TRANSIT = 'IN_TRANSIT';
     public const STATUS_DAMAGED    = 'DAMAGED';
 
-    protected $table = 'master.master_units';
+    protected $table = 'motor_units';
 
     protected $appends = [
+        'motor_price',
         'detected_tahun_produksi',
         'recommended_motor_price_id',
     ];
@@ -25,7 +26,7 @@ class MotorUnit extends Model
     protected $fillable = [
         'dealer_id',
         'item_code',
-        'motor_price_id',
+        'tahun_produksi',
         'nomor_rangka',
         'nomor_mesin',
         'status',
@@ -35,6 +36,7 @@ class MotorUnit extends Model
     protected function casts(): array
     {
         return [
+            'tahun_produksi'  => 'integer',
             'tanggal_terjual' => 'datetime',
         ];
     }
@@ -49,15 +51,27 @@ class MotorUnit extends Model
         return $this->belongsTo(Motor::class, 'item_code', 'item_code');
     }
 
-    public function motorPrice(): BelongsTo
-    {
-        return $this->belongsTo(MotorPrice::class, 'motor_price_id');
-    }
-
     public function motorPrices(): HasMany
     {
         return $this->hasMany(MotorPrice::class, 'item_code', 'item_code')
             ->orderByDesc('tahun_produksi');
+    }
+
+    /**
+     * Harga aktif yang cocok berdasarkan item_code dan tahun_produksi unit.
+     */
+    public function getMotorPriceAttribute(): ?MotorPrice
+    {
+        if (! $this->relationLoaded('motorPrices')) {
+            return null;
+        }
+
+        if ($this->tahun_produksi === null) {
+            return null;
+        }
+
+        return $this->motorPrices
+            ->first(fn (MotorPrice $p) => (int) $p->tahun_produksi === (int) $this->tahun_produksi && $p->getRawOriginal('status'));
     }
 
     public function tempMotor(): HasOne

@@ -4,7 +4,6 @@ namespace App\Repositories;
 
 use App\Models\Motor;
 use App\Models\MotorPrice;
-use App\Models\MotorUnit;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +21,7 @@ class MotorPriceRepository
         ?bool $status = null
     ): LengthAwarePaginator {
         $query = MotorPrice::query()
-            ->with('motor:id,item_code,type_code,type_description,color_code,color_description,market_name,class');
+            ->with('motor:item_code,type_code,type_description,color_code,color_description,market_name,class');
 
         if ($tahunProduksi !== null && $tahunProduksi > 0) {
             $query->where('tahun_produksi', $tahunProduksi);
@@ -48,7 +47,7 @@ class MotorPriceRepository
             });
         }
 
-        return $query->orderByDesc('tahun_produksi')->orderBy('item_code')->paginate($perPage)->withQueryString();
+        return $query->latest('id')->paginate($perPage)->withQueryString();
     }
 
     public function findById(int|string $id): ?MotorPrice
@@ -66,10 +65,7 @@ class MotorPriceRepository
     }
 
     /**
-     * Buat versi harga baru:
-     * Jika status aktif (true), harga aktif lama untuk item_code + tahun_produksi yang sama
-     * dinonaktifkan (status = false), dan motor_price_id pada unit yang belum terjual/dikunci
-     * (status bukan SOLD / RESERVED) otomatis diperbarui ke ID harga baru.
+     * Tambah master harga baru (tidak menimpa/menaikkan harga aktif yang sudah ada).
      */
     public function create(array $data): MotorPrice
     {
@@ -78,59 +74,118 @@ class MotorPriceRepository
             $tahunProduksi = (int) $data['tahun_produksi'];
             $isActive      = array_key_exists('status', $data) ? (bool) $data['status'] : true;
 
-            $oldActiveIds = [];
             if ($isActive) {
-                $existingActives = MotorPrice::query()
+                $alreadyExists = MotorPrice::query()
                     ->where('item_code', $itemCode)
                     ->where('tahun_produksi', $tahunProduksi)
                     ->where('status', true)
                     ->lockForUpdate()
-                    ->get();
+                    ->exists();
 
-                $firstActive = $existingActives->first();
-                if (
-                    $firstActive
-                    && $this->isSamePriceValues(
-                        $firstActive,
-                        (float) $data['harga_kosong'],
-                        (float) $data['bbn_tnkb_hitam'],
-                        (float) $data['bbn_tnkb_merah']
-                    )
-                ) {
-                    throw new RuntimeException('Master harga untuk kode item dan tahun produksi ini sudah terdaftar dengan nominal yang sama.');
-                }
-
-                $oldActiveIds = $existingActives->pluck('id')->all();
-
-                if (! empty($oldActiveIds)) {
-                    MotorPrice::query()
-                        ->whereIn('id', $oldActiveIds)
-                        ->update(['status' => false]);
+                if ($alreadyExists) {
+                    throw new RuntimeException('Master harga untuk kode item dan tahun produksi ini sudah terdaftar.');
                 }
             }
 
-            $newPrice = MotorPrice::create([
+            return MotorPrice::create([
                 ...$data,
                 'item_code'      => $itemCode,
                 'tahun_produksi' => $tahunProduksi,
                 'status'         => $isActive,
             ]);
+        });
+    }
 
-            if ($isActive) {
-                $inactiveIds = MotorPrice::query()
-                    ->where('item_code', $itemCode)
-                    ->where('tahun_produksi', $tahunProduksi)
-                    ->where('status', false)
-                    ->pluck('id')
-                    ->all();
+    /**
+     * Kenaikan / revisi harga untuk 1 item_code + tahun_produksi yang sudah memiliki harga aktif:
+     * menonaktifkan versi lama (status = false) dan membuat versi baru (status = true).
+     */
+    public function increasePrice(array $data): MotorPrice
+    {
+        return DB::transaction(function () use ($data): MotorPrice {
+            $itemCode      = strtoupper(trim((string) $data['item_code']));
+            $tahunProduksi = (int) $data['tahun_produksi'];
+            $hargaKosong   = (float) $data['harga_kosong'];
+            $bbnHitam      = (float) $data['bbn_tnkb_hitam'];
+            $bbnMerah      = (float) $data['bbn_tnkb_merah'];
 
-                $idsToSync = array_values(array_unique([...$oldActiveIds, ...$inactiveIds]));
-                if (! empty($idsToSync)) {
-                    $this->syncUnsoldUnitsToNewPrice($idsToSync, $newPrice->id);
-                }
+            $existingActive = MotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('tahun_produksi', $tahunProduksi)
+                ->where('status', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $existingActive) {
+                throw new RuntimeException("Belum ada master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi}. Gunakan tambah harga baru terlebih dahulu.");
             }
 
-            return $newPrice;
+            if ($this->isSamePriceValues($existingActive, $hargaKosong, $bbnHitam, $bbnMerah)) {
+                throw new RuntimeException('Master harga untuk kode item dan tahun produksi ini sudah terdaftar dengan nominal yang sama.');
+            }
+
+            $existingActive->update(['status' => false]);
+
+            return MotorPrice::create([
+                'item_code'      => $itemCode,
+                'tahun_produksi' => $tahunProduksi,
+                'harga_kosong'   => $hargaKosong,
+                'bbn_tnkb_hitam' => $bbnHitam,
+                'bbn_tnkb_merah' => $bbnMerah,
+                'status'         => true,
+            ]);
+        });
+    }
+
+    /**
+     * Terapkan perubahan harga baru ke semua tahun_produksi yang sedang aktif untuk item_code yang sama.
+     *
+     * @return array<int, MotorPrice>
+     */
+    public function createForAllActiveYears(array $data): array
+    {
+        return DB::transaction(function () use ($data): array {
+            $itemCode     = strtoupper(trim((string) $data['item_code']));
+            $hargaKosong  = (float) $data['harga_kosong'];
+            $bbnHitam     = (float) $data['bbn_tnkb_hitam'];
+            $bbnMerah     = (float) $data['bbn_tnkb_merah'];
+
+            $activePrices = MotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('status', true)
+                ->orderByDesc('tahun_produksi')
+                ->lockForUpdate()
+                ->get();
+
+            if ($activePrices->isEmpty()) {
+                throw new RuntimeException("Belum ada master harga aktif untuk kode item {$itemCode}. Silakan isi tahun produksi terlebih dahulu.");
+            }
+
+            $created = [];
+            foreach ($activePrices as $existingActive) {
+                if ($this->isSamePriceValues($existingActive, $hargaKosong, $bbnHitam, $bbnMerah)) {
+                    continue;
+                }
+
+                $existingActive->update(['status' => false]);
+
+                $newPrice = MotorPrice::create([
+                    'item_code'      => $itemCode,
+                    'tahun_produksi' => (int) $existingActive->tahun_produksi,
+                    'harga_kosong'   => $hargaKosong,
+                    'bbn_tnkb_hitam' => $bbnHitam,
+                    'bbn_tnkb_merah' => $bbnMerah,
+                    'status'         => true,
+                ]);
+
+                $created[] = $newPrice->load('motor');
+            }
+
+            if (empty($created)) {
+                throw new RuntimeException('Master harga untuk semua tahun produksi aktif kode item ini sudah memiliki nominal yang sama.');
+            }
+
+            return $created;
         });
     }
 
@@ -140,65 +195,20 @@ class MotorPriceRepository
             $itemCode      = strtoupper(trim((string) ($data['item_code'] ?? $motorPrice->item_code)));
             $tahunProduksi = (int) ($data['tahun_produksi'] ?? $motorPrice->tahun_produksi);
             $activating    = array_key_exists('status', $data) && (bool) $data['status'] === true;
-            $deactivating  = array_key_exists('status', $data) && (bool) $data['status'] === false;
 
-            $oldActiveIds = [];
             if ($activating) {
-                $oldActiveIds = MotorPrice::query()
+                MotorPrice::query()
                     ->where('item_code', $itemCode)
                     ->where('tahun_produksi', $tahunProduksi)
                     ->where('status', true)
                     ->where('id', '!=', $motorPrice->id)
-                    ->lockForUpdate()
-                    ->pluck('id')
-                    ->all();
-
-                if (! empty($oldActiveIds)) {
-                    MotorPrice::query()
-                        ->whereIn('id', $oldActiveIds)
-                        ->update(['status' => false]);
-                }
+                    ->update(['status' => false]);
             }
 
             $motorPrice->update($data);
 
-            if ($activating) {
-                $inactiveIds = MotorPrice::query()
-                    ->where('item_code', $itemCode)
-                    ->where('tahun_produksi', $tahunProduksi)
-                    ->where('status', false)
-                    ->where('id', '!=', $motorPrice->id)
-                    ->pluck('id')
-                    ->all();
-
-                $idsToSync = array_values(array_unique([...$oldActiveIds, ...$inactiveIds]));
-                if (! empty($idsToSync)) {
-                    $this->syncUnsoldUnitsToNewPrice($idsToSync, $motorPrice->id);
-                }
-            } elseif ($deactivating) {
-                $replacementId = MotorPrice::query()
-                    ->where('item_code', $itemCode)
-                    ->where('status', true)
-                    ->where('id', '!=', $motorPrice->id)
-                    ->orderByRaw('CASE WHEN tahun_produksi = ? THEN 0 ELSE 1 END', [$tahunProduksi])
-                    ->orderByDesc('tahun_produksi')
-                    ->value('id');
-
-                if ($replacementId) {
-                    $this->syncUnsoldUnitsToNewPrice([$motorPrice->id], (int) $replacementId);
-                }
-            }
-
             return $motorPrice->fresh('motor');
         });
-    }
-
-    private function syncUnsoldUnitsToNewPrice(array $oldPriceIds, int $newPriceId): void
-    {
-        MotorUnit::query()
-            ->whereIn('motor_price_id', $oldPriceIds)
-            ->whereNotIn('status', [MotorUnit::STATUS_SOLD, MotorUnit::STATUS_RESERVED])
-            ->update(['motor_price_id' => $newPriceId]);
     }
 
     public function delete(MotorPrice $motorPrice): bool
@@ -334,16 +344,24 @@ class MotorPriceRepository
                     }
                 }
 
-                $price = $this->create([
-                    'item_code'      => $itemCode,
-                    'tahun_produksi' => (int) $tahunProduksi,
-                    'harga_kosong'   => (float) $hargaKosong,
-                    'bbn_tnkb_hitam' => (float) $bbnTnkbHitam,
-                    'bbn_tnkb_merah' => (float) $bbnTnkbMerah,
-                    'status'         => $statusBool,
-                ]);
+                $price = $this->findByItemAndYear($itemCode, (int) $tahunProduksi)
+                    ? $this->increasePrice([
+                        'item_code'      => $itemCode,
+                        'tahun_produksi' => (int) $tahunProduksi,
+                        'harga_kosong'   => (float) $hargaKosong,
+                        'bbn_tnkb_hitam' => (float) $bbnTnkbHitam,
+                        'bbn_tnkb_merah' => (float) $bbnTnkbMerah,
+                    ])
+                    : $this->create([
+                        'item_code'      => $itemCode,
+                        'tahun_produksi' => (int) $tahunProduksi,
+                        'harga_kosong'   => (float) $hargaKosong,
+                        'bbn_tnkb_hitam' => (float) $bbnTnkbHitam,
+                        'bbn_tnkb_merah' => (float) $bbnTnkbMerah,
+                        'status'         => $statusBool,
+                    ]);
 
-                $imported[] = $price->load('motor:id,item_code,market_name');
+                $imported[] = $price->load('motor:item_code,market_name');
                 $success++;
             }
 

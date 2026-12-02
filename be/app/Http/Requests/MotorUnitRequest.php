@@ -51,10 +51,12 @@ class MotorUnitRequest extends FormRequest
 
         return [
             'item_code'      => [...$reqRule, 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
-            'motor_price_id' => [
+            'tahun_produksi' => [
                 ...$reqRule,
                 'integer',
-                Rule::exists(MotorPrice::class, 'id')
+                'min:2000',
+                'max:2100',
+                Rule::exists(MotorPrice::class, 'tahun_produksi')
                     ->where(fn ($q) => $q->where('item_code', $itemCode)->where('status', true)),
             ],
             // 'dealer_id'      => [...$reqRule, 'integer', Rule::exists(Dealer::class, 'id')],
@@ -94,10 +96,12 @@ class MotorUnitRequest extends FormRequest
         return [
             'item_code.required'     => 'Kode item motor wajib diisi.',
             'item_code.max'          => 'Kode item motor maksimal 6 karakter.',
-            'item_code.exists'       => 'Kode item motor tidak ditemukan di master motor.',
-            'motor_price_id.required' => 'ID master harga wajib diisi (unit tidak dapat dibuat jika harga belum tersedia).',
-            'motor_price_id.integer'  => 'ID master harga harus berupa angka.',
-            'motor_price_id.exists'   => 'Master harga aktif untuk kode item ini tidak ditemukan atau sudah non-aktif.',
+            'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
+            'tahun_produksi.required' => 'Tahun produksi wajib diisi (unit tidak dapat dibuat jika harga tahun tersebut belum tersedia).',
+            'tahun_produksi.integer'  => 'Tahun produksi harus berupa angka tahun.',
+            'tahun_produksi.min'      => 'Tahun produksi minimal tahun 2000.',
+            'tahun_produksi.max'      => 'Tahun produksi maksimal tahun 2100.',
+            'tahun_produksi.exists'   => 'Master harga aktif untuk kode item dan tahun produksi ini tidak ditemukan atau sudah non-aktif.',
             // 'dealer_id.required'     => 'Dealer wajib dipilih.',
             'dealer_id.integer'      => 'ID dealer harus berupa angka.',
             'dealer_id.exists'       => 'Data dealer tidak ditemukan.',

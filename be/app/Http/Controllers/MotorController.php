@@ -57,7 +57,7 @@ class MotorController extends Controller
     }
     */
 
-    public function show(int $id)
+    public function show(string $id)
     {
         try {
             $motor = $this->motorRepository->findById($id);

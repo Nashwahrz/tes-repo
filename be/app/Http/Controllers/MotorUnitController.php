@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ImportRequest;
+use App\Http\Requests\ImportMotorUnitRequest;
 use App\Http\Requests\MotorUnitActionRequest;
 use App\Http\Requests\MotorUnitRequest;
 use App\Http\Responses\ImportResponse;
@@ -201,12 +201,20 @@ class MotorUnitController extends Controller
         }
     }
 
-    public function import(ImportRequest $request): JsonResponse
+    public function import(ImportMotorUnitRequest $request): JsonResponse
     {
         try {
-            $filePath = $request->file('file')->getRealPath();
-            $userId   = $request->user()?->id;
-            $result   = $this->service->importFromExcel($filePath, $userId);
+            $file      = $request->file('file');
+            $extension = strtolower($file->getClientOriginalExtension());
+            $filePath  = $file->getRealPath();
+            $userId    = $request->user()?->id;
+
+            if ($extension === 'sl') {
+                $dealerId = $request->input('dealer_id') ? (int) $request->input('dealer_id') : null;
+                $result   = $this->service->importFromSl($filePath, $userId, $dealerId);
+            } else {
+                $result = $this->service->importFromExcel($filePath, $userId);
+            }
 
             if ($result['success'] === 0 && !empty($result['errors'])) {
                 return $this->importResponse->formatError($result['errors']);
@@ -214,10 +222,35 @@ class MotorUnitController extends Controller
 
             return $this->importResponse->success($result, 'Unit Fisik Motor');
         } catch (Throwable $e) {
-            Log::error('Gagal import unit fisik motor dari Excel: ' . $e->getMessage(), [
+            Log::error('Gagal import unit fisik motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->importResponse->serverError('Gagal import unit fisik motor. Silakan coba lagi.');
+        }
+    }
+
+    public function export(Request $request)
+    {
+        try {
+            $search   = $request->query('search');
+            $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
+            $itemCode = $request->query('item_code');
+            $stockId  = $request->query('stock_id') ? (int) $request->query('stock_id') : null;
+            $status   = $request->query('status');
+
+            $fileContent = $this->repository->exportToExcel($search, $dealerId, $itemCode, $stockId, $status);
+            $fileName    = 'data_unit_motor_' . date('Ymd_His') . '.xlsx';
+
+            return response($fileContent, 200, [
+                'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Gagal export unit fisik motor ke Excel: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal export data unit fisik motor.');
         }
     }
 
@@ -253,9 +286,9 @@ class MotorUnitController extends Controller
                     );
                 }
                 $matchSource = 'manual';
-            } elseif ($unit->motorPrice) {
-                $selectedPrice = $unit->motorPrice;
-                $matchSource   = 'motor_price_id';
+            } elseif ($unit->motor_price) {
+                $selectedPrice = $unit->motor_price;
+                $matchSource   = 'tahun_produksi';
             } elseif ($prices->isNotEmpty()) {
                 if ($detectedYear !== null) {
                     $selectedPrice = $prices->firstWhere('tahun_produksi', $detectedYear);

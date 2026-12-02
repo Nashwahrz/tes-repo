@@ -10365,7 +10365,7 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],
@@ -10641,10 +10641,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "enum": [
-                                                "Master harga motor berhasil diubah.",
-                                                "Master harga motor berhasil ditambahkan."
-                                            ]
+                                            "const": "Master harga motor berhasil ditambahkan."
                                         },
                                         "data": {
                                             "$ref": "#/components/schemas/MotorPrice"
@@ -10918,6 +10915,109 @@
                                         "success",
                                         "message",
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/motor-prices/kenaikan-harga": {
+            "post": {
+                "operationId": "motor-prices.kenaikan-harga",
+                "summary": "Proses kenaikan harga motor (menonaktifkan versi harga lama dan membuat versi baru yang aktif)",
+                "tags": [
+                    "MotorPrice"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MotorPriceIncreaseRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Kenaikan harga motor berhasil disimpan."
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/MotorPrice"
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MotorPrice"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "data"
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -12100,6 +12200,88 @@
                 }
             }
         },
+        "/motor-units/export": {
+            "get": {
+                "operationId": "motorUnit.export",
+                "tags": [
+                    "MotorUnit"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal export data unit fisik motor."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "max-age=0"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/motor-units/import": {
             "post": {
                 "operationId": "motorUnit.import",
@@ -12111,7 +12293,7 @@
                     "content": {
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/ImportRequest"
+                                "$ref": "#/components/schemas/ImportMotorUnitRequest"
                             }
                         }
                     }
@@ -19294,6 +19476,27 @@
                 ],
                 "title": "ImportMotorRequest"
             },
+            "ImportMotorUnitRequest": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 2048 kilobytes."
+                    },
+                    "dealer_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "file"
+                ],
+                "title": "ImportMotorUnitRequest"
+            },
             "ImportRequest": {
                 "type": "object",
                 "properties": {
@@ -20129,9 +20332,6 @@
             "Motor": {
                 "type": "object",
                 "properties": {
-                    "id": {
-                        "type": "integer"
-                    },
                     "item_code": {
                         "type": "string"
                     },
@@ -20180,7 +20380,6 @@
                     }
                 },
                 "required": [
-                    "id",
                     "item_code",
                     "type_code",
                     "type_description",
@@ -20258,6 +20457,43 @@
                     "otr_merah"
                 ],
                 "title": "MotorPrice"
+            },
+            "MotorPriceIncreaseRequest": {
+                "type": "object",
+                "properties": {
+                    "item_code": {
+                        "type": "string",
+                        "maxLength": 6
+                    },
+                    "apply_all_years": {
+                        "type": "boolean"
+                    },
+                    "tahun_produksi": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "harga_kosong": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "bbn_tnkb_hitam": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "bbn_tnkb_merah": {
+                        "type": "number",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "item_code",
+                    "tahun_produksi",
+                    "harga_kosong",
+                    "bbn_tnkb_hitam",
+                    "bbn_tnkb_merah"
+                ],
+                "title": "MotorPriceIncreaseRequest"
             },
             "MotorPriceRequest": {
                 "type": "object",
@@ -20396,10 +20632,20 @@
                             "null"
                         ]
                     },
-                    "motor_price_id": {
+                    "tahun_produksi": {
                         "type": [
                             "integer",
                             "null"
+                        ]
+                    },
+                    "motor_price": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MotorPrice"
+                            },
+                            {
+                                "type": "null"
+                            }
                         ]
                     },
                     "detected_tahun_produksi": {
@@ -20425,7 +20671,8 @@
                     "created_at",
                     "updated_at",
                     "dealer_id",
-                    "motor_price_id",
+                    "tahun_produksi",
+                    "motor_price",
                     "detected_tahun_produksi",
                     "recommended_motor_price_id"
                 ],
@@ -20458,8 +20705,10 @@
                         "type": "string",
                         "maxLength": 6
                     },
-                    "motor_price_id": {
-                        "type": "integer"
+                    "tahun_produksi": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
                     },
                     "dealer_id": {
                         "type": [
@@ -20494,7 +20743,7 @@
                 },
                 "required": [
                     "item_code",
-                    "motor_price_id",
+                    "tahun_produksi",
                     "nomor_rangka",
                     "nomor_mesin"
                 ],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ImportRequest;
+use App\Http\Requests\MotorPriceIncreaseRequest;
 use App\Http\Requests\MotorPriceRequest;
 use App\Http\Responses\ImportResponse;
 use App\Http\Responses\MotorPriceResponse;
@@ -71,25 +72,47 @@ class MotorPriceController extends Controller
     public function store(MotorPriceRequest $request): JsonResponse
     {
         try {
-            $validated = $request->validated();
-            $hadPreviousActive = $this->repository->findByItemAndYear(
-                $validated['item_code'],
-                (int) $validated['tahun_produksi']
-            ) !== null;
+            $price = $this->repository->create($request->validated());
 
-            $price = $this->repository->create($validated);
-
-            $message = $hadPreviousActive
-                ? 'Master harga motor berhasil diubah.'
-                : 'Master harga motor berhasil ditambahkan.';
-
-            return $this->response->success($price->load('motor'), $message);
+            return $this->response->success($price->load('motor'), 'Master harga motor berhasil ditambahkan.');
         } catch (RuntimeException $e) {
             return $this->response->validationError([
                 'tahun_produksi' => [$e->getMessage()],
             ]);
         } catch (Throwable $e) {
             Log::error('Gagal menambahkan master harga motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Proses kenaikan harga motor (menonaktifkan versi harga lama dan membuat versi baru yang aktif).
+     */
+    public function kenaikanHarga(MotorPriceIncreaseRequest $request): JsonResponse
+    {
+        try {
+            $validated = $request->validated();
+
+            if ($request->boolean('apply_all_years')) {
+                $prices = $this->repository->createForAllActiveYears($validated);
+
+                return $this->response->success(
+                    $prices,
+                    'Kenaikan harga motor untuk ' . count($prices) . ' tahun produksi berhasil disimpan.'
+                );
+            }
+
+            $price = $this->repository->increasePrice($validated);
+
+            return $this->response->success($price->load('motor'), 'Kenaikan harga motor berhasil disimpan.');
+        } catch (RuntimeException $e) {
+            return $this->response->validationError([
+                'tahun_produksi' => [$e->getMessage()],
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Gagal memproses kenaikan harga motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError();

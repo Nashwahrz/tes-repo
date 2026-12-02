@@ -104,15 +104,15 @@ class MotorUnitSeeder extends Seeder
                     continue;
                 }
 
-                // Lewati jika nomor rangka atau nomor mesin sudah ada (isi motor_price_id jika masih null)
+                // Lewati jika nomor rangka atau nomor mesin sudah ada (isi tahun_produksi jika masih null)
                 $existingUnit = MotorUnit::query()
                     ->where('nomor_rangka', $nomorRangka)
                     ->orWhere('nomor_mesin', $nomorMesin)
                     ->first();
 
                 if ($existingUnit) {
-                    if ($existingUnit->motor_price_id === null) {
-                        $existingUnit->update(['motor_price_id' => $priceIdInt]);
+                    if ($existingUnit->tahun_produksi === null) {
+                        $existingUnit->update(['tahun_produksi' => $tahunInt]);
                     }
                     continue;
                 }
@@ -127,7 +127,7 @@ class MotorUnitSeeder extends Seeder
                 $unit = MotorUnit::query()->create([
                     'dealer_id'      => $dealerIdInt,
                     'item_code'      => $itemCode,
-                    'motor_price_id' => $priceIdInt,
+                    'tahun_produksi' => $tahunInt,
                     'nomor_rangka'   => $nomorRangka,
                     'nomor_mesin'    => $nomorMesin,
                     'status'         => $unitStatus,
