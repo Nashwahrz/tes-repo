@@ -7,9 +7,11 @@ import {
 import Modal from '../../../shared/components/Modal';
 import Loading, { Spin } from '../../../shared/components/Loading';
 import MotorSelect from '../components/MotorSelect';
+import MotorPriceSelect from '../components/MotorPriceSelect';
 
 const EMPTY_FORM = {
   item_code: '',
+  motor_price_id: '',
   dealer_id: '',
   nomor_rangka: '',
   nomor_mesin: '',
@@ -21,7 +23,7 @@ function validateForm(form) {
   if (!form.item_code.trim()) errors.item_code = 'Model motor wajib dipilih.';
   else if (form.item_code.trim().length > 6) errors.item_code = 'Kode item motor maksimal 6 karakter.';
 
-  if (!form.dealer_id) errors.dealer_id = 'Dealer wajib dipilih.';
+  if (!form.motor_price_id) errors.motor_price_id = 'Harga motor wajib dipilih.';
 
   if (!form.nomor_rangka.trim()) errors.nomor_rangka = 'Nomor rangka wajib diisi.';
   else if (form.nomor_rangka.trim().length > 50) errors.nomor_rangka = 'Nomor rangka maksimal 50 karakter.';
@@ -68,6 +70,7 @@ export default function MotorUnitFormModal({ dealers = [], onSuccess, onClose })
     e.preventDefault();
     setTouched({
       item_code: true,
+      motor_price_id: true,
       dealer_id: true,
       nomor_rangka: true,
       nomor_mesin: true,
@@ -80,7 +83,8 @@ export default function MotorUnitFormModal({ dealers = [], onSuccess, onClose })
     try {
       const payload = {
         item_code: form.item_code.trim().toUpperCase(),
-        dealer_id: Number(form.dealer_id),
+        motor_price_id: Number(form.motor_price_id),
+        ...(form.dealer_id ? { dealer_id: Number(form.dealer_id) } : {}),
         nomor_rangka: form.nomor_rangka.trim().toUpperCase(),
         nomor_mesin: form.nomor_mesin.trim().toUpperCase(),
         ...(form.catatan.trim() ? { catatan: form.catatan.trim() } : {}),
@@ -129,30 +133,49 @@ export default function MotorUnitFormModal({ dealers = [], onSuccess, onClose })
             value={form.item_code}
             error={touched.item_code ? errors.item_code : ''}
             onChange={(itemCode) => {
-              setForm((prev) => ({ ...prev, item_code: itemCode }));
+              setForm((prev) => ({
+                ...prev,
+                item_code: itemCode,
+                motor_price_id: itemCode === prev.item_code ? prev.motor_price_id : '',
+              }));
               setTouched((prev) => ({ ...prev, item_code: true }));
             }}
             onError={setFormError}
           />
 
-          <div className={`dash-field ${touched.dealer_id && errors.dealer_id ? 'has-error' : ''}`}>
+          <MotorPriceSelect
+            id="unit-motor-price-id"
+            label="Harga Motor"
+            value={form.motor_price_id}
+            valueKey="id"
+            itemCode={form.item_code}
+            disabled={!form.item_code}
+            placeholder={form.item_code ? '-- Pilih Harga Motor --' : '-- Pilih Model Motor terlebih dahulu --'}
+            error={touched.motor_price_id ? errors.motor_price_id : ''}
+            onChange={(priceId) => {
+              setForm((prev) => ({ ...prev, motor_price_id: priceId ? String(priceId) : '' }));
+              setTouched((prev) => ({ ...prev, motor_price_id: true }));
+            }}
+            onError={setFormError}
+          />
+
+          <div className="dash-field">
             <label htmlFor="unit-dealer-id">
-              Dealer <span style={{ color: '#ef4444' }}>*</span>
+              Dealer <span className="acc-muted" style={{ fontWeight: 400 }}>(Kosongkan jika masih di Main Dealer)</span>
             </label>
             <select
               id="unit-dealer-id"
-              className={`dash-select full ${touched.dealer_id && errors.dealer_id ? 'dash-input-error' : ''}`}
+              className="dash-select full"
               value={form.dealer_id}
               onChange={setField('dealer_id')}
             >
-              <option value="">-- Pilih Dealer --</option>
+              <option value="">-- Main Dealer (Belum Ada Dealer) --</option>
               {dealerOptions.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.dealer_name}
                 </option>
               ))}
             </select>
-            {touched.dealer_id && errors.dealer_id && <p className="dash-field-error">{errors.dealer_id}</p>}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>

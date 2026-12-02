@@ -88,6 +88,7 @@ export default function MotorSelect({
       <div style={{ position: 'relative' }}>
         <button
           id={id}
+          data-testid={`${id}-trigger`}
           type="button"
           className={`dash-input ${error ? 'dash-input-error' : ''}`}
           style={{
@@ -117,6 +118,7 @@ export default function MotorSelect({
         {displayText && (
           <button
             type="button"
+            data-testid={`${id}-clear`}
             onClick={handleClear}
             aria-label="Hapus pilihan motor"
             title="Hapus pilihan"
@@ -162,6 +164,7 @@ export default function MotorSelect({
 
           <input
             type="search"
+            data-testid={`${id}-search`}
             className="dash-input"
             style={{ marginTop: 10, marginBottom: 12 }}
             placeholder="Cari kode item, tipe, warna, atau nama pasar..."
@@ -194,6 +197,7 @@ export default function MotorSelect({
                     <button
                       key={m.id}
                       type="button"
+                      data-testid={`${id}-option-${m.item_code}`}
                       onClick={() => handleSelect(m)}
                       style={{
                         width: '100%',

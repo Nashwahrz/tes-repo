@@ -13,6 +13,10 @@ export default function MotorPriceSelect({
   label = 'Harga Motor',
   required = true,
   value = '',
+  valueKey = 'item_code',
+  itemCode = '',
+  disabled = false,
+  placeholder = '-- Pilih Harga Motor --',
   error = '',
   onChange,
   onError,
@@ -31,7 +35,13 @@ export default function MotorPriceSelect({
   }, [value, selected]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (disabled && open) {
+      setOpen(false);
+    }
+  }, [disabled, open]);
+
+  useEffect(() => {
+    if (!open || disabled) return undefined;
     let active = true;
 
     const timer = setTimeout(async () => {
@@ -41,6 +51,7 @@ export default function MotorPriceSelect({
           page: 1,
           per_page: 10,
           search: search.trim() || undefined,
+          item_code: itemCode || undefined,
         });
         if (!active) return;
         setOptions(res.rows);
@@ -56,16 +67,17 @@ export default function MotorPriceSelect({
       active = false;
       clearTimeout(timer);
     };
-  }, [open, search, onError]);
+  }, [open, disabled, search, itemCode, onError]);
 
   const handleOpen = () => {
+    if (disabled) return;
     setSearch('');
     setOpen(true);
   };
 
   const handleSelect = (p) => {
     setSelected(p);
-    onChange?.(p.item_code, p);
+    onChange?.(valueKey === 'id' ? p.id : p.item_code, p);
     setOpen(false);
   };
 
@@ -90,7 +102,9 @@ export default function MotorPriceSelect({
       <div style={{ position: 'relative' }}>
         <button
           id={id}
+          data-testid={`${id}-trigger`}
           type="button"
+          disabled={disabled}
           className={`dash-input ${error ? 'dash-input-error' : ''}`}
           style={{
             width: '100%',
@@ -98,15 +112,16 @@ export default function MotorPriceSelect({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingRight: displayText ? 34 : 12,
-            cursor: 'pointer',
-            background: '#fff',
+            paddingRight: displayText && !disabled ? 34 : 12,
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            background: disabled ? '#f8fafc' : '#fff',
             color: displayText ? 'var(--ink, #1e293b)' : '#94a3b8',
+            opacity: disabled ? 0.75 : 1,
           }}
           onClick={handleOpen}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {displayText || '-- Pilih Harga Motor --'}
+            {displayText || placeholder}
           </span>
           {!displayText && (
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginLeft: 8 }}>
@@ -116,9 +131,10 @@ export default function MotorPriceSelect({
           )}
         </button>
 
-        {displayText && (
+        {displayText && !disabled && (
           <button
             type="button"
+            data-testid={`${id}-clear`}
             onClick={handleClear}
             aria-label="Hapus pilihan harga motor"
             title="Hapus pilihan"
@@ -164,6 +180,7 @@ export default function MotorPriceSelect({
 
           <input
             type="search"
+            data-testid={`${id}-search`}
             className="dash-input"
             style={{ marginTop: 10, marginBottom: 12 }}
             placeholder="Cari kode item, tipe, nama pasar, atau tahun..."
@@ -191,11 +208,14 @@ export default function MotorPriceSelect({
             ) : (
               <>
                 {options.map((p) => {
-                  const isSelected = selected ? selected.id === p.id : value === p.item_code;
+                  const isSelected = selected
+                    ? selected.id === p.id
+                    : String(value) === String(valueKey === 'id' ? p.id : p.item_code);
                   return (
                     <button
                       key={p.id}
                       type="button"
+                      data-testid={`${id}-option-${p.id}`}
                       onClick={() => handleSelect(p)}
                       style={{
                         width: '100%',

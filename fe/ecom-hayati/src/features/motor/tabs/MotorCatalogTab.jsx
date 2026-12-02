@@ -11,6 +11,8 @@ import Pager from '../../../shared/components/Pager';
 import IconButton from '../../../shared/components/IconButton';
 import ImportModal from '../../../shared/components/ImportModal';
 import DetailModal from '../../../shared/components/DetailModal';
+import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
+import { downloadMotorUtcTemplate } from '../utils/motorTemplates';
 
 export default function MotorCatalogTab({ can = { import: true, export: true } }) {
   const [rows, setRows] = useState([]);
@@ -24,6 +26,7 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
 
   const [detailRow, setDetailRow] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [recentCodes, setRecentCodes] = useState([]);
 
   const fetchMotors = async (targetPage = page, searchTerm = query) => {
     setLoading(true);
@@ -77,8 +80,8 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
             <button
               id="btn-motor-export"
               data-testid="button-export-data-motor"
-              className="dash-btn outline"
-              style={{ display: 'inline-flex', alignItems: 'center', background: '#f0fdf4', borderColor: '#86efac', color: '#15803d', gap: 6 }}
+              className="dash-btn export"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               disabled={exporting}
               onClick={handleExport}
             >
@@ -94,7 +97,7 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
             <button
               id="btn-motor-import"
               data-testid="button-import-data-motor"
-              className="dash-btn solid"
+              className="dash-btn import"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setImportOpen(true)}
             >
@@ -147,13 +150,19 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
               </thead>
               <tbody>
                 {rows.map((m, index) => (
-                  <tr key={m.id}>
+                  <tr
+                    key={m.id}
+                    style={recentCodes.includes(m.item_code) ? RECENT_ROW_STYLE : undefined}
+                  >
                     <td style={{ textAlign: 'center' }} className="acc-muted">
                       {((meta.page || 1) - 1) * (meta.perPage || 10) + index + 1}
                     </td>
-                    <td>{m.market_name}</td>
                     <td>
-                      <strong className="dash-cell-name">{m.type_code}</strong>
+                      <strong>{m.market_name}</strong>
+                      <NewBadge show={recentCodes.includes(m.item_code)} />
+                    </td>
+                    <td>
+                      <strong className="dash-cell-name">{m.item_code}</strong>
                       <div className="acc-muted" style={{ fontSize: '0.85em' }}>{m.type_description}</div>
                     </td>
                     <td>
@@ -225,12 +234,22 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
       {importOpen && (
         <ImportModal
           title="Import Data Motor"
-          description="Pilih berkas dari komputer Anda. Mendukung berkas .utc dengan ukuran maksimal 500KB."
+          description="Pilih berkas .utc (maksimal 500KB). Format kolom dipisah titik koma (;), atau unduh template di bawah."
           allowedExtensions={['utc']}
           maxSizeBytes={500 * 1024}
           onImport={importMotors}
+          templateAction={{
+            label: 'Unduh Template (.utc)',
+            onDownload: downloadMotorUtcTemplate,
+          }}
           onSuccess={(res) => {
+            const addedCodes = (res?.data?.imported ?? [])
+              .filter((item) => !item?.aksi || item.aksi === 'ditambahkan')
+              .map((item) => item?.item_code)
+              .filter(Boolean);
+            setRecentCodes(addedCodes);
             setSuccess(res?.message || 'Data motor berhasil diimpor.');
+            setPage(1);
             fetchMotors(1, query);
           }}
           onClose={() => setImportOpen(false)}

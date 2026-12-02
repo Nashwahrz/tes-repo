@@ -236,6 +236,7 @@ function DashboardPage() {
                     lihatUnit: can('motors.lihat') || can('motor-stocks.lihat') || can('motor-units.lihat'),
                     lihatPrice: can('motors.lihat') || can('motor-prices.lihat'),
                     createUnit: can('motors.tambah') || can('motor-stocks.tambah') || can('motor-units.tambah'),
+                    distributeUnit: can('motors.ubah') || can('motor-stocks.ubah') || can('motor-units.ubah'),
                     createPrice: can('motors.tambah') || can('motor-prices.tambah'),
                     updatePrice: can('motors.ubah') || can('motor-prices.ubah'),
                   }}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
+import { fmtWaktu } from '../../../shared/utils/formatDate';
 import { getMotorUnitLogs, errorMessage } from '../../../api/authServices';
 
 const JENIS_PERGERAKAN = {
@@ -12,8 +13,6 @@ const JENIS_PERGERAKAN = {
   UBAH_STATUS: 'Ubah Status',
   DIHAPUS: 'Dihapus',
 };
-
-const fmtWaktu = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
 const fmtStatus = (awal, akhir) => {
   if (awal && akhir) return `${awal} → ${akhir}`;

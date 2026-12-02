@@ -107,7 +107,11 @@ export default function ImportModal({
         )}
       </div>
 
-      {description && <p className="dash-card-desc" style={{ marginTop: 8 }}>{description}</p>}
+      {description && (
+        <p className="dash-card-desc" style={{ marginTop: 8, overflowWrap: 'anywhere' }}>
+          {description}
+        </p>
+      )}
 
       <input
         type="file"
@@ -174,7 +178,9 @@ export default function ImportModal({
         <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button"
-            className="dash-btn outline"
+            id="btn-template-download"
+            data-testid="button-template-download"
+            className="dash-btn export"
             style={{
               display: 'inline-flex',
               alignItems: 'center',

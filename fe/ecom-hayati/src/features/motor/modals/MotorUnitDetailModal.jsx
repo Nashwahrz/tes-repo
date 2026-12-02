@@ -3,6 +3,7 @@ import { getMotorUnit, errorMessage } from '../../../api/authServices';
 import DetailModal from '../../../shared/components/DetailModal';
 import Loading from '../../../shared/components/Loading';
 import Toast from '../../../shared/components/Toast';
+import { fmtWaktu } from '../../../shared/utils/formatDate';
 import { formatRp } from '../utils/formatters';
 
 const STATUS_LABELS = {
@@ -21,10 +22,6 @@ const JENIS_PERGERAKAN = {
   UBAH_STATUS: 'Ubah Status',
   DIHAPUS: 'Dihapus',
 };
-
-const fmtWaktu = (iso) => (
-  iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-'
-);
 
 const fmtStatus = (awal, akhir) => {
   if (awal && akhir) return `${awal} → ${akhir}`;
@@ -81,7 +78,7 @@ export default function MotorUnitDetailModal({ unit, onClose }) {
     ['Warna', detail.motor?.color_description || '-'],
     ['Nomor Rangka', detail.nomor_rangka || '-'],
     ['Nomor Mesin', detail.nomor_mesin || '-'],
-    ['Dealer', detail.dealer?.dealer_name || '-'],
+    ['Dealer', detail.dealer?.dealer_name || 'Main Dealer (Belum ada dealer)'],
     ['Status', STATUS_LABELS[detail.status] ?? detail.status ?? '-'],
     ...(tahunProduksi ? [['Tahun Produksi', String(tahunProduksi)]] : []),
     ['Harga Dasar', priceObj?.harga_kosong != null ? formatRp(priceObj.harga_kosong) : '-'],

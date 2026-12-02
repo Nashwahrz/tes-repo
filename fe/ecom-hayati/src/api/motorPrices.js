@@ -13,6 +13,8 @@ export const getMotorPricesAktifPage = async (params = {}) => {
 
 export const createMotorPrice = async (payload) => (await api.post('/motor-prices', payload)).data;
 
+export const updateMotorPriceNew = async (payload) => (await api.post('/motor-prices/kenaikan-harga', payload)).data;
+
 // export const updateMotorPrice = async (id, payload) => (await api.put(`/motor-prices/${id}`, payload)).data;
 
 export const setMotorPriceStatus = async (id, status) =>

@@ -55,14 +55,23 @@ export default function MotorPanel({
       {activeTab === 'harga-motor' && (
         <MotorPriceTab
           can={{
-            create: can.createPrice ?? createUnit,
-            import: can.createPrice ?? can.import,
+            change:  can.createPrice,
+            import:  can.import,
+            create: can.createPrice,
             ubah: can.updatePrice ?? true,
           }}
         />
       )}
       {activeTab === 'motor-unit' && (
-        <MotorUnitTab can={{ import: can.import,create: createUnit }} dealers={dealers} />
+        <MotorUnitTab
+          can={{
+            import: can.import,
+            export: lihatUnit,
+            create: createUnit,
+            distribute: can.distributeUnit ?? true,
+          }}
+          dealers={dealers}
+        />
       )}
     </div>
   );
