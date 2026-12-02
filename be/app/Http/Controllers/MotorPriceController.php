@@ -95,6 +95,7 @@ class MotorPriceController extends Controller
         try {
             $validated = $request->validated();
 
+            /* --- APPLY ALL YEARS (DIKOMEN SEMENTARA) ---
             if ($request->boolean('apply_all_years')) {
                 $prices = $this->repository->createForAllActiveYears($validated);
 
@@ -103,6 +104,7 @@ class MotorPriceController extends Controller
                     'Kenaikan harga motor untuk ' . count($prices) . ' tahun produksi berhasil disimpan.'
                 );
             }
+            --- */
 
             $price = $this->repository->increasePrice($validated);
 

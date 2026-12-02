@@ -24,6 +24,7 @@ class MotorPriceIncreaseRequest extends FormRequest
             ]);
         }
 
+        /* --- APPLY ALL YEARS (DIKOMEN SEMENTARA) ---
         if ($this->has('apply_all_years')) {
             $rawApply = strtolower(trim((string) $this->input('apply_all_years')));
             if (in_array($rawApply, ['1', 'true'], true)) {
@@ -32,17 +33,19 @@ class MotorPriceIncreaseRequest extends FormRequest
                 $this->merge(['apply_all_years' => false]);
             }
         }
+        --- */
     }
 
     public function rules(): array
     {
-        $applyAllYears = filter_var($this->input('apply_all_years', false), FILTER_VALIDATE_BOOLEAN);
+        // $applyAllYears = filter_var($this->input('apply_all_years', false), FILTER_VALIDATE_BOOLEAN);
 
         return [
             'item_code'       => ['required', 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
-            'apply_all_years' => ['sometimes', 'boolean'],
+            // 'apply_all_years' => ['sometimes', 'boolean'],
             'tahun_produksi'  => [
-                $applyAllYears ? 'nullable' : 'required',
+                // $applyAllYears ? 'nullable' : 'required',
+                'required',
                 'integer',
                 'min:2000',
                 'max:2100',
@@ -59,7 +62,7 @@ class MotorPriceIncreaseRequest extends FormRequest
             'item_code.required'      => 'Kode item motor wajib diisi.',
             'item_code.max'           => 'Kode item motor maksimal 6 karakter.',
             'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
-            'tahun_produksi.required' => 'Tahun produksi wajib diisi jika tidak menerapkan ke semua tahun.',
+            'tahun_produksi.required' => 'Tahun produksi wajib diisi.',
             'tahun_produksi.integer'  => 'Tahun produksi harus berupa angka tahun.',
             'tahun_produksi.min'      => 'Tahun produksi minimal tahun 2000.',
             'tahun_produksi.max'      => 'Tahun produksi maksimal tahun 2100.',

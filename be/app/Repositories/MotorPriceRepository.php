@@ -137,11 +137,7 @@ class MotorPriceRepository
         });
     }
 
-    /**
-     * Terapkan perubahan harga baru ke semua tahun_produksi yang sedang aktif untuk item_code yang sama.
-     *
-     * @return array<int, MotorPrice>
-     */
+    /* --- APPLY ALL YEARS (DIKOMEN SEMENTARA) ---
     public function createForAllActiveYears(array $data): array
     {
         return DB::transaction(function () use ($data): array {
@@ -188,6 +184,7 @@ class MotorPriceRepository
             return $created;
         });
     }
+    --- */
 
     public function update(MotorPrice $motorPrice, array $data): MotorPrice
     {

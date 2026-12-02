@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ImportMotorUnitRequest;
 use App\Http\Requests\MotorUnitActionRequest;
 use App\Http\Requests\MotorUnitRequest;
-use App\Http\Responses\ImportResponse;
 use App\Http\Responses\MotorUnitResponse;
 use App\Repositories\MotorUnitRepository;
 use App\Services\MotorUnitService;
@@ -22,7 +21,6 @@ class MotorUnitController extends Controller
         protected MotorUnitRepository $repository,
         protected MotorUnitService $service,
         protected MotorUnitResponse $response,
-        protected ImportResponse $importResponse,
         protected PaginateController $paginateController
     ) {}
 
@@ -35,10 +33,11 @@ class MotorUnitController extends Controller
             $search   = $request->query('search');
             $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
             $itemCode = $request->query('item_code');
-            $stockId  = $request->query('stock_id') ? (int) $request->query('stock_id') : null;
-            $status   = $request->query('status');
+            $stockId          = $request->query('stock_id') ? (int) $request->query('stock_id') : null;
+            $status           = $request->query('status');
+            $unassignedDealer = filter_var($request->query('unassigned_dealer', false), FILTER_VALIDATE_BOOLEAN);
 
-            $units = $this->repository->index($perPage, $search, $dealerId, $itemCode, $stockId, $status);
+            $units = $this->repository->index($perPage, $search, $dealerId, $itemCode, $stockId, $status, $unassignedDealer);
 
             return $this->response->list($units, 'Daftar unit fisik motor berhasil diambil.');
         } catch (Throwable $e) {
@@ -201,31 +200,126 @@ class MotorUnitController extends Controller
         }
     }
 
+    /**
+     * Upload file .sl / .xlsx / .xls ke folder inbox untuk diproses otomatis oleh scheduler.
+     */
     public function import(ImportMotorUnitRequest $request): JsonResponse
     {
         try {
-            $file      = $request->file('file');
-            $extension = strtolower($file->getClientOriginalExtension());
-            $filePath  = $file->getRealPath();
-            $userId    = $request->user()?->id;
+            $file     = $request->file('file');
+            $inboxDir = storage_path('app/private/motor-units/inbox');
+            \Illuminate\Support\Facades\File::ensureDirectoryExists($inboxDir);
 
-            if ($extension === 'sl') {
-                $dealerId = $request->input('dealer_id') ? (int) $request->input('dealer_id') : null;
-                $result   = $this->service->importFromSl($filePath, $userId, $dealerId);
-            } else {
-                $result = $this->service->importFromExcel($filePath, $userId);
-            }
+            $safeName = now()->format('Ymd_His') . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+            $file->move($inboxDir, $safeName);
 
-            if ($result['success'] === 0 && !empty($result['errors'])) {
-                return $this->importResponse->formatError($result['errors']);
-            }
-
-            return $this->importResponse->success($result, 'Unit Fisik Motor');
+            return $this->response->success([
+                'file_name' => $safeName,
+                'inbox_dir' => 'storage/app/private/motor-units/inbox',
+            ], 'File berhasil diunggah ke folder inbox dan menunggu diproses oleh scheduler.');
         } catch (Throwable $e) {
-            Log::error('Gagal import unit fisik motor: ' . $e->getMessage(), [
+            Log::error('Gagal upload file ke inbox motor-units: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
-            return $this->importResponse->serverError('Gagal import unit fisik motor. Silakan coba lagi.');
+            return $this->response->serverError('Gagal mengunggah file ke folder inbox.');
+        }
+    }
+
+    /**
+     * Distribusikan unit motor (single/bulk) ke dealer tujuan.
+     */
+    public function distribute(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'unit_ids'   => ['required', 'array', 'min:1'],
+            'unit_ids.*' => ['required', 'integer', 'distinct'],
+            'dealer_id'  => ['required', 'integer', 'exists:dealers,id'],
+            'catatan'    => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $userId  = $request->user()?->id;
+            $catatan = $validated['catatan'] ?? null;
+            $result  = $this->service->distributeUnits(
+                unitIds: $validated['unit_ids'],
+                dealerId: (int) $validated['dealer_id'],
+                userId: $userId,
+                catatan: $catatan,
+            );
+
+            $units       = $result['units'] ?? [];
+            $firstUnit   = $units[0] ?? null;
+            $dealerName  = $firstUnit?->dealer?->dealer_name ?? "Dealer #{$validated['dealer_id']}";
+            $processedAt = now()->format('d/m/Y H:i:s');
+            $stamp       = now()->format('Ymd_His');
+
+            $groupedSummary = collect($units)
+                ->groupBy(fn ($unit) => ($unit->item_code ?? '-') . '|' . ($unit->tahun_produksi ?? '-'))
+                ->map(function ($group) {
+                    $first = $group->first();
+                    return [
+                        'item_code'      => $first->item_code ?? '-',
+                        'tahun_produksi' => $first->tahun_produksi ?? '-',
+                        'count'          => $group->count(),
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $reportsDir  = storage_path('app/private/motor-units/reports');
+            \Illuminate\Support\Facades\File::ensureDirectoryExists($reportsDir);
+            $pdfFileName = "laporan_distribusi_dealer_{$validated['dealer_id']}_{$stamp}.pdf";
+            $pdfPath     = $reportsDir . DIRECTORY_SEPARATOR . $pdfFileName;
+
+            $emailSent  = false;
+            $emailError = null;
+
+            try {
+                $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                    'dealerName'     => $dealerName,
+                    'processedAt'    => $processedAt,
+                    'totalUnits'     => (int) ($result['count'] ?? count($units)),
+                    'catatan'        => $catatan,
+                    'units'          => $units,
+                    'groupedSummary' => $groupedSummary,
+                ])->setPaper('a4', 'landscape');
+
+                \Illuminate\Support\Facades\File::put($pdfPath, $pdf->output());
+
+                $recipients = \App\Models\MotorImportEmailSetting::query()
+                    ->active()
+                    ->pluck('email')
+                    ->filter()
+                    ->values()
+                    ->all();
+
+                if (!empty($recipients) && is_file($pdfPath)) {
+                    \Illuminate\Support\Facades\Mail::to($recipients)->send(new \App\Mail\MotorUnitImportReportMail(
+                        dealerName: $dealerName,
+                        processedAt: $processedAt,
+                        totalUnits: (int) ($result['count'] ?? count($units)),
+                        catatan: $catatan,
+                        pdfPath: $pdfPath,
+                        pdfFileName: $pdfFileName,
+                    ));
+                    $emailSent = true;
+                }
+            } catch (Throwable $mailException) {
+                $emailError = $mailException->getMessage();
+                Log::error('Gagal membuat PDF / mengirim email laporan distribusi unit motor: ' . $emailError);
+            }
+
+            $result['email_sent']  = $emailSent;
+            $result['email_error'] = $emailError;
+
+            return $this->response->success($result, "{$result['count']} unit motor berhasil didistribusikan ke dealer tujuan.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error('Gagal mendistribusikan unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mendistribusikan unit motor.');
         }
     }
 

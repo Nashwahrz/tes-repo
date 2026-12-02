@@ -484,6 +484,34 @@ class MotorUnitService
     }
 
     /**
+     * Distribusikan banyak unit sekaligus ke dealer tujuan tertentu.
+     */
+    public function distributeUnits(array $unitIds, int $dealerId, ?int $userId = null, ?string $catatan = null): array
+    {
+        $dealerExists = \App\Models\Dealer::query()->where('id', $dealerId)->exists();
+        if (! $dealerExists) {
+            throw new RuntimeException("Dealer tujuan ID {$dealerId} tidak ditemukan.");
+        }
+
+        return DB::transaction(function () use ($unitIds, $dealerId, $userId, $catatan): array {
+            $updated = [];
+            $note    = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+
+            foreach (array_values(array_unique(array_map('intval', $unitIds))) as $unitId) {
+                $updated[] = $this->updateUnit($unitId, [
+                    'dealer_id' => $dealerId,
+                    'catatan'   => $note,
+                ], $userId);
+            }
+
+            return [
+                'count' => count($updated),
+                'units' => $updated,
+            ];
+        });
+    }
+
+    /**
      * Kunci unit saat dipilih di proses penjualan (status menjadi RESERVED / Dalam Proses).
      * Data pengunci disimpan ke tabel temp.temp_motors.
      */

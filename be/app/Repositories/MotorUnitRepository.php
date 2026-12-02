@@ -24,9 +24,10 @@ class MotorUnitRepository
         ?int $dealerId = null,
         ?string $itemCode = null,
         ?int $stockId = null,
-        ?string $status = null
+        ?string $status = null,
+        bool $unassignedDealer = false
     ): LengthAwarePaginator {
-        return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status)
+        return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status, $unassignedDealer)
             ->latest('id')
             ->paginate($perPage)
             ->withQueryString();
@@ -105,7 +106,8 @@ class MotorUnitRepository
         ?int $dealerId = null,
         ?string $itemCode = null,
         ?int $stockId = null,
-        ?string $status = null
+        ?string $status = null,
+        bool $unassignedDealer = false
     ): Builder {
         $query = MotorUnit::query()
             ->with([
@@ -115,7 +117,11 @@ class MotorUnitRepository
                 'tempMotor.dikunciOleh:id,name,email',
             ]);
 
-        $this->applyDealerScope($query, $dealerId);
+        if ($unassignedDealer) {
+            $query->whereNull('dealer_id');
+        } else {
+            $this->applyDealerScope($query, $dealerId);
+        }
 
         if ($itemCode !== null && trim($itemCode) !== '') {
             $query->where('item_code', strtoupper(trim($itemCode)));

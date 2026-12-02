@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             ConfigurasiRateLimitSeeder::class,
             EmailSmtpSeeder::class,
+            MotorImportEmailSettingSeeder::class,
             UrlIpLoginSeeder::class,
             AppKeyOcrSeeder::class,
             PermissionSeeder::class,
