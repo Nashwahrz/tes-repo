@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             RoleMenuSeeder::class,
             RolePermissionSeeder::class,
             SuperAdminSeeder::class,
+            OwnerSeeder::class,
             EmailWhiteListSeeder::class,
             PekerjaanSeeder::class,
             AgamaSeeder::class,
