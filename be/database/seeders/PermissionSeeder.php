@@ -105,7 +105,9 @@ class PermissionSeeder extends Seeder
             'motor-prices.tambah',
             'motor-prices.ubah',
             'motor-prices.hapus',
-            'motor-prices.approve',
+            'motor-price-changes.lihat',
+            'motor-price-changes.tambah',
+            'motor-price-changes.approve',
             
         ];
         $rows = array_map(fn ($nama) => [
