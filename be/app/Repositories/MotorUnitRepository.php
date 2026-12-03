@@ -117,7 +117,11 @@ class MotorUnitRepository
                 'tempMotor.dikunciOleh:id,name,email',
             ]);
 
-        if ($unassignedDealer) {
+        $isDealerScoped = Auth::check()
+            && Auth::user()->fk_dealer
+            && (Auth::user()->relationLoaded('role') ? Auth::user()->role?->role_name : Auth::user()->role()->value('role_name')) !== RoleEnum::SuperAdmin->value;
+
+        if ($unassignedDealer && ! $isDealerScoped) {
             $query->whereNull('dealer_id');
         } else {
             $this->applyDealerScope($query, $dealerId);

@@ -51,7 +51,8 @@ class RoleMenuSeeder extends Seeder
                 'provinsis',
                 'kabupaten-kotas',
                 'kecamatans',
-                'kelurahans'
+                'kelurahans',
+                'motor-stocks',
             ],
             'ADH' => [
                 'dashboard',
@@ -79,7 +80,8 @@ class RoleMenuSeeder extends Seeder
                 'provinsis',
                 'kabupaten-kotas',
                 'kecamatans',
-                'kelurahans'
+                'kelurahans',
+                'motor-stocks',
             ],
             'Kasir' => [
                 'dashboard',

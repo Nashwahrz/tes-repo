@@ -130,6 +130,8 @@ class RolePermissionSeeder extends Seeder
                 'kabupaten-kotas.lihat-aktif',
                 'kecamatans.lihat-aktif',
                 'kelurahans.lihat-aktif',
+                'motor-stocks.lihat',
+                'motor-units.lihat',
             ],
             'ADH' => [
                 'dealers.lihat',
@@ -160,6 +162,8 @@ class RolePermissionSeeder extends Seeder
                 'kabupaten-kotas.lihat-aktif',
                 'kecamatans.lihat-aktif',
                 'kelurahans.lihat-aktif',
+                'motor-stocks.lihat',
+                'motor-units.lihat',
             ],
             'Kasir' => [
                 'dealers.lihat',
