@@ -103,6 +103,13 @@ class RolePermissionSeeder extends Seeder
                 'motor-prices.tambah',
                 'motor-prices.ubah',
                 'motor-prices.hapus',
+                'motor-prices.approve',
+            ],
+            'Owner' => [
+                'dealers.lihat',
+                'motors.lihat',
+                'motor-prices.lihat',
+                'motor-prices.approve',
             ],
             'Kacab' => [
                 'dealers.lihat',

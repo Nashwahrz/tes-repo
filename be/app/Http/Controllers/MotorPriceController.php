@@ -88,7 +88,7 @@ class MotorPriceController extends Controller
     }
 
     /**
-     * Proses kenaikan harga motor (menonaktifkan versi harga lama dan membuat versi baru yang aktif).
+     * Ajukan kenaikan harga motor (dicatat di temp.temp_motor_prices status PENDING menunggu approval Owner).
      */
     public function kenaikanHarga(MotorPriceIncreaseRequest $request): JsonResponse
     {
@@ -106,15 +106,96 @@ class MotorPriceController extends Controller
             }
             --- */
 
-            $price = $this->repository->increasePrice($validated);
+            $temp = $this->repository->requestPriceIncrease($validated, $request->user()?->id);
 
-            return $this->response->success($price->load('motor'), 'Kenaikan harga motor berhasil disimpan.');
+            return $this->response->success(
+                $temp,
+                'Pengajuan kenaikan harga motor berhasil dicatat ke temp harga dan menunggu approval Owner.'
+            );
         } catch (RuntimeException $e) {
             return $this->response->validationError([
                 'tahun_produksi' => [$e->getMessage()],
             ]);
         } catch (Throwable $e) {
-            Log::error('Gagal memproses kenaikan harga motor: ' . $e->getMessage(), [
+            Log::error('Gagal memproses pengajuan kenaikan harga motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Ambil daftar pengajuan kenaikan harga di temp.temp_motor_prices.
+     */
+    public function pengajuanKenaikanHarga(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage  = $this->paginateController->getPerPage($request);
+            $search   = $request->query('search');
+            $status   = $request->query('status');
+            $itemCode = $request->query('item_code');
+
+            $items = $this->repository->listPriceIncreaseRequests($perPage, $search, $status, $itemCode);
+
+            return $this->response->list($items, 'Daftar pengajuan kenaikan harga motor berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil daftar pengajuan kenaikan harga motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Approve pengajuan kenaikan harga oleh Owner (baru mengubah harga di tabel master motor_prices).
+     */
+    public function approveKenaikanHarga(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $temp = $this->repository->approvePriceIncrease(
+                tempId: $id,
+                ownerId: $request->user()?->id,
+                catatan: $validated['catatan'] ?? null,
+            );
+
+            return $this->response->success($temp, 'Pengajuan kenaikan harga motor disetujui dan harga master berhasil diperbarui.');
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal approve pengajuan kenaikan harga ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Tolak pengajuan kenaikan harga oleh Owner (harga di tabel master motor_prices tetap).
+     */
+    public function rejectKenaikanHarga(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $temp = $this->repository->rejectPriceIncrease(
+                tempId: $id,
+                ownerId: $request->user()?->id,
+                catatan: $validated['catatan'] ?? null,
+            );
+
+            return $this->response->success($temp, 'Pengajuan kenaikan harga motor ditolak.');
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal menolak pengajuan kenaikan harga ID {$id}: " . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError();

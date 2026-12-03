@@ -18,7 +18,7 @@ class MotorUnitImportReportMail extends Mailable
         public string $processedAt,
         public int $totalUnits,
         public ?string $catatan,
-        public string $pdfPath,
+        public string $pdfContent,
         public string $pdfFileName
     ) {}
 
@@ -47,13 +47,12 @@ class MotorUnitImportReportMail extends Mailable
      */
     public function attachments(): array
     {
-        if (!is_file($this->pdfPath)) {
+        if ($this->pdfContent === '') {
             return [];
         }
 
         return [
-            Attachment::fromPath($this->pdfPath)
-                ->as($this->pdfFileName)
+            Attachment::fromData(fn () => $this->pdfContent, $this->pdfFileName)
                 ->withMime('application/pdf'),
         ];
     }

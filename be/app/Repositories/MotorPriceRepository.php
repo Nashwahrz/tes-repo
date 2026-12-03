@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Motor;
 use App\Models\MotorPrice;
+use App\Models\TempMotorPrice;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -133,6 +134,174 @@ class MotorPriceRepository
                 'bbn_tnkb_hitam' => $bbnHitam,
                 'bbn_tnkb_merah' => $bbnMerah,
                 'status'         => true,
+            ]);
+        });
+    }
+
+    /**
+     * Catat pengajuan kenaikan harga ke tabel temp.temp_motor_prices (status PENDING menunggu approval Owner).
+     */
+    public function requestPriceIncrease(array $data, ?int $userId = null): TempMotorPrice
+    {
+        return DB::transaction(function () use ($data, $userId): TempMotorPrice {
+            $itemCode      = strtoupper(trim((string) $data['item_code']));
+            $tahunProduksi = (int) $data['tahun_produksi'];
+            $hargaKosong   = (float) $data['harga_kosong'];
+            $bbnHitam      = (float) $data['bbn_tnkb_hitam'];
+            $bbnMerah      = (float) $data['bbn_tnkb_merah'];
+
+            $existingActive = MotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('tahun_produksi', $tahunProduksi)
+                ->where('status', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $existingActive) {
+                throw new RuntimeException("Belum ada master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi}. Gunakan tambah harga baru terlebih dahulu.");
+            }
+
+            if ($this->isSamePriceValues($existingActive, $hargaKosong, $bbnHitam, $bbnMerah)) {
+                throw new RuntimeException('Master harga untuk kode item dan tahun produksi ini sudah terdaftar dengan nominal yang sama.');
+            }
+
+            $hasPending = TempMotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('tahun_produksi', $tahunProduksi)
+                ->where('status', TempMotorPrice::STATUS_PENDING)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasPending) {
+                throw new RuntimeException("Pengajuan perubahan harga untuk kode item {$itemCode} tahun {$tahunProduksi} masih menunggu approval Owner.");
+            }
+
+            $temp = TempMotorPrice::create([
+                'motor_price_id'      => $existingActive->id,
+                'item_code'           => $itemCode,
+                'tahun_produksi'      => $tahunProduksi,
+                'harga_kosong_lama'   => $existingActive->harga_kosong,
+                'bbn_tnkb_hitam_lama' => $existingActive->bbn_tnkb_hitam,
+                'bbn_tnkb_merah_lama' => $existingActive->bbn_tnkb_merah,
+                'harga_kosong_baru'   => $hargaKosong,
+                'bbn_tnkb_hitam_baru' => $bbnHitam,
+                'bbn_tnkb_merah_baru' => $bbnMerah,
+                'status'              => TempMotorPrice::STATUS_PENDING,
+                'requested_by'        => $userId,
+                'catatan'             => isset($data['catatan']) ? trim((string) $data['catatan']) : null,
+            ]);
+
+            return $temp->load(['motor:item_code,type_code,market_name,color_description', 'motorPrice', 'requestedBy:id,name,email']);
+        });
+    }
+
+    /**
+     * Ambil daftar pengajuan kenaikan harga di temp.temp_motor_prices.
+     */
+    public function listPriceIncreaseRequests(
+        int $perPage = 10,
+        ?string $search = null,
+        ?string $status = null,
+        ?string $itemCode = null
+    ): LengthAwarePaginator {
+        $query = TempMotorPrice::query()
+            ->with([
+                'motor:item_code,type_code,market_name,color_description',
+                'motorPrice',
+                'requestedBy:id,name,email',
+                'approvedBy:id,name,email',
+            ]);
+
+        if ($status !== null && trim($status) !== '') {
+            $query->where('status', strtoupper(trim($status)));
+        }
+
+        if ($itemCode !== null && trim($itemCode) !== '') {
+            $query->where('item_code', strtoupper(trim($itemCode)));
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $term = trim($search);
+            $query->where(function ($q) use ($term) {
+                $q->where('item_code', 'ILIKE', "%{$term}%")
+                    ->orWhereHas('motor', function ($mq) use ($term) {
+                        $mq->where('market_name', 'ILIKE', "%{$term}%")
+                            ->orWhere('type_code', 'ILIKE', "%{$term}%");
+                    });
+            });
+        }
+
+        return $query->latest('id')->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Approve pengajuan kenaikan harga oleh Owner: baru mengubah tabel master motor_prices.
+     */
+    public function approvePriceIncrease(int $tempId, ?int $ownerId = null, ?string $catatan = null): TempMotorPrice
+    {
+        return DB::transaction(function () use ($tempId, $ownerId, $catatan): TempMotorPrice {
+            $temp = TempMotorPrice::query()->where('id', $tempId)->lockForUpdate()->first();
+
+            if (! $temp) {
+                throw new RuntimeException('Data pengajuan perubahan harga tidak ditemukan.');
+            }
+
+            if ($temp->status !== TempMotorPrice::STATUS_PENDING) {
+                throw new RuntimeException("Pengajuan ini sudah berstatus {$temp->status}.");
+            }
+
+            $this->increasePrice([
+                'item_code'      => $temp->item_code,
+                'tahun_produksi' => (int) $temp->tahun_produksi,
+                'harga_kosong'   => (float) $temp->harga_kosong_baru,
+                'bbn_tnkb_hitam' => (float) $temp->bbn_tnkb_hitam_baru,
+                'bbn_tnkb_merah' => (float) $temp->bbn_tnkb_merah_baru,
+            ]);
+
+            $temp->update([
+                'status'      => TempMotorPrice::STATUS_APPROVED,
+                'approved_by' => $ownerId,
+                'approved_at' => now(),
+                'catatan'     => $catatan !== null && trim($catatan) !== '' ? trim($catatan) : $temp->catatan,
+            ]);
+
+            return $temp->fresh([
+                'motor:item_code,type_code,market_name,color_description',
+                'motorPrice',
+                'requestedBy:id,name,email',
+                'approvedBy:id,name,email',
+            ]);
+        });
+    }
+
+    /**
+     * Tolak pengajuan kenaikan harga oleh Owner (tabel master motor_prices tidak berubah).
+     */
+    public function rejectPriceIncrease(int $tempId, ?int $ownerId = null, ?string $catatan = null): TempMotorPrice
+    {
+        return DB::transaction(function () use ($tempId, $ownerId, $catatan): TempMotorPrice {
+            $temp = TempMotorPrice::query()->where('id', $tempId)->lockForUpdate()->first();
+
+            if (! $temp) {
+                throw new RuntimeException('Data pengajuan perubahan harga tidak ditemukan.');
+            }
+
+            if ($temp->status !== TempMotorPrice::STATUS_PENDING) {
+                throw new RuntimeException("Pengajuan ini sudah berstatus {$temp->status}.");
+            }
+
+            $temp->update([
+                'status'      => TempMotorPrice::STATUS_REJECTED,
+                'approved_by' => $ownerId,
+                'approved_at' => now(),
+                'catatan'     => $catatan !== null && trim($catatan) !== '' ? trim($catatan) : $temp->catatan,
+            ]);
+
+            return $temp->fresh([
+                'motor:item_code,type_code,market_name,color_description',
+                'motorPrice',
+                'requestedBy:id,name,email',
+                'approvedBy:id,name,email',
             ]);
         });
     }

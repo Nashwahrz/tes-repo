@@ -93,6 +93,12 @@ class RoleMenuSeeder extends Seeder
                 'kecamatans',
                 'kelurahans'
             ],
+            'Owner' => [
+                'dashboard',
+                'daftar-motor',
+                'motors',
+                'motor-prices',
+            ],
         ];
 
         foreach ($akses as $namaRole => $daftarUrl) {

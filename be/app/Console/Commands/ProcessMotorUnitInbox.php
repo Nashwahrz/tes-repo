@@ -2,17 +2,21 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\MotorUnitImportSuccessMail;
+use App\Mail\MotorUnitImportWarningMail;
+use App\Models\MotorImportEmailSetting;
 use App\Services\MotorUnitService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class ProcessMotorUnitInbox extends Command
 {
     protected $signature = 'motor-units:process-inbox';
 
-    protected $description = 'Proses file .sl / .xlsx / .xls di folder inbox unit motor ke database (dealer_id masih null menunggu distribusi tujuan).';
+    protected $description = 'Proses file .sl / .xlsx / .xls di folder inbox unit motor ke database (kirim email peringatan jika ada data gagal).';
 
     public function handle(MotorUnitService $motorUnitService): int
     {
@@ -36,6 +40,13 @@ class ProcessMotorUnitInbox extends Command
             $this->info('Tidak ada file di inbox motor-units.');
             return self::SUCCESS;
         }
+
+        $recipients = MotorImportEmailSetting::query()
+            ->active()
+            ->pluck('email')
+            ->filter()
+            ->values()
+            ->all();
 
         foreach ($files as $file) {
             $filePath = $file->getRealPath();
@@ -66,14 +77,46 @@ class ProcessMotorUnitInbox extends Command
                 ]);
             }
 
-            $success = (int) ($result['success'] ?? 0);
-            $failed  = (int) ($result['failed'] ?? 0);
-
+            $success    = (int) ($result['success'] ?? 0);
+            $failed     = (int) ($result['failed'] ?? 0);
+            $errors     = $result['errors'] ?? [];
             $targetDir  = ($success === 0 && $failed > 0) ? $failedDir : $processedDir;
+            $folderName = basename($targetDir);
             $targetPath = $targetDir . DIRECTORY_SEPARATOR . "{$stamp}_{$fileName}";
+
             File::move($filePath, $targetPath);
 
-            $this->info("Selesai: {$fileName} (berhasil={$success}, gagal={$failed}) -> dipindah ke " . basename($targetDir));
+            if ($failed > 0 && !empty($recipients)) {
+                try {
+                    Mail::to($recipients)->send(new MotorUnitImportWarningMail(
+                        fileName: $fileName,
+                        processedAt: now()->format('d/m/Y H:i:s'),
+                        successCount: $success,
+                        failedCount: $failed,
+                        errors: $errors,
+                        movedToFolder: $folderName,
+                    ));
+                    $this->warn("Peringatan gagal upload dikirim ke: " . implode(', ', $recipients));
+                } catch (Throwable $mailException) {
+                    Log::error("Gagal mengirim email peringatan import {$fileName}: " . $mailException->getMessage());
+                    $this->warn("Gagal mengirim email peringatan: " . $mailException->getMessage());
+                }
+            } elseif ($success > 0 && !empty($recipients)) {
+                try {
+                    Mail::to($recipients)->send(new MotorUnitImportSuccessMail(
+                        fileName: $fileName,
+                        processedAt: now()->format('d/m/Y H:i:s'),
+                        successCount: $success,
+                        movedToFolder: $folderName,
+                    ));
+                    $this->info("Notifikasi berhasil upload dikirim ke: " . implode(', ', $recipients));
+                } catch (Throwable $mailException) {
+                    Log::error("Gagal mengirim email notifikasi berhasil import {$fileName}: " . $mailException->getMessage());
+                    $this->warn("Gagal mengirim email notifikasi berhasil: " . $mailException->getMessage());
+                }
+            }
+
+            $this->info("Selesai: {$fileName} (berhasil={$success}, gagal={$failed}) -> dipindah ke {$folderName}");
         }
 
         return self::SUCCESS;

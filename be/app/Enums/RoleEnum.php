@@ -9,6 +9,7 @@ enum RoleEnum: string
     case Adh        = 'ADH';
     case Me         = 'ME';
     case Kasir      = 'Kasir';
+    case Owner      = 'Owner';
 
     public function label(): string
     {

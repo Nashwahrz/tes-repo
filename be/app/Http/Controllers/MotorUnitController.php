@@ -266,25 +266,20 @@ class MotorUnitController extends Controller
                 ->values()
                 ->all();
 
-            $reportsDir  = storage_path('app/private/motor-units/reports');
-            \Illuminate\Support\Facades\File::ensureDirectoryExists($reportsDir);
             $pdfFileName = "laporan_distribusi_dealer_{$validated['dealer_id']}_{$stamp}.pdf";
-            $pdfPath     = $reportsDir . DIRECTORY_SEPARATOR . $pdfFileName;
 
             $emailSent  = false;
             $emailError = null;
 
             try {
-                $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
                     'dealerName'     => $dealerName,
                     'processedAt'    => $processedAt,
                     'totalUnits'     => (int) ($result['count'] ?? count($units)),
                     'catatan'        => $catatan,
                     'units'          => $units,
                     'groupedSummary' => $groupedSummary,
-                ])->setPaper('a4', 'landscape');
-
-                \Illuminate\Support\Facades\File::put($pdfPath, $pdf->output());
+                ])->setPaper('a4', 'landscape')->output();
 
                 $recipients = \App\Models\MotorImportEmailSetting::query()
                     ->active()
@@ -293,13 +288,13 @@ class MotorUnitController extends Controller
                     ->values()
                     ->all();
 
-                if (!empty($recipients) && is_file($pdfPath)) {
+                if (!empty($recipients) && $pdfContent !== '') {
                     \Illuminate\Support\Facades\Mail::to($recipients)->send(new \App\Mail\MotorUnitImportReportMail(
                         dealerName: $dealerName,
                         processedAt: $processedAt,
                         totalUnits: (int) ($result['count'] ?? count($units)),
                         catatan: $catatan,
-                        pdfPath: $pdfPath,
+                        pdfContent: $pdfContent,
                         pdfFileName: $pdfFileName,
                     ));
                     $emailSent = true;

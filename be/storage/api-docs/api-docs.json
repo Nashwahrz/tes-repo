@@ -11424,10 +11424,177 @@
                 }
             }
         },
-        "/motor-prices/kenaikan-harga": {
+        "/motor-prices/perubahan-harga": {
+            "get": {
+                "operationId": "motorPrice.pengajuanPerubahanHarga",
+                "tags": [
+                    "MotorPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Daftar pengajuan perubahan harga motor berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "type": "string"
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "string"
+                                                },
+                                                "last_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
+                                                "next_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page",
+                                                "last_page_url",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
             "post": {
-                "operationId": "motor-prices.kenaikan-harga",
-                "summary": "Proses kenaikan harga motor (menonaktifkan versi harga lama dan membuat versi baru yang aktif)",
+                "operationId": "motor-prices.perubahan-harga",
                 "tags": [
                     "MotorPrice"
                 ],
@@ -11480,10 +11647,198 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "const": "Kenaikan harga motor berhasil disimpan."
+                                            "const": "Pengajuan perubahan harga motor berhasil dicatat ke temp harga dan menunggu approval Owner."
                                         },
                                         "data": {
-                                            "$ref": "#/components/schemas/MotorPrice"
+                                            "$ref": "#/components/schemas/TempMotorPrice"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/motor-prices/perubahan-harga/{id}/approve": {
+            "post": {
+                "operationId": "motorPrice.approvePerubahanHarga",
+                "tags": [
+                    "MotorPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Pengajuan perubahan harga motor disetujui dan harga master berhasil diperbarui."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/TempMotorPrice"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/motor-prices/perubahan-harga/{id}/reject": {
+            "post": {
+                "operationId": "motorPrice.rejectPerubahanHarga",
+                "tags": [
+                    "MotorPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Pengajuan perubahan harga motor ditolak."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/TempMotorPrice"
                                         }
                                     },
                                     "required": [
@@ -21117,6 +21472,13 @@
                     "bbn_tnkb_merah": {
                         "type": "number",
                         "minimum": 0
+                    },
+                    "catatan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
                     }
                 },
                 "required": [
@@ -21953,6 +22315,115 @@
                     "foto_ktp_url"
                 ],
                 "title": "TempKonsumen"
+            },
+            "TempMotorPrice": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "motor_price_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "item_code": {
+                        "type": "string"
+                    },
+                    "tahun_produksi": {
+                        "type": "integer"
+                    },
+                    "harga_kosong_lama": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "bbn_tnkb_hitam_lama": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "bbn_tnkb_merah_lama": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "harga_kosong_baru": {
+                        "type": "string"
+                    },
+                    "bbn_tnkb_hitam_baru": {
+                        "type": "string"
+                    },
+                    "bbn_tnkb_merah_baru": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "approved_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "approved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "catatan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "motor_price_id",
+                    "item_code",
+                    "tahun_produksi",
+                    "harga_kosong_lama",
+                    "bbn_tnkb_hitam_lama",
+                    "bbn_tnkb_merah_lama",
+                    "harga_kosong_baru",
+                    "bbn_tnkb_hitam_baru",
+                    "bbn_tnkb_merah_baru",
+                    "status",
+                    "requested_by",
+                    "approved_by",
+                    "approved_at",
+                    "catatan",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "TempMotorPrice"
             },
             "TypeHeaderPekerjaan": {
                 "type": "string",

@@ -53,6 +53,7 @@ class MotorPriceIncreaseRequest extends FormRequest
             'harga_kosong'   => ['required', 'numeric', 'min:0'],
             'bbn_tnkb_hitam' => ['required', 'numeric', 'min:0'],
             'bbn_tnkb_merah' => ['required', 'numeric', 'min:0'],
+            'catatan'        => ['nullable', 'string', 'max:500'],
         ];
     }
 
