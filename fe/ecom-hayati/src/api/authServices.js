@@ -7,6 +7,7 @@ export * from './master';
 export * from './konsumens';
 export * from './motors';
 export * from './motorUnits';
+export * from './motorStocks';
 export * from './motorPrices';
 export * from './whitelist';
 export * from './emailSmtp';

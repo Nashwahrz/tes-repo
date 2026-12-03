@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getUsers, getDealers, getKonsumenTotal, getKonsumenStatusTotals, getUserMenus, getUserPermissions } from '../../../api/authServices';
+import { getUsers, getDealers, getKonsumenTotal, getKonsumenStatusTotals, getUserMenus, getUserPermissions, getMotorChangePricesPage } from '../../../api/authServices';
 import { readCache, writeCache, toAccess } from '../utils/dashboardCache';
 import { EMPTY_ACCESS } from '../utils/dashboardAccess';
 
@@ -32,12 +32,22 @@ export function useDashboardData(user) {
   const konsumenOn = konsumenAllOn || konsumenDealerOn || allowed('konsumens', 'konsumens.lihat');
   // Sumber daftar konsumen: semua > dealer user > milik sendiri (endpoint BE berbeda per permission)
   const konsumenAll = konsumenAllOn ? 'all' : konsumenDealerOn ? 'dealer' : 'mine';
+  const motorPriceChangesOn = allowed('daftar-motor', 'motor-price-changes.lihat');
 
   const usersQ = useQuery({ queryKey: ['users'], queryFn: () => getUsers(), enabled: usersOn, ...seed(cached?.users) });
   const dealersQ = useQuery({ queryKey: ['dealers'], queryFn: getDealers, enabled: dealersOn, ...seed(cached?.dealers) });
   const totalQ = useQuery({ queryKey: ['konsumenTotal', konsumenAll], queryFn: () => getKonsumenTotal(konsumenAll), enabled: konsumenOn });
   const statusQ = useQuery({ queryKey: ['konsumenStatus', konsumenAll], queryFn: () => getKonsumenStatusTotals(konsumenAll), enabled: konsumenOn, refetchInterval: POLL_MS });
   const pendingUsersQ = useQuery({ queryKey: ['usersPending'], queryFn: () => getUsers('pending'), enabled: usersOn, refetchInterval: POLL_MS });
+  const pendingPriceChangesQ = useQuery({
+    queryKey: ['motorPriceChangesPending'],
+    queryFn: async () => {
+      const res = await getMotorChangePricesPage({ status: 'PENDING', per_page: 1 });
+      return res.meta?.total ?? res.rows?.length ?? 0;
+    },
+    enabled: motorPriceChangesOn,
+    refetchInterval: POLL_MS,
+  });
 
   // Nama & role dikenali dari konsumen yang diinput sendiri bila daftar user tidak boleh dilihat (ME, Kasir); disimpan di localStorage
   const rows = totalQ.data?.rows;
@@ -75,6 +85,7 @@ export function useDashboardData(user) {
     allUsers: users, dealers, konsumenStats,
     recentKonsumen: rows ?? null,
     konsumenStatus: statusQ.data, pendingUsers: pendingUsersQ.data,
+    pendingPriceChangeCount: pendingPriceChangesQ.data ?? 0,
     watchAcc: usersOn, watchKonsumen: konsumenOn,
     setUsers: (next) => {
       qc.setQueryData(['users'], next);
@@ -83,6 +94,7 @@ export function useDashboardData(user) {
     setKonsumenStatus: (t) => qc.setQueryData(['konsumenStatus', konsumenAll], t),
     setDealers: (update) => qc.setQueryData(['dealers'], (list) => update(list ?? [])),
     reloadUsers: () => qc.invalidateQueries({ queryKey: ['users'] }),
+    refreshPendingPriceChanges: () => qc.invalidateQueries({ queryKey: ['motorPriceChangesPending'] }),
     refetchAccess: () => accessQ.refetch(),
   };
 }

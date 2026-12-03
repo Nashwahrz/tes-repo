@@ -110,3 +110,276 @@
   color: #b45309;
   border: 1px solid #fcd34d;
 }
+
+.motor-badge.is-pending {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.motor-badge.is-approved {
+  background: #ecfdf3;
+  color: #067647;
+  border: 1px solid #abefc6;
+}
+
+.motor-badge.is-rejected {
+  background: #fef3f2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.motor-badge.is-neutral {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+.motor-price-cell {
+  white-space: nowrap;
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+.motor-price-cell-old.is-changed {
+  text-decoration: line-through;
+}
+
+.motor-price-cell-new.is-changed {
+  color: #15803d;
+}
+
+.motor-subtext {
+  font-size: 0.84em;
+}
+
+.motor-nowrap {
+  white-space: nowrap;
+}
+
+.motor-price-detail-section {
+  margin-top: 18px;
+}
+
+.motor-price-detail-title {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.motor-price-diff-row.is-changed {
+  background: #f0fdf4;
+}
+
+.motor-price-diff {
+  white-space: nowrap;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.motor-price-diff.is-up {
+  font-weight: 600;
+  color: #15803d;
+}
+
+.motor-price-diff.is-down {
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.motor-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: #d92d20;
+  border-radius: 999px;
+}
+
+.dash-tab.active .motor-tab-badge {
+  background: #d92d20;
+  color: #fff;
+}
+
+.motor-pending-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.9em;
+}
+
+.motor-pending-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-status.motor-status-nonaktif {
+  color: #b42318;
+  background: #fef3f2;
+}
+
+.dash-table .dash-status.motor-status-nonaktif {
+  background: none;
+}
+
+.motor-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.motor-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #64748b;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.motor-filter-clear:hover {
+  color: #b42318;
+  background: #fef3f2;
+  border-color: #fecdca;
+}
+
+.motor-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  gap: 3px;
+}
+
+.motor-view-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font-size: 0.85em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.motor-view-switch-btn:hover:not(.is-active) {
+  background: #fff7ed;
+  color: var(--accent, #c42d00);
+}
+
+.motor-view-switch-btn.is-active {
+  background: var(--grad, #c42d00);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(196, 45, 0, 0.25);
+}
+
+.motor-stock-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.motor-stock-stat {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.motor-stock-stat-label {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.motor-stock-stat-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.motor-stock-stat.is-available {
+  background: #ecfdf3;
+  border-color: #abefc6;
+}
+
+.motor-stock-stat.is-available .motor-stock-stat-value {
+  color: #067647;
+}
+
+.motor-stock-stat.is-process {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.motor-stock-stat.is-process .motor-stock-stat-value {
+  color: #b45309;
+}
+
+.motor-stock-stat.is-warehouse {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.motor-stock-stat.is-warehouse .motor-stock-stat-value {
+  color: #1d4ed8;
+}
+
+.motor-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.motor-qty-pill.is-available {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.motor-qty-pill.is-process {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.motor-qty-pill.is-warehouse {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
