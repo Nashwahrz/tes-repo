@@ -876,13 +876,9 @@ select.dash-input, .dash-select {
   .dash-grid { grid-template-columns: 1fr; }
 }
 
-.dash-table td.col-aksi, .dash-table th.col-aksi { width: 1%; white-space: nowrap; }
+.dash-table td.col-aksi, .dash-table th.col-aksi { width: 1%; white-space: nowrap; text-align: center; }
 
-.dash-table th.col-aksi { padding-left: 22px; }
-
-/* sejajar dengan ikon tombol (padding sel 12px + padding tombol 10px) */
-
-.dash-table .dash-actions { flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+.dash-table .dash-actions { flex-wrap: nowrap; gap: 4px; justify-content: center; }
 
 .dash-cell-clamp { display: -webkit-box; max-width: 320px; overflow: hidden; -webkit-box-orient: vertical; box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 

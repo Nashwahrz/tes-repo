@@ -1,0 +1,88 @@
+import IconButton from '../../../shared/components/IconButton';
+import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
+import Pager from '../../../shared/components/Pager';
+import { formatRp } from '../utils/formatters';
+import MotorUnitStatusBadge from './MotorUnitStatusBadge';
+
+
+export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onSelectDetail }) {
+  return (
+    <>
+      <div className="dash-table-wrap">
+        <table className="dash-table">
+          <thead>
+            <tr>
+              <th style={{ width: 50, textAlign: 'center' }}>No</th>
+              <th>Motor</th>
+              <th>No. Rangka / Mesin</th>
+              <th>Dealer</th>
+              <th>Harga Dasar</th>
+              <th>Status</th>
+              <th className="col-aksi">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((u, index) => {
+              const priceObj = u.motor_price ?? u.motor_prices?.[0];
+              return (
+                <tr
+                  key={u.id}
+                  style={recentIds.includes(u.id) ? RECENT_ROW_STYLE : undefined}
+                >
+                  <td style={{ textAlign: 'center' }} className="acc-muted">
+                    {((meta.page || 1) - 1) * (meta.perPage || 10) + index + 1}
+                  </td>
+                  <td>
+                    <div>
+                      <strong>{u.motor?.market_name || u.item_code}</strong>
+                      <NewBadge show={recentIds.includes(u.id)} />
+                    </div>
+                    <div className="acc-muted motor-subtext">
+                      {u.motor ? `${u.motor.type_code} · ${u.motor.color_description}` : u.item_code}
+                    </div>
+                  </td>
+                  <td>
+                    <strong className="dash-cell-name">{u.nomor_rangka}</strong>
+                    <div className="acc-muted motor-subtext">Mesin: {u.nomor_mesin}</div>
+                  </td>
+                  <td>
+                    {u.dealer?.dealer_name || (
+                      <span className="motor-badge is-main-dealer">
+                        Main Dealer
+                      </span>
+                    )}
+                  </td>
+                  <td className="motor-nowrap">
+                    {priceObj?.harga_kosong != null ? formatRp(priceObj.harga_kosong) : '-'}
+                  </td>
+                  <td><MotorUnitStatusBadge status={u.status} /></td>
+                  <td className="col-aksi">
+                    <div className="dash-actions">
+                      <IconButton
+                        id={`btn-motor-unit-detail-${u.id}`}
+                        data-testid="button-detail-motor-unit"
+                        icon="view"
+                        label="Detail"
+                        tone="info"
+                        compact
+                        onClick={() => onSelectDetail(u)}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Pager
+        page={meta.page}
+        lastPage={meta.lastPage}
+        total={meta.total}
+        unit="unit"
+        onPage={onPage}
+      />
+    </>
+  );
+}

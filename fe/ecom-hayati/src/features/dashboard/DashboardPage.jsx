@@ -112,6 +112,7 @@ function DashboardPage() {
   const badges = {
     [MENU_ACC]: canActivate ? pending.length : 0,
     [MENU_KONSUMEN]: canVerifyKonsumen ? konsumenStats.pending ?? 0 : 0,
+    [MENU_MOTOR]: can('motor-price-changes.lihat') ? data.pendingPriceChangeCount : 0,
   };
 
   const { changed, markSeen, consume } = useChangeWatcher({
@@ -229,16 +230,23 @@ function DashboardPage() {
               <Suspense fallback={<Loading rows={4} />}>
                 <MotorPanel
                   dealers={dealers}
+                  pendingPriceChangeCount={data.pendingPriceChangeCount}
+                  onPriceChangeUpdated={data.refreshPendingPriceChanges}
                   can={{
                     import: can('motors.tambah')|| can('motor-units.tambah') || can('motor-prices.tambah'),
                     export: can('motors.lihat'),
                     lihatMotor: can('motors.lihat'),
                     lihatUnit: can('motors.lihat') || can('motor-stocks.lihat') || can('motor-units.lihat'),
+                    lihatUnitList: can('motors.lihat') || can('motor-units.lihat'),
+                    lihatStock: can('motors.lihat') || can('motor-stocks.lihat'),
                     lihatPrice: can('motors.lihat') || can('motor-prices.lihat'),
+                    lihatPerubahanHarga: can('motor-price-changes.lihat'),
                     createUnit: can('motors.tambah') || can('motor-stocks.tambah') || can('motor-units.tambah'),
                     distributeUnit: can('motors.ubah') || can('motor-stocks.ubah') || can('motor-units.ubah'),
                     createPrice: can('motors.tambah') || can('motor-prices.tambah'),
                     updatePrice: can('motors.ubah') || can('motor-prices.ubah'),
+                    createPerubahanHarga: can('motor-price-changes.tambah'),
+                    approvePerubahanHarga: can('motor-price-changes.approve'),
                   }}
                 />
               </Suspense>

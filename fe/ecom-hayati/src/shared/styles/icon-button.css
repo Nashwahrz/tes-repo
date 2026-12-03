@@ -19,6 +19,18 @@
 
 .ico-btn.ok:hover:not(:disabled) { color: #fff; background: #067647; }
 
+.ico-btn.info { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+
+.ico-btn.info:hover:not(:disabled) { color: #1e40af; background: #dbeafe; border-color: #93c5fd; }
+
+.ico-btn.success { color: #067647; background: #ecfdf3; border-color: #abefc6; }
+
+.ico-btn.success:hover:not(:disabled) { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+
+.ico-btn.reject { color: #b42318; background: #fef3f2; border-color: #fecdca; }
+
+.ico-btn.reject:hover:not(:disabled) { color: #991b1b; background: #fee4e2; border-color: #fda29b; }
+
 .ico-btn:focus-visible { outline: none; box-shadow: var(--ring); }
 
 .ico-btn:disabled { opacity: 0.45; cursor: not-allowed; }

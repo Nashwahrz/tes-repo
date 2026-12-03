@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
 import {
   getMotorsPage,
   importMotors,
@@ -59,11 +60,8 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
     }
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchMotors(page, query);
-    }, 300);
-    return () => clearTimeout(timer);
+  useDebouncedEffect(() => {
+    fetchMotors(page, query);
   }, [page, query]);
 
   return (
@@ -172,6 +170,8 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
                           data-testid="button-detail-data-motor"
                           icon="view"
                           label="Detail"
+                          tone="info"
+                          compact
                           onClick={() => setDetailRow(m)}
                         />
                       </div>
