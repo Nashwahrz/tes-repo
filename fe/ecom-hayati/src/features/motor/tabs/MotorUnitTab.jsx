@@ -10,6 +10,7 @@ import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import IconButton from '../../../shared/components/IconButton';
+import Icon from '../../../shared/components/Icon';
 import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
 import MotorUnitDetailModal from '../modals/MotorUnitDetailModal';
 import MotorUnitFormModal from '../modals/MotorUnitFormModal';
@@ -142,29 +143,19 @@ export default function MotorUnitTab({ can = { create: true, import: true, expor
     <div>
       <div className="dash-card-head">
         <h3>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: 'middle', marginRight: 6 }}>
-            <circle cx="5.5" cy="17.5" r="3.5" />
-            <circle cx="18.5" cy="17.5" r="3.5" />
-            <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2" />
-          </svg>
+          <Icon name="motorcycle" size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
           Motor Unit
         </h3>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="motor-head-actions">
        
         {can.distribute && (
           <button
             id="btn-motor-unit-distribute"
             data-testid="button-distribute-motor-unit"
             className="dash-btn amber"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => setDistributeOpen(true)}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-              <path d="M10 17h4V5H2v12h3" />
-              <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" />
-              <circle cx="7.5" cy="17.5" r="2.5" />
-              <circle cx="17.5" cy="17.5" r="2.5" />
-            </svg>
+            <Icon name="truck" size={15} style={{ flexShrink: 0 }} />
             <span>Distribusi Unit</span>
           </button>
         )}
@@ -173,15 +164,10 @@ export default function MotorUnitTab({ can = { create: true, import: true, expor
             id="btn-motor-unit-export"
             data-testid="button-export-motor-unit"
             className="dash-btn export"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             disabled={exporting}
             onClick={handleExport}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
+            <Icon name="download" size={15} style={{ flexShrink: 0 }} />
             <span>{exporting ? 'Mengunduh...' : 'Export'}</span>
           </button>
         )}
@@ -190,14 +176,9 @@ export default function MotorUnitTab({ can = { create: true, import: true, expor
               id="btn-motor-unit-import"
               data-testid="button-import-motor-unit"
               className="dash-btn import"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setImportOpen(true)}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
+              <Icon name="upload" size={15} style={{ flexShrink: 0 }} />
               <span>Import</span>
             </button>
           )}
@@ -219,7 +200,7 @@ export default function MotorUnitTab({ can = { create: true, import: true, expor
       </div>
       <p className="dash-card-desc">Daftar unit fisik motor berdasarkan nomor rangka, nomor mesin, dealer, dan status unit.</p>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+      <div className="motor-toolbar">
         <input
           id="motor-unit-search"
           data-testid="input-search-motor-unit"
@@ -314,19 +295,7 @@ export default function MotorUnitTab({ can = { create: true, import: true, expor
                     </td>
                     <td>
                       {u.dealer?.dealer_name || (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '2px 8px',
-                            borderRadius: 4,
-                            background: '#fffbeb',
-                            color: '#b45309',
-                            border: '1px solid #fcd34d',
-                            fontWeight: 600,
-                            fontSize: '0.82em',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
+                        <span className="motor-badge is-main-dealer">
                           Main Dealer
                         </span>
                       )}

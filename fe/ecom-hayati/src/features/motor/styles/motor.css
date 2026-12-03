@@ -1,0 +1,112 @@
+.motor-head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.motor-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.motor-alert-error {
+  padding: 10px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #dc2626;
+  font-size: 0.9em;
+  margin: 10px 0;
+}
+
+.motor-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.motor-otr-preview {
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.88em;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.motor-price-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.motor-price-card {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.motor-price-card.is-modified {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.motor-price-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.motor-price-card-badge {
+  font-size: 0.75em;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.motor-price-card-badge.is-modified {
+  background: #16a34a;
+  color: #fff;
+}
+
+.motor-price-card-otr {
+  font-size: 0.84em;
+  color: #475569;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.motor-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.motor-badge.is-class {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  font-size: 0.85em;
+}
+
+.motor-badge.is-main-dealer {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}

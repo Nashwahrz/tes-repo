@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { distributeMotorUnits, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
 import MotorUnitMultiSelect from '../components/MotorUnitMultiSelect';
 import DealerSelect from '../components/DealerSelect';
 
@@ -54,9 +55,7 @@ export default function MotorUnitDistributeModal({ dealers = [], onSuccess, onCl
             aria-label="Tutup"
             title="Tutup"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
@@ -65,11 +64,7 @@ export default function MotorUnitDistributeModal({ dealers = [], onSuccess, onCl
         Pilih unit yang masih di <strong>Main Dealer</strong> (status Tersedia), lalu pilih dealer tujuan.
       </p>
 
-      {formError && (
-        <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: '0.9em', margin: '10px 0' }}>
-          {formError}
-        </div>
-      )}
+      {formError && <div className="motor-alert-error">{formError}</div>}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 10 }}>
         <MotorUnitMultiSelect

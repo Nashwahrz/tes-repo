@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { getDealers, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
+import '../../../shared/styles/picker.css';
 
 export default function DealerSelect({
   id = 'dealer-select',
@@ -75,60 +77,30 @@ export default function DealerSelect({
         {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
       </label>
 
-      <div style={{ position: 'relative' }}>
+      <div className="picker-wrap">
         <button
           id={id}
           data-testid={`${id}-trigger`}
           type="button"
-          className={`dash-input ${error ? 'dash-input-error' : ''}`}
-          style={{
-            width: '100%',
-            textAlign: 'left',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingRight: displayText ? 34 : 12,
-            cursor: 'pointer',
-            background: '#fff',
-            color: displayText ? 'var(--ink, #1e293b)' : '#94a3b8',
-          }}
+          className={`dash-input picker-trigger${displayText ? ' is-filled has-clear' : ''}${error ? ' dash-input-error' : ''}`}
           onClick={handleOpen}
         >
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span className="picker-trigger-text">
             {displayText || placeholder}
           </span>
-          {!displayText && (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginLeft: 8 }}>
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          )}
+          {!displayText && <Icon name="search" size={15} style={{ flexShrink: 0, marginLeft: 8, color: '#64748b' }} />}
         </button>
 
         {displayText && (
           <button
             type="button"
             data-testid={`${id}-clear`}
+            className="picker-clear"
             onClick={handleClear}
             aria-label="Hapus pilihan dealer"
             title="Hapus pilihan"
-            style={{
-              position: 'absolute',
-              right: 8,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              background: 'none',
-              border: 0,
-              cursor: 'pointer',
-              color: '#64748b',
-              padding: 4,
-              display: 'grid',
-              placeItems: 'center',
-            }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" size={14} strokeWidth={2.2} />
           </button>
         )}
       </div>
@@ -147,37 +119,26 @@ export default function DealerSelect({
               aria-label="Tutup"
               title="Tutup"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <Icon name="close" size={16} strokeWidth={2.2} />
             </button>
           </div>
 
           <input
             type="search"
             data-testid={`${id}-search`}
-            className="dash-input"
-            style={{ marginTop: 10, marginBottom: 12 }}
+            className="dash-input picker-search"
             placeholder="Cari nama dealer atau alamat..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <div
-            style={{
-              border: '1px solid #e2e8f0',
-              borderRadius: 8,
-              maxHeight: 320,
-              overflowY: 'auto',
-              background: '#fff',
-            }}
-          >
+          <div className="picker-list">
             {loading ? (
-              <div style={{ padding: '18px 14px', fontSize: '0.9em', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <div className="picker-status">
                 <Spin /> <span>Memuat daftar dealer...</span>
               </div>
             ) : filtered.length === 0 ? (
-              <div style={{ padding: '20px 14px', fontSize: '0.9em', color: '#64748b', textAlign: 'center' }}>
+              <div className="picker-status">
                 Dealer tidak ditemukan.
               </div>
             ) : (
@@ -188,40 +149,20 @@ export default function DealerSelect({
                     key={d.id}
                     type="button"
                     data-testid={`${id}-option-${d.id}`}
+                    className={`picker-option${isSelected ? ' is-selected' : ''}`}
                     onClick={() => handleSelect(d)}
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '10px 14px',
-                      border: 0,
-                      borderBottom: '1px solid #f1f5f9',
-                      background: isSelected ? '#fff0e6' : '#fff',
-                      color: '#1e293b',
-                      cursor: 'pointer',
-                      fontSize: '0.9em',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                    }}
-                    onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.background = '#f8fafc'; }}
-                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.background = '#fff'; }}
                   >
                     <div>
                       <div>
                         <strong>{d.dealer_name}</strong>
                       </div>
                       {d.address && (
-                        <div style={{ fontSize: '0.84em', color: '#64748b', marginTop: 2 }}>
+                        <div className="picker-option-sub">
                           {d.address}
                         </div>
                       )}
                     </div>
-                    {isSelected && (
-                      <span style={{ color: 'var(--accent, #c42d00)', fontWeight: 600, fontSize: '0.85em', flexShrink: 0 }}>
-                        Terpilih
-                      </span>
-                    )}
+                    {isSelected && <span className="picker-option-tag">Terpilih</span>}
                   </button>
                 );
               })

@@ -6,6 +6,7 @@ import {
 } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import Loading, { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
 import MotorSelect from '../components/MotorSelect';
 import MotorPriceSelect from '../components/MotorPriceSelect';
 
@@ -111,18 +112,12 @@ export default function MotorUnitFormModal({ dealers = [], onSuccess, onClose })
             aria-label="Tutup"
             title="Tutup"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      {formError && (
-        <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: '0.9em', margin: '10px 0' }}>
-          {formError}
-        </div>
-      )}
+      {formError && <div className="motor-alert-error">{formError}</div>}
 
       {dealersLoading ? (
         <Loading rows={3} />
@@ -178,7 +173,7 @@ export default function MotorUnitFormModal({ dealers = [], onSuccess, onClose })
             </select>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
+          <div className="motor-grid-2">
             <div className={`dash-field ${touched.nomor_rangka && errors.nomor_rangka ? 'has-error' : ''}`}>
               <label htmlFor="unit-nomor-rangka">
                 Nomor Rangka <span style={{ color: '#ef4444' }}>*</span>
