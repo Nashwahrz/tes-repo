@@ -2,6 +2,7 @@ import { useState } from 'react';
 import MotorCatalogTab from '../tabs/MotorCatalogTab';
 import MotorUnitTab from '../tabs/MotorUnitTab';
 import MotorPriceTab from '../tabs/MotorPriceTab';
+import '../styles/motor.css';
 
 const TABS = {
   'daftar-motor': { label: 'Daftar Motor' },

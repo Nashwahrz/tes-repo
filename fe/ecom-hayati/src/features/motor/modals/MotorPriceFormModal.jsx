@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createMotorPrice, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
 import MotorSelect from '../components/MotorSelect';
 import { formatRp, formatThousands } from '../utils/formatters';
 
@@ -103,18 +104,12 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
             aria-label="Tutup"
             title="Tutup"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      {formError && (
-        <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: '0.9em', margin: '10px 0' }}>
-          {formError}
-        </div>
-      )}
+      {formError && <div className="motor-alert-error">{formError}</div>}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
         <MotorSelect
@@ -162,7 +157,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
           {touched.harga_kosong && errors.harga_kosong && <p className="dash-field-error">{errors.harga_kosong}</p>}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
+        <div className="motor-grid-2">
           <div className={`dash-field ${touched.bbn_tnkb_hitam && errors.bbn_tnkb_hitam ? 'has-error' : ''}`}>
             <label htmlFor="price-bbn-hitam">
               BBN TNKB Hitam <span style={{ color: '#ef4444' }}>*</span>
@@ -198,7 +193,7 @@ export default function MotorPriceFormModal({ onSuccess, onClose }) {
           </div>
         </div>
 
-        <div style={{ padding: '10px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.88em', display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+        <div className="motor-otr-preview">
           <span>OTR Hitam: <strong>{formatRp(otrHitam)}</strong></span>
           <span>OTR Merah: <strong>{formatRp(otrMerah)}</strong></span>
         </div>

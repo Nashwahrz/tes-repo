@@ -9,6 +9,7 @@ import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import IconButton from '../../../shared/components/IconButton';
+import Icon from '../../../shared/components/Icon';
 import ImportModal from '../../../shared/components/ImportModal';
 import DetailModal from '../../../shared/components/DetailModal';
 import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
@@ -69,27 +70,19 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
     <div>
       <div className="dash-card-head">
         <h3>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: 'middle', marginRight: 6 }}>
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-          </svg>
+          <Icon name="briefcase" size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
           Daftar Motor
         </h3>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="motor-head-actions">
           {can.export && (
             <button
               id="btn-motor-export"
               data-testid="button-export-data-motor"
               className="dash-btn export"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               disabled={exporting}
               onClick={handleExport}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
+              <Icon name="download" size={15} style={{ flexShrink: 0 }} />
               <span>{exporting ? 'Mengunduh...' : 'Export Motors'}</span>
             </button>
           )}
@@ -98,14 +91,9 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
               id="btn-motor-import"
               data-testid="button-import-data-motor"
               className="dash-btn import"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setImportOpen(true)}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
+              <Icon name="upload" size={15} style={{ flexShrink: 0 }} />
               <span>Import Motors</span>
             </button>
           )}
@@ -170,18 +158,7 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
                       <div className="acc-muted" style={{ fontSize: '0.85em' }}>{m.color_description}</div>
                     </td>
                     <td>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          background: '#f1f5f9',
-                          color: '#334155',
-                          fontWeight: 600,
-                          fontSize: '0.85em',
-                          border: '1px solid #e2e8f0',
-                        }}
-                      >
+                      <span className="motor-badge is-class">
                         {m.class}
                       </span>
                     </td>

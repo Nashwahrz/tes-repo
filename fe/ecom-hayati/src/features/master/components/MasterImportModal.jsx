@@ -78,7 +78,6 @@ function MasterImportModal({ tab, onClose, onImported }) {
               id="btn-import-template"
               type="button"
               className="dash-btn export"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={handleTemplate}
             >
               Unduh template Excel

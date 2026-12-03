@@ -3,6 +3,8 @@ import { getMotorUnitsPage, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import Pager from '../../../shared/components/Pager';
 import { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
+import '../../../shared/styles/picker.css';
 
 export default function MotorUnitMultiSelect({
   id = 'motor-unit-multi-select',
@@ -88,7 +90,7 @@ export default function MotorUnitMultiSelect({
 
   return (
     <div className={`dash-field ${error ? 'has-error' : ''}`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+      <div className="picker-head-row">
         <label htmlFor={id} style={{ marginBottom: 0 }}>
           {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
         </label>
@@ -96,16 +98,8 @@ export default function MotorUnitMultiSelect({
           <button
             type="button"
             data-testid={`${id}-clear`}
+            className="picker-reset-btn"
             onClick={() => onChange?.([])}
-            style={{
-              background: 'none',
-              border: 0,
-              color: '#dc2626',
-              cursor: 'pointer',
-              fontSize: '0.82em',
-              textDecoration: 'underline',
-              padding: 0,
-            }}
           >
             Hapus semua ({value.length})
           </button>
@@ -116,72 +110,30 @@ export default function MotorUnitMultiSelect({
         id={id}
         data-testid={`${id}-trigger`}
         type="button"
-        className={`dash-input ${error ? 'dash-input-error' : ''}`}
-        style={{
-          width: '100%',
-          textAlign: 'left',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          cursor: 'pointer',
-          background: '#fff',
-          color: value.length > 0 ? 'var(--ink, #1e293b)' : '#94a3b8',
-        }}
+        className={`dash-input picker-trigger${value.length > 0 ? ' is-filled' : ''}${error ? ' dash-input-error' : ''}`}
         onClick={handleOpen}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="picker-trigger-text">
           {value.length > 0 ? `${value.length} unit motor dipilih` : '-- Pilih Unit Motor Main Dealer --'}
         </span>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginLeft: 8 }}>
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <Icon name="search" size={15} style={{ flexShrink: 0, marginLeft: 8, color: '#64748b' }} />
       </button>
 
       {value.length > 0 && (
-        <div
-          style={{
-            marginTop: 8,
-            maxHeight: 130,
-            overflowY: 'auto',
-            border: '1px solid #e2e8f0',
-            borderRadius: 8,
-            background: '#f8fafc',
-            padding: '6px 10px',
-            fontSize: '0.85em',
-          }}
-        >
+        <div className="picker-selected-box">
           {value.map((u) => (
-            <div
-              key={u.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                padding: '4px 0',
-                borderBottom: '1px solid #e2e8f0',
-              }}
-            >
-              <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div key={u.id} className="picker-selected-row">
+              <div className="picker-selected-text">
                 <strong>{u.nomor_rangka}</strong>{' '}
                 <span className="acc-muted">· {u.motor?.market_name || u.item_code}</span>
               </div>
               <button
                 type="button"
                 data-testid={`${id}-remove-${u.id}`}
+                className="picker-selected-remove"
                 onClick={() => removeUnit(u.id)}
                 aria-label={`Hapus ${u.nomor_rangka}`}
                 title="Hapus"
-                style={{
-                  background: 'none',
-                  border: 0,
-                  cursor: 'pointer',
-                  color: '#64748b',
-                  padding: 2,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
               >
                 ×
               </button>
@@ -204,17 +156,14 @@ export default function MotorUnitMultiSelect({
               aria-label="Tutup"
               title="Tutup"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <Icon name="close" size={16} strokeWidth={2.2} />
             </button>
           </div>
 
           <input
             type="search"
             data-testid={`${id}-search`}
-            className="dash-input"
-            style={{ marginTop: 10, marginBottom: 12 }}
+            className="dash-input picker-search"
             placeholder="Cari no. rangka, mesin, kode item, atau model..."
             value={search}
             onChange={(e) => {
@@ -223,38 +172,18 @@ export default function MotorUnitMultiSelect({
             }}
           />
 
-          <div
-            style={{
-              border: '1px solid #e2e8f0',
-              borderRadius: 8,
-              maxHeight: 320,
-              overflowY: 'auto',
-              background: '#fff',
-            }}
-          >
+          <div className="picker-list">
             {loading ? (
-              <div style={{ padding: '18px 14px', fontSize: '0.9em', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <div className="picker-status">
                 <Spin /> <span>Memuat unit Main Dealer...</span>
               </div>
             ) : options.length === 0 ? (
-              <div style={{ padding: '20px 14px', fontSize: '0.9em', color: '#64748b', textAlign: 'center' }}>
+              <div className="picker-status">
                 {search ? 'Unit Main Dealer tidak ditemukan.' : 'Tidak ada unit tersedia di Main Dealer.'}
               </div>
             ) : (
               <>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '9px 14px',
-                    borderBottom: '1px solid #e2e8f0',
-                    background: '#f8fafc',
-                    fontSize: '0.85em',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
+                <label className="picker-select-all">
                   <input
                     type="checkbox"
                     data-testid={`${id}-select-all`}
@@ -270,16 +199,7 @@ export default function MotorUnitMultiSelect({
                     <label
                       key={u.id}
                       data-testid={`${id}-option-${u.id}`}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '10px 14px',
-                        borderBottom: '1px solid #f1f5f9',
-                        background: isSelected ? '#fffbeb' : '#fff',
-                        cursor: 'pointer',
-                        fontSize: '0.9em',
-                      }}
+                      className={`picker-option${isSelected ? ' is-checked' : ''}`}
                     >
                       <input
                         type="checkbox"
@@ -291,7 +211,7 @@ export default function MotorUnitMultiSelect({
                           <strong>{u.nomor_rangka}</strong>{' '}
                           <span className="acc-muted">· {u.nomor_mesin}</span>
                         </div>
-                        <div style={{ fontSize: '0.84em', color: '#64748b', marginTop: 2 }}>
+                        <div className="picker-option-sub">
                           {u.motor?.market_name || u.item_code} ({u.item_code})
                           {u.motor?.color_description ? ` · ${u.motor.color_description}` : ''}
                         </div>

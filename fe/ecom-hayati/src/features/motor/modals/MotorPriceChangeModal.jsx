@@ -6,6 +6,7 @@ import {
 } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import Loading, { Spin } from '../../../shared/components/Loading';
+import Icon from '../../../shared/components/Icon';
 import MotorSelect from '../components/MotorSelect';
 import { formatRp, formatThousands } from '../utils/formatters';
 
@@ -129,18 +130,12 @@ export default function MotorPriceChangeModal({ onSuccess, onClose }) {
             aria-label="Tutup"
             title="Tutup"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      {formError && (
-        <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: '0.9em', margin: '10px 0' }}>
-          {formError}
-        </div>
-      )}
+      {formError && <div className="motor-alert-error">{formError}</div>}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
         <MotorSelect
@@ -164,7 +159,7 @@ export default function MotorPriceChangeModal({ onSuccess, onClose }) {
                 Belum ada data harga aktif untuk unit motor ini.
               </p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 380, overflowY: 'auto', paddingRight: 2 }}>
+              <div className="motor-price-cards">
                 {rows.map((row) => {
                   const modified = isRowChanged(row);
                   const rowOtrHitam = (Number(row.harga_kosong) || 0) + (Number(row.bbn_tnkb_hitam) || 0);
@@ -173,25 +168,11 @@ export default function MotorPriceChangeModal({ onSuccess, onClose }) {
                     <div
                       key={row.id}
                       data-testid={`price-change-card-${row.tahun_produksi}`}
-                      style={{
-                        padding: 12,
-                        borderRadius: 8,
-                        border: `1px solid ${modified ? '#86efac' : '#e2e8f0'}`,
-                        background: modified ? '#f0fdf4' : '#f8fafc',
-                      }}
+                      className={`motor-price-card${modified ? ' is-modified' : ''}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <div className="motor-price-card-head">
                         <strong>Tahun Produksi {row.tahun_produksi}</strong>
-                        <span
-                          style={{
-                            fontSize: '0.75em',
-                            fontWeight: 600,
-                            padding: '2px 8px',
-                            borderRadius: 4,
-                            background: modified ? '#16a34a' : '#e2e8f0',
-                            color: modified ? '#fff' : '#475569',
-                          }}
-                        >
+                        <span className={`motor-price-card-badge${modified ? ' is-modified' : ''}`}>
                           {modified ? 'Diubah' : 'Tidak berubah'}
                         </span>
                       </div>
@@ -209,7 +190,7 @@ export default function MotorPriceChangeModal({ onSuccess, onClose }) {
                         />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px' }}>
+                      <div className="motor-grid-2">
                         <div className="dash-field" style={{ marginBottom: 6 }}>
                           <label htmlFor={`price-bbn-hitam-${row.tahun_produksi}`}>BBN TNKB Hitam</label>
                           <input
@@ -237,7 +218,7 @@ export default function MotorPriceChangeModal({ onSuccess, onClose }) {
                         </div>
                       </div>
 
-                      <div style={{ fontSize: '0.84em', color: '#475569', display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+                      <div className="motor-price-card-otr">
                         <span>OTR Hitam: <strong>{formatRp(rowOtrHitam)}</strong></span>
                         <span>OTR Merah: <strong>{formatRp(rowOtrMerah)}</strong></span>
                       </div>

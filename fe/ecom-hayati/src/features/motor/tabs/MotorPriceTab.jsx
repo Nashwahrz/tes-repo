@@ -10,6 +10,7 @@ import Toast from '../../../shared/components/Toast';
 import Loading, { Spin } from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import IconButton from '../../../shared/components/IconButton';
+import Icon from '../../../shared/components/Icon';
 import Switch from '../../../shared/components/Switch';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import DetailModal from '../../../shared/components/DetailModal';
@@ -100,27 +101,18 @@ export default function MotorPriceTab({ can = { change:true,import: true, create
     <div>
       <div className="dash-card-head">
         <h3>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: 'middle', marginRight: 6 }}>
-            <line x1="12" y1="1" x2="12" y2="23" />
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-          </svg>
+          <Icon name="dollar" size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
           Harga Motor
         </h3>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="motor-head-actions">
           {can.change && (
             <button
               id="btn-motor-price-change"
               data-testid="button-motor-price-change"
               className="dash-btn amber"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setFormMode('change')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
-                <path d="m21 16-4 4-4-4" />
-                <path d="M17 20V4" />
-                <path d="m3 8 4-4 4 4" />
-                <path d="M7 4v16" />
-              </svg>
+              <Icon name="swap" size={15} strokeWidth={2.2} style={{ flexShrink: 0 }} />
               <span>Perubahan Harga Motor</span>
             </button>
           )}
@@ -130,12 +122,9 @@ export default function MotorPriceTab({ can = { change:true,import: true, create
               id="btn-motor-create-price"
               data-testid="button-create-price-motor"
               className="dash-btn solid"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setFormMode('create')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <path d="M12 5v14M5 12h14" />
-              </svg>
+              <Icon name="plus" size={15} strokeWidth={2.2} style={{ flexShrink: 0 }} />
               <span>Tambah Harga Motor</span>
             </button>
           )}
@@ -144,14 +133,9 @@ export default function MotorPriceTab({ can = { change:true,import: true, create
               id="btn-motor-price-import"
               data-testid="button-import-price-motor"
               className="dash-btn import"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               onClick={() => setImportOpen(true)}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
+              <Icon name="upload" size={15} style={{ flexShrink: 0 }} />
               <span>Import</span>
             </button>
           )}
@@ -159,7 +143,7 @@ export default function MotorPriceTab({ can = { change:true,import: true, create
       </div>
       <p className="dash-card-desc">Daftar master harga motor: harga kosong, BBN TNKB, dan harga OTR (Hitam & Merah).</p>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+      <div className="motor-toolbar">
         <input
           id="motor-price-search"
           data-testid="input-search-motor-price"
