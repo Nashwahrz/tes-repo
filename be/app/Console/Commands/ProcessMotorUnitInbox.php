@@ -80,13 +80,14 @@ class ProcessMotorUnitInbox extends Command
             $success    = (int) ($result['success'] ?? 0);
             $failed     = (int) ($result['failed'] ?? 0);
             $errors     = $result['errors'] ?? [];
-            $targetDir  = ($success === 0 && $failed > 0) ? $failedDir : $processedDir;
+            $hasFailure = $failed > 0 || !empty($errors);
+            $targetDir  = ($success === 0 && $hasFailure) ? $failedDir : $processedDir;
             $folderName = basename($targetDir);
             $targetPath = $targetDir . DIRECTORY_SEPARATOR . "{$stamp}_{$fileName}";
 
             File::move($filePath, $targetPath);
 
-            if ($failed > 0 && !empty($recipients)) {
+            if ($hasFailure && !empty($recipients)) {
                 try {
                     Mail::to($recipients)->send(new MotorUnitImportWarningMail(
                         fileName: $fileName,

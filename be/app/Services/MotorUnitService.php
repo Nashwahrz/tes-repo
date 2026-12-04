@@ -251,8 +251,8 @@ class MotorUnitService
         if ($lines === false || empty($lines)) {
             return [
                 'success'  => 0,
-                'failed'   => 0,
-                'errors'   => ['File shipping list kosong atau tidak dapat dibaca.'],
+                'failed'   => 1,
+                'errors'   => ['File shipping list (.sl) kosong atau tidak dapat dibaca.'],
                 'imported' => [],
             ];
         }
@@ -279,17 +279,17 @@ class MotorUnitService
         ];
 
         $messages = [
-            'item_code.required'      => 'Kode item motor wajib diisi.',
-            'item_code.max'           => 'Kode item motor maksimal 6 karakter.',
-            'item_code.exists'        => 'Kode item motor tidak ditemukan di master motor.',
+            'item_code.required'      => 'Kode tipe dan kode warna (item_code) wajib diisi.',
+            'item_code.max'           => 'Kode item ":input" maksimal 6 karakter.',
+            'item_code.exists'        => 'Kode item ":input" tidak ditemukan di master motor.',
             'tahun_produksi.required' => 'Tahun produksi wajib diisi.',
-            'tahun_produksi.integer'  => 'Tahun produksi harus berupa angka tahun.',
-            'tahun_produksi.min'      => 'Tahun produksi minimal tahun 2000.',
-            'tahun_produksi.max'      => 'Tahun produksi maksimal tahun 2100.',
+            'tahun_produksi.integer'  => 'Tahun produksi ":input" tidak sesuai, harus berupa angka tahun (contoh: 2026).',
+            'tahun_produksi.min'      => 'Tahun produksi ":input" minimal tahun 2000.',
+            'tahun_produksi.max'      => 'Tahun produksi ":input" maksimal tahun 2100.',
             'nomor_rangka.required'   => 'Nomor rangka wajib diisi.',
-            'nomor_rangka.max'        => 'Nomor rangka maksimal 50 karakter.',
+            'nomor_rangka.max'        => 'Nomor rangka ":input" maksimal 50 karakter.',
             'nomor_mesin.required'    => 'Nomor mesin wajib diisi.',
-            'nomor_mesin.max'         => 'Nomor mesin maksimal 50 karakter.',
+            'nomor_mesin.max'         => 'Nomor mesin ":input" maksimal 50 karakter.',
         ];
 
         $success  = 0;
@@ -305,9 +305,14 @@ class MotorUnitService
             }
 
             $cols = explode(';', $line);
+            if (count($cols) === 1) {
+                $failed++;
+                $errors[] = "Baris {$lineNumber}: Format file .sl tidak sesuai (tidak ditemukan pemisah titik koma ';').";
+                continue;
+            }
             if (count($cols) < 4) {
                 $failed++;
-                $errors[] = "Baris {$lineNumber}: Format kolom shipping list tidak lengkap.";
+                $errors[] = "Baris {$lineNumber}: Format kolom shipping list tidak lengkap (ditemukan " . count($cols) . ' kolom, minimal 4 kolom: no_mesin;no_rangka;kode_tipe;kode_warna).';
                 continue;
             }
 
