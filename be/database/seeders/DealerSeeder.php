@@ -11,6 +11,12 @@ class DealerSeeder extends Seeder
     {
         $dealers = [
             [
+                'dealer_name' => 'Main Dealer',
+                'address'     => 'PT Hayati Pratama Mandiri - Jl. Pemuda No. 35, Olo, Kec. Padang Barat, Kota Padang, Sumatera Barat',
+                'latitude'    => -0.947100,
+                'longitude'   => 100.354300,
+            ],
+            [
                 'dealer_name' => 'Hayati Padang Utama',
                 'address'     => 'Jl. Pemuda No. 35, Olo, Kec. Padang Barat, Kota Padang, Sumatera Barat',
                 'latitude'    => -0.947100,

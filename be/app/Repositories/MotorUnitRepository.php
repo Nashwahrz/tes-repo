@@ -122,7 +122,16 @@ class MotorUnitRepository
             && (Auth::user()->relationLoaded('role') ? Auth::user()->role?->role_name : Auth::user()->role()->value('role_name')) !== RoleEnum::SuperAdmin->value;
 
         if ($unassignedDealer && ! $isDealerScoped) {
-            $query->whereNull('dealer_id');
+            $mainDealerId = \App\Models\Dealer::withoutGlobalScopes()
+                ->where('dealer_name', 'Main Dealer')
+                ->value('id');
+
+            $query->where(function ($q) use ($mainDealerId) {
+                $q->whereNull('dealer_id');
+                if ($mainDealerId) {
+                    $q->orWhere('dealer_id', $mainDealerId);
+                }
+            });
         } else {
             $this->applyDealerScope($query, $dealerId);
         }

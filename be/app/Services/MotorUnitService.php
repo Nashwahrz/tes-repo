@@ -60,7 +60,9 @@ class MotorUnitService
                 throw new RuntimeException("Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.");
             }
 
-            $dealerId = isset($data['dealer_id']) && $data['dealer_id'] !== '' ? (int) $data['dealer_id'] : null;
+            $dealerId = isset($data['dealer_id']) && $data['dealer_id'] !== ''
+                ? (int) $data['dealer_id']
+                : Dealer::withoutGlobalScopes()->where('dealer_name', 'Main Dealer')->value('id');
             $stock    = $this->stockRepo->findOrCreate($dealerId, $itemCode);
 
             $unit = MotorUnit::query()->create([
