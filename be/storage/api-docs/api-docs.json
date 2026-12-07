@@ -11424,6 +11424,81 @@
                 }
             }
         },
+        "/motor-prices/export": {
+            "get": {
+                "operationId": "motorPrice.export",
+                "tags": [
+                    "MotorPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal export data master harga motor."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "max-age=0"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/motor-prices/perubahan-harga": {
             "get": {
                 "operationId": "motorPrice.pengajuanPerubahanHarga",
@@ -22148,6 +22223,9 @@
                             "null"
                         ]
                     },
+                    "dealer_name": {
+                        "type": "string"
+                    },
                     "motor_price": {
                         "anyOf": [
                             {
@@ -22182,6 +22260,7 @@
                     "updated_at",
                     "dealer_id",
                     "tahun_produksi",
+                    "dealer_name",
                     "motor_price",
                     "detected_tahun_produksi",
                     "recommended_motor_price_id"

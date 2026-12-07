@@ -5,11 +5,15 @@ namespace App\Repositories;
 use App\Models\Motor;
 use App\Models\MotorPrice;
 use App\Models\TempMotorPrice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 
 class MotorPriceRepository
@@ -21,6 +25,85 @@ class MotorPriceRepository
         ?string $itemCode = null,
         ?bool $status = null
     ): LengthAwarePaginator {
+        return $this->buildFilteredQuery($search, $tahunProduksi, $itemCode, $status)
+            ->latest('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Export daftar master harga motor ke format Excel (.xlsx) sesuai filter aktif.
+     */
+    public function exportToExcel(
+        ?string $search = null,
+        ?int $tahunProduksi = null,
+        ?string $itemCode = null,
+        ?bool $status = null
+    ): string {
+        $prices = $this->buildFilteredQuery($search, $tahunProduksi, $itemCode, $status)
+            ->latest('id')
+            ->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Master Harga Motor');
+
+        $headers = [
+            'No',
+            'item_code',
+            'market_name',
+            'type_code',
+            'color_description',
+            'tahun_produksi',
+            'harga_kosong',
+            'bbn_tnkb_hitam',
+            'bbn_tnkb_merah',
+            'otr_hitam',
+            'otr_merah',
+            'status',
+        ];
+        $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+
+        foreach ($headers as $index => $headerTitle) {
+            $col = $columns[$index];
+            $sheet->setCellValue("{$col}1", $headerTitle);
+            $sheet->getStyle("{$col}1")->getFont()->setBold(true);
+        }
+
+        $rowNumber = 2;
+        foreach ($prices as $i => $price) {
+            $sheet->setCellValue("A{$rowNumber}", $i + 1);
+            $sheet->setCellValueExplicit("B{$rowNumber}", (string) $price->item_code, DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$rowNumber}", $price->motor?->market_name ?? '-');
+            $sheet->setCellValueExplicit("D{$rowNumber}", (string) ($price->motor?->type_code ?? '-'), DataType::TYPE_STRING);
+            $sheet->setCellValue("E{$rowNumber}", $price->motor?->color_description ?? '-');
+            $sheet->setCellValue("F{$rowNumber}", $price->tahun_produksi);
+            $sheet->setCellValue("G{$rowNumber}", $price->harga_kosong);
+            $sheet->setCellValue("H{$rowNumber}", $price->bbn_tnkb_hitam);
+            $sheet->setCellValue("I{$rowNumber}", $price->bbn_tnkb_merah);
+            $sheet->setCellValue("J{$rowNumber}", $price->otr_hitam);
+            $sheet->setCellValue("K{$rowNumber}", $price->otr_merah);
+            $sheet->setCellValueExplicit("L{$rowNumber}", (string) $price->status, DataType::TYPE_STRING);
+            $rowNumber++;
+        }
+
+        foreach ($columns as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+
+        return (string) ob_get_clean();
+    }
+
+    private function buildFilteredQuery(
+        ?string $search = null,
+        ?int $tahunProduksi = null,
+        ?string $itemCode = null,
+        ?bool $status = null
+    ): Builder {
         $query = MotorPrice::query()
             ->with('motor:item_code,type_code,type_description,color_code,color_description,market_name,class');
 
@@ -48,7 +131,7 @@ class MotorPriceRepository
             });
         }
 
-        return $query->latest('id')->paginate($perPage)->withQueryString();
+        return $query;
     }
 
     public function findById(int|string $id): ?MotorPrice

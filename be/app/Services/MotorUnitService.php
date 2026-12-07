@@ -455,8 +455,8 @@ class MotorUnitService
                         catatan: $data['catatan'] ?? "Perubahan status unit dari {$statusAwal} ke {$unit->status}",
                     );
                 } elseif ($dealerChanged) {
-                    $fromLabel = $oldDealerId ?? 'PUSAT';
-                    $toLabel   = $unit->dealer_id ?? 'PUSAT';
+                    $fromLabel = $oldDealerId ?? 'Main Dealer';
+                    $toLabel   = $unit->dealer_id ?? 'Main Dealer';
                     $this->recordMovement(
                         unit: $unit,
                         jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,

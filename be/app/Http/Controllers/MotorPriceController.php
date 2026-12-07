@@ -25,17 +25,49 @@ class MotorPriceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $status = null;
-        if ($request->has('status') && $request->query('status') !== '') {
-            $rawStatus = strtolower(trim((string) $request->query('status')));
-            if (in_array($rawStatus, ['aktif', '1', 'true'], true)) {
-                $status = true;
-            } elseif (in_array($rawStatus, ['0', 'false'], true)) {
-                $status = false;
-            }
+        return $this->listByStatus($request, $this->parseStatusFilter($request), 'Data master harga motor berhasil diambil.');
+    }
+
+    public function export(Request $request)
+    {
+        try {
+            $search        = $request->query('search');
+            $tahunProduksi = $request->query('tahun_produksi') ? (int) $request->query('tahun_produksi') : null;
+            $itemCode      = $request->query('item_code');
+            $status        = $this->parseStatusFilter($request);
+
+            $fileContent = $this->repository->exportToExcel($search, $tahunProduksi, $itemCode, $status);
+            $fileName    = 'data_harga_motor_' . date('Ymd_His') . '.xlsx';
+
+            return response($fileContent, 200, [
+                'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Gagal export master harga motor ke Excel: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal export data master harga motor.');
+        }
+    }
+
+    private function parseStatusFilter(Request $request): ?bool
+    {
+        if (! $request->has('status') || $request->query('status') === '') {
+            return null;
         }
 
-        return $this->listByStatus($request, $status, 'Data master harga motor berhasil diambil.');
+        $rawStatus = strtolower(trim((string) $request->query('status')));
+        if (in_array($rawStatus, ['aktif', '1', 'true'], true)) {
+            return true;
+        }
+
+        if (in_array($rawStatus, ['0', 'false'], true)) {
+            return false;
+        }
+
+        return null;
     }
 
     public function active(Request $request): JsonResponse

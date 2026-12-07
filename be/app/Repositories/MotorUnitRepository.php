@@ -47,6 +47,7 @@ class MotorUnitRepository
     ) {
         return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status)
             ->whereNotNull('dealer_id')
+            ->whereHas('dealer', fn ($q) => $q->where('dealer_name', '!=', 'Main Dealer'))
             ->latest('id')
             ->get();
     }
@@ -95,7 +96,7 @@ class MotorUnitRepository
         foreach ($units as $i => $unit) {
             $sheet->setCellValue("A{$rowNumber}", $i + 1);
             $sheet->setCellValue("B{$rowNumber}", $unit->dealer_id);
-            $sheet->setCellValue("C{$rowNumber}", $unit->dealer?->dealer_name ?? '-');
+            $sheet->setCellValue("C{$rowNumber}", $unit->dealer?->dealer_name ?? 'Main Dealer');
             $sheet->setCellValueExplicit("D{$rowNumber}", (string) $unit->item_code, DataType::TYPE_STRING);
             $sheet->setCellValue("E{$rowNumber}", $unit->motor?->market_name ?? '-');
             $sheet->setCellValue("F{$rowNumber}", $unit->tahun_produksi ?? $unit->motor_price?->tahun_produksi);
@@ -343,6 +344,8 @@ class MotorUnitRepository
             ->leftJoin('master.dealers as d', 'd.id', '=', 'm.dealer_id')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
             ->whereNotNull('m.batch_code')
+            ->whereNotNull('m.dealer_id')
+            ->where('d.dealer_name', '!=', 'Main Dealer')
             ->selectRaw('m.batch_code, m.dealer_id, d.dealer_name, m.user_id, u.name as distributed_by, MAX(m.catatan) as catatan, COUNT(*) as total_units, MAX(m.created_at) as distributed_at')
             ->groupBy('m.batch_code', 'm.dealer_id', 'd.dealer_name', 'm.user_id', 'u.name');
 
@@ -387,7 +390,9 @@ class MotorUnitRepository
                 'dealer:id,dealer_name,address',
                 'user:id,name,email',
             ])
-            ->where('batch_code', $batchCode);
+            ->where('batch_code', $batchCode)
+            ->whereNotNull('dealer_id')
+            ->whereHas('dealer', fn ($q) => $q->where('dealer_name', '!=', 'Main Dealer'));
 
         $this->applyDealerScope($query);
 

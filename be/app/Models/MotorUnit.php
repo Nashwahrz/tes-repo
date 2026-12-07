@@ -18,6 +18,7 @@ class MotorUnit extends Model
     protected $table = 'motor_units';
 
     protected $appends = [
+        'dealer_name',
         'motor_price',
         'detected_tahun_produksi',
         'recommended_motor_price_id',
@@ -44,6 +45,22 @@ class MotorUnit extends Model
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id');
+    }
+
+    /**
+     * Nama dealer unit; otomatis terbaca "Main Dealer" jika belum didistribusikan (dealer_id null).
+     */
+    public function getDealerNameAttribute(): string
+    {
+        if ($this->dealer_id === null) {
+            return 'Main Dealer';
+        }
+
+        if ($this->relationLoaded('dealer')) {
+            return $this->dealer?->dealer_name ?? 'Main Dealer';
+        }
+
+        return 'Main Dealer';
     }
 
     public function motor(): BelongsTo

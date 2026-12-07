@@ -273,6 +273,7 @@ use Illuminate\Support\Facades\Route;
             Route::get('/', [MotorPriceController::class, 'index'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::get('/aktif', [MotorPriceController::class, 'active'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::get('/nonaktif', [MotorPriceController::class, 'inactive'])->middleware('permission:motors.lihat,motor-prices.lihat');
+            Route::get('/export', [MotorPriceController::class, 'export'])->middleware('permission:motors.lihat,motor-prices.lihat');
             Route::post('/', [MotorPriceController::class, 'store'])->middleware('permission:motors.tambah,motor-prices.tambah');
             Route::get('/perubahan-harga', [MotorPriceController::class, 'pengajuanPerubahanHarga'])->middleware('permission:motor-price-changes.lihat');
             Route::post('/perubahan-harga', [MotorPriceController::class, 'perubahanHarga'])->name('motor-prices.perubahan-harga')->middleware('permission:motor-price-changes.tambah');
