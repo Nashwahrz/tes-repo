@@ -246,27 +246,27 @@ use Illuminate\Support\Facades\Route;
         });
         Route::prefix('motor-units')->group(function () {
             Route::get('/', [MotorUnitController::class, 'index'])->middleware('permission:motor-units.lihat');
-            Route::get('/logs', [MotorUnitController::class, 'logs'])->middleware('permission:motor-units.lihat');
+            Route::get('/logs', [MotorUnitController::class, 'logs'])->middleware('permission:motor-units.logs');
             Route::get('/export', [MotorUnitController::class, 'export'])->middleware('permission:motor-units.lihat');
             Route::get('/pdf', [MotorUnitController::class, 'exportPdf'])->middleware('permission:motor-units.lihat');
             Route::post('/import', [MotorUnitController::class, 'import'])->middleware('permission:motor-units.tambah');
-            Route::get('/shipping-lists', [MotorUnitController::class, 'shippingLists'])->middleware('permission:motor-units.lihat');
-            Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.lihat');
-            Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.lihat');
-            Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.ubah');
-            Route::prefix('email-settings')->group(function () {
-                Route::get('/', [MotorImportEmailSettingController::class, 'index'])->middleware('permission:motor-units.lihat');
-                Route::post('/', [MotorImportEmailSettingController::class, 'store'])->middleware('permission:motor-units.tambah');
-                Route::put('/{id}', [MotorImportEmailSettingController::class, 'update'])->middleware('permission:motor-units.ubah');
-                Route::patch('/{id}/toggle', [MotorImportEmailSettingController::class, 'toggle'])->middleware('permission:motor-units.ubah');
-                Route::delete('/{id}', [MotorImportEmailSettingController::class, 'destroy'])->middleware('permission:motor-units.ubah');
+            Route::get('/shipping-lists', [MotorUnitController::class, 'shippingLists'])->middleware('permission:motor-units.shipping-lists');
+            Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.distribute');
+            Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.distribute');
+            Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.distribute');
+            Route::prefix('email-settings')->middleware('permission:motor-units.email-settings')->group(function () {
+                Route::get('/', [MotorImportEmailSettingController::class, 'index']);
+                Route::post('/', [MotorImportEmailSettingController::class, 'store']);
+                Route::put('/{id}', [MotorImportEmailSettingController::class, 'update']);
+                Route::patch('/{id}/toggle', [MotorImportEmailSettingController::class, 'toggle']);
+                Route::delete('/{id}', [MotorImportEmailSettingController::class, 'destroy']);
             });
             Route::get('/{id}', [MotorUnitController::class, 'show'])->middleware('permission:motor-units.lihat');
             Route::post('/', [MotorUnitController::class, 'store'])->middleware('permission:motor-units.tambah');
             Route::put('/{id}', [MotorUnitController::class, 'update'])->middleware('permission:motor-units.ubah');
             Route::post('/{id}/lock', [MotorUnitController::class, 'lock'])->middleware('permission:motor-units.ubah');
             Route::post('/{id}/unlock', [MotorUnitController::class, 'unlock'])->middleware('permission:motor-units.ubah');
-            Route::get('/{id}/movements', [MotorUnitController::class, 'movements'])->middleware('permission:motor-units.lihat');
+            Route::get('/{id}/movements', [MotorUnitController::class, 'movements'])->middleware('permission:motor-units.logs');
             Route::get('/{id}/price', [MotorUnitController::class, 'price'])->middleware('permission:motor-units.lihat');
         });
         Route::prefix('motor-prices')->group(function () {
