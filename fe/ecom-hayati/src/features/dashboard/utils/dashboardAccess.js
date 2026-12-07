@@ -29,15 +29,40 @@ export function deriveAccess(access) {
   const canLoginLog = hasMenu('log-users') && can('log-users.lihat');
   const canKonsumenLog = hasMenu('konsumens') && can('konsumens.logs');
   const canOtpLog = hasMenu('log-otps') && can('log-otps.lihat');
-  const canMotorUnitLog = (hasMenu('motors') && can('motors.lihat'))
-    || (hasMenu('motor-stocks') && can('motor-stocks.lihat'))
-    || (hasMenu('motor-units') && can('motor-units.lihat'));
   const logSources = availableLogSources(hasMenu, can); // log perubahan data lain (dealer, master, wilayah, pengaturan, role)
-  const canLog = canLoginLog || canKonsumenLog || canOtpLog || canMotorUnitLog || logSources.length > 0;
+  const canLog = canLoginLog || canKonsumenLog || canOtpLog || logSources.length > 0;
   const canRateLimit = hasMenu('configurasi-rate-limits') && can('configurasi-rate-limits.lihat');
   const canAgama = hasMenu('agamas') && can('agamas.lihat');
   const canPekerjaan = hasMenu('pekerjaans') && can('pekerjaans.lihat');
   const canVerifyKonsumen = canKonsumen && can('konsumens.aktivasi');
+  const canMotor = {
+    importMotor: can('motors.tambah'),
+    exportMotor: can('motors.lihat'),
+    lihatMotor: can('motors.lihat'),
+    lihatUnit:
+      can('motor-units.lihat')
+      || can('motors.lihat')
+      || can('motor-stocks.lihat')
+      || can('motor-units.distribute')
+      || can('motor-units.shipping-lists')
+      || can('motor-units.logs'),
+    lihatUnitList: can('motor-units.lihat'),
+    lihatStock: can('motors.lihat') || can('motor-stocks.lihat'),
+    lihatDistributionHistory: can('motor-units.distribute'),
+    lihatHistoryImportMotor: can('motor-units.shipping-lists'),
+    lihatUnitLog: can('motor-units.logs'),
+    importUnit: can('motor-units.tambah'),
+    exportUnit: can('motor-units.lihat'),
+    createUnit: can('motor-units.tambah'),
+    distributeUnit: can('motor-units.distribute'),
+    lihatPrice: can('motors.lihat') || can('motor-prices.lihat'),
+    importPrice: can('motors.tambah') || can('motor-prices.tambah'),
+    createPrice: can('motors.tambah') || can('motor-prices.tambah'),
+    updatePrice: can('motors.ubah') || can('motor-prices.ubah'),
+    lihatPerubahanHarga: can('motor-price-changes.lihat'),
+    createPerubahanHarga: can('motor-price-changes.tambah'),
+    approvePerubahanHarga: can('motor-price-changes.approve'),
+  };
 
   const menus = [
     ...(hasMenu(MENU_URL[MENU_HOME]) ? [MENU_HOME] : []),
@@ -64,6 +89,6 @@ export function deriveAccess(access) {
   return {
     hasMenu, can, menus,
     canDealer, canUsers, canSales, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole,
-    canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canMotorUnitLog, canLog, logSources, canRateLimit, canVerifyKonsumen,
+    canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canLog, logSources, canRateLimit, canVerifyKonsumen, canMotor,
   };
 }

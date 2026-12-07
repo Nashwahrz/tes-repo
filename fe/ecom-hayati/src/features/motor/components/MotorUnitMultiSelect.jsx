@@ -124,8 +124,12 @@ export default function MotorUnitMultiSelect({
           {value.map((u) => (
             <div key={u.id} className="picker-selected-row">
               <div className="picker-selected-text">
+                <span className="acc-muted">No. Rangka:</span>{' '}
                 <strong>{u.nomor_rangka}</strong>{' '}
-                <span className="acc-muted">· {u.motor?.market_name || u.item_code}</span>
+                <span className="acc-muted">
+                  · {u.motor?.market_name || u.item_code}
+                  {u.nomor_mesin ? ` · No. Mesin: ${u.nomor_mesin}` : ''}
+                </span>
               </div>
               <button
                 type="button"
@@ -208,12 +212,17 @@ export default function MotorUnitMultiSelect({
                       />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div>
-                          <strong>{u.nomor_rangka}</strong>{' '}
-                          <span className="acc-muted">· {u.nomor_mesin}</span>
+                          <strong>{u.motor?.market_name || u.item_code}</strong>
+                          {u.motor?.color_description && (
+                            <span className="acc-muted"> · {u.motor.color_description}</span>
+                          )}
                         </div>
                         <div className="picker-option-sub">
-                          {u.motor?.market_name || u.item_code} ({u.item_code})
-                          {u.motor?.color_description ? ` · ${u.motor.color_description}` : ''}
+                          <span>No. Rangka: <strong>{u.nomor_rangka || '-'}</strong></span>
+                          {' · '}
+                          <span>No. Mesin: <strong>{u.nomor_mesin || '-'}</strong></span>
+                          {' · '}
+                          <span>Kode: {u.item_code}</span>
                         </div>
                       </div>
                     </label>

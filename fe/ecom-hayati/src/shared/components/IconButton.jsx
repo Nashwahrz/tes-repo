@@ -6,6 +6,7 @@ const ICONS = {
   check: <path d="M20 6L9 17l-5-5" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   ban: <><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></>,
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,
 };
 
 function IconButton({ icon, label, tone, compact, ...rest }) {

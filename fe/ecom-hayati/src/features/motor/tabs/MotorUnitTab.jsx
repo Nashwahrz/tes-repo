@@ -4,6 +4,9 @@ import {
   getMotorUnitsPage,
   getMotorStocksPage,
   getMotorStockTotals,
+  getHistoryDistribusiMotors,
+  downloadDistributionPdf,
+  getHistoryImportMotors,
   getDealers,
   errorMessage,
   importMotorUnits,
@@ -12,25 +15,57 @@ import {
 import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Icon from '../../../shared/components/Icon';
+import ConfirmModal from '../../../shared/components/ConfirmModal';
 import ImportModal from '../../../shared/components/ImportModal';
 import MotorStockTable from '../components/MotorStockTable';
 import MotorUnitTable from '../components/MotorUnitTable';
+import MotorDistributionTable from '../components/MotorDistributionTable';
+import MotorImportHistoryTable, { IMPORT_STATUS_OPTIONS } from '../components/MotorImportHistoryTable';
+import MotorUnitLogPanel from '../../logs/components/MotorUnitLogPanel';
 import { UNIT_STATUS_OPTIONS } from '../components/MotorUnitStatusBadge';
 import MotorUnitDetailModal from '../modals/MotorUnitDetailModal';
 import MotorUnitFormModal from '../modals/MotorUnitFormModal';
 import MotorUnitDistributeModal from '../modals/MotorUnitDistributeModal';
 import MotorStockDetailModal from '../modals/MotorStockDetailModal';
+import { isMainDealer } from '../utils/formatters';
 import { downloadMotorUnitTemplate } from '../utils/motorTemplates';
 
 export default function MotorUnitTab({
-  can = { create: true, import: true, export: true, distribute: true, unit: true, stock: true },
+  can = {
+    create: true,
+    import: true,
+    export: true,
+    distribute: true,
+    unit: true,
+    stock: true,
+    distributionHistory: true,
+    historyImportMotor: true,
+    logs: true,
+  },
   dealers = [],
 }) {
   const canUnit = can.unit ?? true;
   const canStock = can.stock ?? true;
-  const [viewMode, setViewMode] = useState(canUnit ? 'units' : 'stocks');
+  const canDistributionHistory = can.distributionHistory ?? canUnit;
+  const canHistoryImportMotor = can.historyImportMotor ?? can.importHistory ?? canUnit;
+  const canLogs = can.logs ?? canUnit;
+
+  const viewModes = [
+    ...(canUnit ? [{ key: 'units', group: 'data', label: 'Daftar Unit', id: 'btn-motor-unit-mode-units', testId: 'button-mode-units' }] : []),
+    ...(canStock ? [{ key: 'stocks', group: 'data', label: 'Rekap Stok', id: 'btn-motor-unit-mode-stocks', testId: 'button-mode-stocks' }] : []),
+    ...(canDistributionHistory ? [{ key: 'history-distribusi', group: 'history', label: 'Riwayat Distribusi', id: 'btn-history-distribusi-motors', testId: 'button-history-distribusi-motors' }] : []),
+    ...(canHistoryImportMotor ? [{ key: 'history-import', group: 'history', label: 'Riwayat Import', id: 'btn-history-import-motors', testId: 'button-history-import-motors' }] : []),
+    ...(canLogs ? [{ key: 'logs', group: 'history', label: 'Log Aktivitas', id: 'btn-motor-unit-mode-logs', testId: 'button-mode-logs' }] : []),
+  ];
+
+  const [selectedMode, setSelectedMode] = useState(viewModes[0]?.key ?? 'units');
+  const viewMode = viewModes.some((m) => m.key === selectedMode) ? selectedMode : (viewModes[0]?.key ?? 'units');
   const [dealerOptions, setDealerOptions] = useState(dealers);
   const canFilterDealer = dealerOptions.length > 1;
+  const sortedDealerOptions = [
+    ...dealerOptions.filter((d) => isMainDealer(d)),
+    ...dealerOptions.filter((d) => !isMainDealer(d)),
+  ];
 
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
@@ -49,6 +84,8 @@ export default function MotorUnitTab({
   const [recentIds, setRecentIds] = useState([]);
   const [distributeOpen, setDistributeOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [downloadingBatch, setDownloadingBatch] = useState('');
+  const [downloadTarget, setDownloadTarget] = useState(null);
 
   useEffect(() => {
     if (dealers.length > 0) {
@@ -71,22 +108,34 @@ export default function MotorUnitTab({
   ) => {
     setLoading(true);
     try {
-      const isUnassigned = dealerFilter === 'unassigned';
       const res = mode === 'stocks'
         ? await getMotorStocksPage({
             page: targetPage,
             search: searchTerm.trim() || undefined,
-            dealer_id: !isUnassigned && dealerFilter ? dealerFilter : undefined,
+            dealer_id: dealerFilter || undefined,
             per_page: 10,
           })
-        : await getMotorUnitsPage({
-            page: targetPage,
-            search: searchTerm.trim() || undefined,
-            status: statusFilter || undefined,
-            dealer_id: !isUnassigned && dealerFilter ? dealerFilter : undefined,
-            unassigned_dealer: isUnassigned ? 1 : undefined,
-            per_page: 10,
-          });
+        : mode === 'history-distribusi'
+          ? await getHistoryDistribusiMotors({
+              page: targetPage,
+              search: searchTerm.trim() || undefined,
+              dealer_id: dealerFilter || undefined,
+              per_page: 10,
+            })
+        : mode === 'history-import'
+          ? await getHistoryImportMotors({
+              page: targetPage,
+              search: searchTerm.trim() || undefined,
+              status: statusFilter || undefined,
+              per_page: 10,
+            })
+          : await getMotorUnitsPage({
+              page: targetPage,
+              search: searchTerm.trim() || undefined,
+              status: statusFilter || undefined,
+              dealer_id: dealerFilter || undefined,
+              per_page: 10,
+            });
       setRows(res.rows);
       setMeta(res.meta);
     } catch (err) {
@@ -98,10 +147,9 @@ export default function MotorUnitTab({
 
   const fetchStockTotals = async (searchTerm = query, dealerFilter = dealerId) => {
     try {
-      const isUnassigned = dealerFilter === 'unassigned';
       const totals = await getMotorStockTotals({
         search: searchTerm.trim() || undefined,
-        dealer_id: !isUnassigned && dealerFilter ? dealerFilter : undefined,
+        dealer_id: dealerFilter || undefined,
       });
       setStockTotals(totals);
     } catch {
@@ -110,30 +158,29 @@ export default function MotorUnitTab({
   };
 
   useDebouncedEffect(() => {
+    if (viewModes.length === 0 || viewMode === 'logs') return;
     fetchData(viewMode, page, query, status, dealerId);
   }, [viewMode, page, query, status, dealerId]);
 
   useDebouncedEffect(() => {
-    if (viewMode === 'stocks') {
+    if (viewMode === 'stocks' && canStock) {
       fetchStockTotals(query, dealerId);
     }
-  }, [viewMode, query, dealerId]);
+  }, [viewMode, canStock, query, dealerId]);
 
   const switchMode = (nextMode) => {
     if (nextMode === viewMode) return;
-    setViewMode(nextMode);
+    setSelectedMode(nextMode);
+    setStatus('');
     setPage(1);
-    if (nextMode === 'stocks' && dealerId === 'unassigned') {
-      setDealerId('');
-    }
   };
 
   const handleJumpToUnitsFromStock = (stock) => {
     setStockDetailRow(null);
-    setViewMode('units');
+    setSelectedMode('units');
     setQuery(stock.item_code || '');
     setStatus('');
-    setDealerId(stock.dealer_id ? String(stock.dealer_id) : 'unassigned');
+    setDealerId(stock.dealer_id ? String(stock.dealer_id) : '');
     setPage(1);
   };
 
@@ -141,12 +188,10 @@ export default function MotorUnitTab({
     setExporting(true);
     setError('');
     try {
-      const isUnassigned = dealerId === 'unassigned';
       await exportMotorUnits({
         search: query.trim() || undefined,
         status: status || undefined,
-        dealer_id: !isUnassigned && dealerId ? dealerId : undefined,
-        unassigned_dealer: isUnassigned ? 1 : undefined,
+        dealer_id: dealerId || undefined,
       });
       setSuccess('Data unit motor berhasil diekspor.');
     } catch (err) {
@@ -156,6 +201,23 @@ export default function MotorUnitTab({
     }
   };
 
+  const handleDownloadDistributionPdf = async (batchCode) => {
+    if (!batchCode) return;
+    setDownloadingBatch(batchCode);
+    setError('');
+    try {
+      await downloadDistributionPdf(batchCode);
+      setDownloadTarget(null);
+    } catch (err) {
+      setError(errorMessage(err));
+      setDownloadTarget(null);
+    } finally {
+      setDownloadingBatch('');
+    }
+  };
+
+  if (viewModes.length === 0) return null;
+
   return (
     <div>
       <div className="dash-card-head">
@@ -164,33 +226,6 @@ export default function MotorUnitTab({
           Motor Unit
         </h3>
         <div className="motor-head-actions">
-          {canUnit && canStock && (
-            <div className="motor-view-switch" role="tablist" aria-label="Mode tampilan motor unit">
-              <button
-                type="button"
-                id="btn-motor-unit-mode-units"
-                data-testid="button-mode-units"
-                role="tab"
-                aria-selected={viewMode === 'units'}
-                className={`motor-view-switch-btn${viewMode === 'units' ? ' is-active' : ''}`}
-                onClick={() => switchMode('units')}
-              >
-                Daftar Unit
-              </button>
-              <button
-                type="button"
-                id="btn-motor-unit-mode-stocks"
-                data-testid="button-mode-stocks"
-                role="tab"
-                aria-selected={viewMode === 'stocks'}
-                className={`motor-view-switch-btn${viewMode === 'stocks' ? ' is-active' : ''}`}
-                onClick={() => switchMode('stocks')}
-              >
-                Rekap Stok
-              </button>
-            </div>
-          )}
-
           {can.distribute && (
             <button
               id="btn-motor-unit-distribute"
@@ -227,27 +262,68 @@ export default function MotorUnitTab({
           )}
         </div>
       </div>
-      <p className="dash-card-desc">
-        {viewMode === 'stocks'
-          ? 'Rekap jumlah stok unit motor per model dan lokasi dealer.'
-          : 'Daftar unit fisik motor berdasarkan nomor rangka, nomor mesin, dealer, dan status unit.'}
-      </p>
 
-      <div className="motor-toolbar">
+      {viewModes.length > 1 && (
+        <div className="motor-subtabs-bar">
+          <div className="motor-view-switch" role="tablist" aria-label="Mode tampilan motor unit">
+            {viewModes.map((m, idx) => (
+              <span key={m.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                {idx > 0 && (
+                  <span className="motor-view-switch-divider" aria-hidden="true" />
+                )}
+                <button
+                  type="button"
+                  id={m.id}
+                  data-testid={m.testId}
+                  role="tab"
+                  aria-selected={viewMode === m.key}
+                  className={`motor-view-switch-btn${viewMode === m.key ? ' is-active' : ''}`}
+                  onClick={() => switchMode(m.key)}
+                >
+                  {m.label}
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {viewMode === 'logs' ? (
+        <MotorUnitLogPanel embedded />
+      ) : (
+        <>
+          <p className="dash-card-desc">
+            {viewMode === 'stocks'
+              ? 'Rekap jumlah stok unit motor per model dan lokasi dealer.'
+              : viewMode === 'history-distribusi'
+                ? 'Riwayat transaksi distribusi unit motor per batch ke dealer tujuan.'
+                : viewMode === 'history-import'
+                  ? 'Riwayat unggah file shipping list unit motor (.sl / .xlsx / .xls) dan status pemrosesannya.'
+                  : 'Daftar unit fisik motor berdasarkan nomor rangka, nomor mesin, dealer, dan status unit.'}
+          </p>
+
+          <div className="motor-toolbar">
         <input
           id="motor-unit-search"
           data-testid="input-search-motor-unit"
           className="dash-input dash-input-search"
           style={{ marginBottom: 0, flex: '1 1 260px' }}
           type="search"
-          placeholder={viewMode === 'stocks' ? 'Cari kode item, tipe, atau dealer...' : 'Cari Unit Motor ...'}
+          placeholder={
+            viewMode === 'stocks'
+              ? 'Cari kode item, tipe, atau dealer...'
+              : viewMode === 'history-distribusi'
+                ? 'Cari kode batch, dealer, atau catatan...'
+                : viewMode === 'history-import'
+                  ? 'Cari nama file import...'
+                  : 'Cari Unit Motor ...'
+          }
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setPage(1);
           }}
         />
-        {viewMode === 'units' && (
+        {(viewMode === 'units' || viewMode === 'history-import') && (
           <div className="motor-filter-group">
             <select
               id="motor-unit-status"
@@ -259,7 +335,7 @@ export default function MotorUnitTab({
                 setPage(1);
               }}
             >
-              {UNIT_STATUS_OPTIONS.map((opt) => (
+              {(viewMode === 'history-import' ? IMPORT_STATUS_OPTIONS : UNIT_STATUS_OPTIONS).map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
@@ -281,7 +357,7 @@ export default function MotorUnitTab({
             )}
           </div>
         )}
-        {canFilterDealer && (
+        {canFilterDealer && viewMode !== 'history-import' && (
           <div className="motor-filter-group">
             <select
               id="motor-unit-dealer"
@@ -294,10 +370,7 @@ export default function MotorUnitTab({
               }}
             >
               <option value="">Semua Lokasi</option>
-              {viewMode === 'units' && (
-                <option value="unassigned">Main Dealer (Belum Ada Dealer)</option>
-              )}
-              {dealerOptions.map((d) => (
+              {sortedDealerOptions.map((d) => (
                 <option key={d.id} value={d.id}>{d.dealer_name}</option>
               ))}
             </select>
@@ -330,7 +403,11 @@ export default function MotorUnitTab({
         <p className="dash-empty">
           {viewMode === 'stocks'
             ? (query || dealerId ? 'Data stok motor tidak ditemukan.' : 'Belum ada data stok motor.')
-            : (query || status || dealerId ? 'Unit motor tidak ditemukan.' : 'Belum ada data unit motor.')}
+            : viewMode === 'history-distribusi'
+              ? (query || dealerId ? 'Riwayat distribusi tidak ditemukan.' : 'Belum ada riwayat distribusi unit motor.')
+              : viewMode === 'history-import'
+                ? (query || status ? 'Riwayat import tidak ditemukan.' : 'Belum ada riwayat import unit motor.')
+                : (query || status || dealerId ? 'Unit motor tidak ditemukan.' : 'Belum ada data unit motor.')}
         </p>
       ) : viewMode === 'stocks' ? (
         <MotorStockTable
@@ -340,6 +417,20 @@ export default function MotorUnitTab({
           onPage={setPage}
           onSelectDetail={setStockDetailRow}
         />
+      ) : viewMode === 'history-distribusi' ? (
+        <MotorDistributionTable
+          rows={rows}
+          meta={meta}
+          downloadingBatch={downloadingBatch}
+          onPage={setPage}
+          onDownloadPdf={(dist) => setDownloadTarget(dist)}
+        />
+      ) : viewMode === 'history-import' ? (
+        <MotorImportHistoryTable
+          rows={rows}
+          meta={meta}
+          onPage={setPage}
+        />
       ) : (
         <MotorUnitTable
           rows={rows}
@@ -348,6 +439,8 @@ export default function MotorUnitTab({
           onPage={setPage}
           onSelectDetail={setDetailRow}
         />
+      )}
+        </>
       )}
 
       {detailRow && (
@@ -363,6 +456,24 @@ export default function MotorUnitTab({
           onFilterUnits={canUnit ? handleJumpToUnitsFromStock : undefined}
           onClose={() => setStockDetailRow(null)}
         />
+      )}
+
+      {downloadTarget && (
+        <ConfirmModal
+          title="Unduh Laporan Distribusi"
+          confirmLabel="Ya, Unduh"
+          busyLabel="Mengunduh..."
+          busy={!!downloadingBatch}
+          onConfirm={() => handleDownloadDistributionPdf(downloadTarget.batch_code)}
+          onCancel={() => setDownloadTarget(null)}
+        >
+          <p className="dash-card-desc">
+            Apakah Anda ingin mengunduh laporan PDF untuk transaksi distribusi{' '}
+            <strong>{downloadTarget.batch_code}</strong>
+            {downloadTarget.dealer_name ? ` ke ${downloadTarget.dealer_name}` : ''} (
+            {downloadTarget.total_units ?? 0} unit)?
+          </p>
+        </ConfirmModal>
       )}
 
       {createOpen && (

@@ -11,6 +11,30 @@ export const getMotorUnitLogs = async (params = {}) => {
   return toPage(response.data);
 };
 
+export const getHistoryDistribusiMotors = async (params = {}) => {
+  const response = await api.get('/motor-units/distributions', { params });
+  return toPage(response.data);
+};
+export const getHistoryImportMotors = async (params = {}) => {
+  const response = await api.get('/motor-units/shipping-lists', { params });
+  return toPage(response.data);
+};
+
+export const downloadDistributionPdf = async (batchCode) => {
+  const res = await api.get(`/motor-units/distributions/${encodeURIComponent(batchCode)}/pdf`, {
+    responseType: 'blob',
+  });
+  const name =
+    /filename="?([^";]+)"?/i.exec(res.headers?.['content-disposition'] ?? '')?.[1] ??
+    `laporan_distribusi_${batchCode}.pdf`;
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
 export const getMotorUnit = async (id) => (await api.get(`/motor-units/${id}`)).data.data;
 
 export const createMotorUnit = async (payload) => (await api.post('/motor-units', payload)).data;

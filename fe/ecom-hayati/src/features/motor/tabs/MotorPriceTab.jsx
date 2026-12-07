@@ -142,25 +142,43 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
             setPage(1);
           }}
         />
-        <select
-          id="motor-price-status"
-          data-testid="select-status-motor-price"
-          className="dash-select"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          {STATUS_OPTIONS.map((opt) => (
-            <option
-              key={opt.value}
-              value={opt.value}
+        <div className="motor-filter-group">
+          <select
+            id="motor-price-status"
+            data-testid="select-status-motor-price"
+            className="dash-select"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            {STATUS_OPTIONS.map((opt) => (
+              <option
+                key={opt.value}
+                value={opt.value}
+              >
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {status && (
+            <button
+              type="button"
+              id="btn-motor-price-clear-status"
+              data-testid="button-clear-motor-price-status"
+              className="motor-filter-clear"
+              onClick={() => {
+                setStatus('');
+                setPage(1);
+              }}
+              title="Hapus filter status"
+              aria-label="Hapus filter status"
             >
-              {opt.label}
-            </option>
-          ))}
-        </select>
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
       </div>
 
       <Toast

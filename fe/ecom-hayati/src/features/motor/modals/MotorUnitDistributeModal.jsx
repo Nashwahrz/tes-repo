@@ -82,6 +82,7 @@ export default function MotorUnitDistributeModal({ dealers = [], onSuccess, onCl
           label="Dealer Tujuan"
           value={dealerId}
           dealers={dealers}
+          excludeMainDealer
           onChange={(id) => {
             setDealerId(id);
             setFormError('');

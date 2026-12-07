@@ -75,13 +75,13 @@ export default function MotorPanel({
       )}
 
       {activeTab === 'daftar-motor' && (
-        <MotorCatalogTab can={{ import: can.import, export: can.export }} />
+        <MotorCatalogTab can={{ import: can.importMotor ?? can.import, export: can.exportMotor ?? can.export }} />
       )}
       {activeTab === 'harga-motor' && (
         <MotorPriceTab
           can={{
             change: can.createPerubahanHarga ?? true,
-            import: can.import,
+            import: can.importPrice ?? can.import,
             create: can.createPrice,
             ubah: can.updatePrice ?? true,
           }}
@@ -102,12 +102,15 @@ export default function MotorPanel({
       {activeTab === 'motor-unit' && (
         <MotorUnitTab
           can={{
-            import: can.import,
-            export: lihatUnit,
+            import: can.importUnit ?? can.import,
+            export: can.exportUnit ?? lihatUnit,
             create: createUnit,
             distribute: can.distributeUnit ?? true,
             unit: can.lihatUnitList ?? true,
             stock: can.lihatStock ?? true,
+            distributionHistory: can.lihatDistributionHistory ?? true,
+            importHistory: can.lihatHistoryImportMotor ?? true,
+            logs: can.lihatUnitLog ?? true,
           }}
           dealers={dealers}
         />
