@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Mail\MotorUnitImportSuccessMail;
 use App\Mail\MotorUnitImportWarningMail;
 use App\Models\MotorImportEmailSetting;
+use App\Models\ShippingList;
 use App\Services\MotorUnitService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -80,13 +81,47 @@ class ProcessMotorUnitInbox extends Command
             $success    = (int) ($result['success'] ?? 0);
             $failed     = (int) ($result['failed'] ?? 0);
             $errors     = $result['errors'] ?? [];
-            $targetDir  = ($success === 0 && $failed > 0) ? $failedDir : $processedDir;
+            $hasFailure = $failed > 0 || !empty($errors);
+            $targetDir  = ($success === 0 && $hasFailure) ? $failedDir : $processedDir;
             $folderName = basename($targetDir);
             $targetPath = $targetDir . DIRECTORY_SEPARATOR . "{$stamp}_{$fileName}";
 
+            $shippingStatus = ($success === 0 && $hasFailure)
+                ? ShippingList::STATUS_FAILED
+                : ($hasFailure ? ShippingList::STATUS_PARTIAL : ShippingList::STATUS_PROCESSED);
+
+            $shippingList = ShippingList::query()
+                ->where('file_name', $fileName)
+                ->latest('id')
+                ->first();
+
+            if ($shippingList) {
+                $shippingList->update([
+                    'total_rows'    => $success + $failed,
+                    'success_count' => $success,
+                    'failed_count'  => $failed,
+                    'status'        => $shippingStatus,
+                    'errors'        => !empty($errors) ? $errors : null,
+                    'processed_at'  => now(),
+                ]);
+            } else {
+                ShippingList::create([
+                    'file_name'      => $fileName,
+                    'original_name'  => $fileName,
+                    'file_extension' => $ext,
+                    'file_size'      => is_file($filePath) ? filesize($filePath) : null,
+                    'total_rows'     => $success + $failed,
+                    'success_count'  => $success,
+                    'failed_count'   => $failed,
+                    'status'         => $shippingStatus,
+                    'errors'         => !empty($errors) ? $errors : null,
+                    'processed_at'   => now(),
+                ]);
+            }
+
             File::move($filePath, $targetPath);
 
-            if ($failed > 0 && !empty($recipients)) {
+            if ($hasFailure && !empty($recipients)) {
                 try {
                     Mail::to($recipients)->send(new MotorUnitImportWarningMail(
                         fileName: $fileName,

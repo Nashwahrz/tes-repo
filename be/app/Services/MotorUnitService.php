@@ -15,6 +15,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
@@ -37,27 +38,33 @@ class MotorUnitService
             $nomorRangka = strtoupper(trim((string) $data['nomor_rangka']));
             $nomorMesin  = strtoupper(trim((string) $data['nomor_mesin']));
 
+            $errors = [];
+
             if (MotorUnit::query()->where('nomor_rangka', $nomorRangka)->lockForUpdate()->exists()) {
-                throw new RuntimeException("Unit dengan nomor rangka {$nomorRangka} sudah terdaftar.");
+                $errors[] = "Unit dengan nomor rangka {$nomorRangka} sudah terdaftar.";
             }
 
             if (MotorUnit::query()->where('nomor_mesin', $nomorMesin)->lockForUpdate()->exists()) {
-                throw new RuntimeException("Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.");
+                $errors[] = "Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.";
             }
 
             $tahunProduksi = isset($data['tahun_produksi']) && $data['tahun_produksi'] !== '' ? (int) $data['tahun_produksi'] : null;
             if ($tahunProduksi === null) {
-                throw new RuntimeException("Unit dengan nomor rangka {$nomorRangka} dilewati karena tahun produksi masih kosong.");
+                $errors[] = "Unit dengan nomor rangka {$nomorRangka} dilewati karena tahun produksi masih kosong.";
+            } else {
+                $priceExists = MotorPrice::query()
+                    ->where('item_code', $itemCode)
+                    ->where('tahun_produksi', $tahunProduksi)
+                    ->where('status', true)
+                    ->exists();
+
+                if (! $priceExists) {
+                    $errors[] = "Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.";
+                }
             }
 
-            $priceExists = MotorPrice::query()
-                ->where('item_code', $itemCode)
-                ->where('tahun_produksi', $tahunProduksi)
-                ->where('status', true)
-                ->exists();
-
-            if (! $priceExists) {
-                throw new RuntimeException("Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.");
+            if (! empty($errors)) {
+                throw new RuntimeException(implode(' ', $errors));
             }
 
             $dealerId = isset($data['dealer_id']) && $data['dealer_id'] !== '' ? (int) $data['dealer_id'] : null;
@@ -192,34 +199,15 @@ class MotorUnitService
                 'catatan'        => $catatanRaw !== '' ? $catatanRaw : null,
             ];
 
-            $validator = Validator::make($rowData, $rules, $messages);
-
-            if ($validator->fails()) {
-                $failed++;
-                $errors[] = "Baris {$rowNumber}: " . implode(', ', $validator->errors()->all());
-                continue;
+            if ($restrictedDealerId !== null && $rowData['dealer_id'] === null) {
+                $rowData['dealer_id'] = $restrictedDealerId;
             }
 
-            $matchedPrice = MotorPrice::query()
-                ->where('item_code', $itemCode)
-                ->where('tahun_produksi', (int) $rowData['tahun_produksi'])
-                ->where('status', true)
-                ->first();
-
-            if (! $matchedPrice) {
+            $rowErrors = $this->collectRowValidationErrors($rowData, $rules, $messages, $restrictedDealerId);
+            if (! empty($rowErrors)) {
                 $failed++;
-                $errors[] = "Baris {$rowNumber}: Master harga aktif untuk kode item {$itemCode} tahun {$rowData['tahun_produksi']} tidak ditemukan.";
+                $errors[] = "Baris {$rowNumber}: " . implode(' ', $rowErrors);
                 continue;
-            }
-
-            if ($restrictedDealerId !== null) {
-                if ($rowData['dealer_id'] === null) {
-                    $rowData['dealer_id'] = $restrictedDealerId;
-                } elseif ((int) $rowData['dealer_id'] !== $restrictedDealerId) {
-                    $failed++;
-                    $errors[] = "Baris {$rowNumber}: Anda tidak memiliki akses menginput unit untuk dealer ID {$rowData['dealer_id']}.";
-                    continue;
-                }
             }
 
             try {
@@ -338,10 +326,10 @@ class MotorUnitService
                 'catatan'        => implode(' | ', $catatanParts),
             ];
 
-            $validator = Validator::make($rowData, $rules, $messages);
-            if ($validator->fails()) {
+            $rowErrors = $this->collectRowValidationErrors($rowData, $rules, $messages, $restrictedDealerId);
+            if (! empty($rowErrors)) {
                 $failed++;
-                $errors[] = "Baris {$lineNumber}: " . implode(', ', $validator->errors()->all());
+                $errors[] = "Baris {$lineNumber}: " . implode(' ', $rowErrors);
                 continue;
             }
 
@@ -469,6 +457,7 @@ class MotorUnitService
                         statusAkhir: $unit->status,
                         userId: $userId,
                         catatan: $data['catatan'] ?? "Mutasi dealer unit dari {$fromLabel} ke {$toLabel}",
+                        batchCode: $data['batch_code'] ?? null,
                     );
                 }
 
@@ -494,19 +483,22 @@ class MotorUnitService
         }
 
         return DB::transaction(function () use ($unitIds, $dealerId, $userId, $catatan): array {
-            $updated = [];
-            $note    = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+            $updated   = [];
+            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+            $batchCode = 'DIST-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
 
             foreach (array_values(array_unique(array_map('intval', $unitIds))) as $unitId) {
                 $updated[] = $this->updateUnit($unitId, [
-                    'dealer_id' => $dealerId,
-                    'catatan'   => $note,
+                    'dealer_id'  => $dealerId,
+                    'catatan'    => $note,
+                    'batch_code' => $batchCode,
                 ], $userId);
             }
 
             return [
-                'count' => count($updated),
-                'units' => $updated,
+                'batch_code' => $batchCode,
+                'count'      => count($updated),
+                'units'      => $updated,
             ];
         });
     }
@@ -664,6 +656,7 @@ class MotorUnitService
         ?int $userId,
         ?string $catatan,
         ?int $motorStockId = null,
+        ?string $batchCode = null,
     ): void {
         $stockId = $motorStockId ?? $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code)->id;
 
@@ -673,11 +666,61 @@ class MotorUnitService
             'dealer_id'        => $unit->dealer_id,
             'item_code'        => $unit->item_code,
             'jenis_pergerakan' => $jenisPergerakan,
+            'batch_code'       => $batchCode,
             'status_awal'      => $statusAwal,
             'status_akhir'     => $statusAkhir,
             'user_id'          => $userId,
             'catatan'          => $catatan,
             'created_at'       => now(),
         ]);
+    }
+
+    /**
+     * Kumpulkan seluruh error validasi per baris (aturan input, duplikat rangka/mesin, harga aktif, dan akses dealer).
+     *
+     * @return array<int, string>
+     */
+    private function collectRowValidationErrors(
+        array $rowData,
+        array $rules,
+        array $messages,
+        ?int $restrictedDealerId = null
+    ): array {
+        $errors = [];
+
+        $validator = Validator::make($rowData, $rules, $messages);
+        if ($validator->fails()) {
+            $errors = array_merge($errors, $validator->errors()->all());
+        }
+
+        $nomorRangka = strtoupper(trim((string) ($rowData['nomor_rangka'] ?? '')));
+        if ($nomorRangka !== '' && MotorUnit::query()->where('nomor_rangka', $nomorRangka)->exists()) {
+            $errors[] = "Unit dengan nomor rangka {$nomorRangka} sudah terdaftar.";
+        }
+
+        $nomorMesin = strtoupper(trim((string) ($rowData['nomor_mesin'] ?? '')));
+        if ($nomorMesin !== '' && MotorUnit::query()->where('nomor_mesin', $nomorMesin)->exists()) {
+            $errors[] = "Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.";
+        }
+
+        $itemCode      = strtoupper(trim((string) ($rowData['item_code'] ?? '')));
+        $tahunProduksi = $rowData['tahun_produksi'] ?? null;
+        if ($itemCode !== '' && is_numeric($tahunProduksi)) {
+            $priceExists = MotorPrice::query()
+                ->where('item_code', $itemCode)
+                ->where('tahun_produksi', (int) $tahunProduksi)
+                ->where('status', true)
+                ->exists();
+
+            if (! $priceExists) {
+                $errors[] = "Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.";
+            }
+        }
+
+        if ($restrictedDealerId !== null && isset($rowData['dealer_id']) && $rowData['dealer_id'] !== null && (int) $rowData['dealer_id'] !== $restrictedDealerId) {
+            $errors[] = "Anda tidak memiliki akses menginput unit untuk dealer ID {$rowData['dealer_id']}.";
+        }
+
+        return $errors;
     }
 }

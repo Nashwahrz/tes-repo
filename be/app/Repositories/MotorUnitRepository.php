@@ -34,6 +34,24 @@ class MotorUnitRepository
     }
 
     /**
+     * Ambil daftar unit fisik motor yang sudah memiliki dealer tujuan untuk kebutuhan laporan PDF.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, MotorUnit>
+     */
+    public function getDistributedUnits(
+        ?string $search = null,
+        ?int $dealerId = null,
+        ?string $itemCode = null,
+        ?int $stockId = null,
+        ?string $status = null
+    ) {
+        return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status)
+            ->whereNotNull('dealer_id')
+            ->latest('id')
+            ->get();
+    }
+
+    /**
      * Export daftar unit fisik motor ke format Excel (.xlsx) sesuai filter aktif.
      */
     public function exportToExcel(
@@ -301,5 +319,69 @@ class MotorUnitRepository
         if ($filterDealerId !== null && $filterDealerId > 0) {
             $query->where('dealer_id', $filterDealerId);
         }
+    }
+
+    /**
+     * Ambil daftar transaksi distribusi per batch_code (terpaginasi).
+     */
+    public function getDistributionBatches(
+        int $perPage = 15,
+        ?int $dealerId = null,
+        ?string $search = null
+    ): LengthAwarePaginator {
+        $query = MotorUnitMovement::query()
+            ->from('log.log_motor_unit_movements as m')
+            ->leftJoin('master.dealers as d', 'd.id', '=', 'm.dealer_id')
+            ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
+            ->whereNotNull('m.batch_code')
+            ->selectRaw('m.batch_code, m.dealer_id, d.dealer_name, m.user_id, u.name as distributed_by, MAX(m.catatan) as catatan, COUNT(*) as total_units, MAX(m.created_at) as distributed_at')
+            ->groupBy('m.batch_code', 'm.dealer_id', 'd.dealer_name', 'm.user_id', 'u.name');
+
+        if (Auth::check()) {
+            $user = Auth::user();
+            $roleName = $user->relationLoaded('role')
+                ? $user->role?->role_name
+                : $user->role()->value('role_name');
+
+            if ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
+                $query->where('m.dealer_id', $user->fk_dealer);
+            } elseif ($dealerId !== null && $dealerId > 0) {
+                $query->where('m.dealer_id', $dealerId);
+            }
+        } elseif ($dealerId !== null && $dealerId > 0) {
+            $query->where('m.dealer_id', $dealerId);
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $term = trim($search);
+            $query->where(function ($q) use ($term) {
+                $q->where('m.batch_code', 'ILIKE', "%{$term}%")
+                    ->orWhere('d.dealer_name', 'ILIKE', "%{$term}%")
+                    ->orWhere('m.catatan', 'ILIKE', "%{$term}%");
+            });
+        }
+
+        return $query->orderByDesc('distributed_at')->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Ambil detail unit pada satu transaksi distribusi (batch_code).
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, MotorUnitMovement>
+     */
+    public function getDistributionBatchMovements(string $batchCode)
+    {
+        $query = MotorUnitMovement::query()
+            ->with([
+                'unit.motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
+                'unit.dealer:id,dealer_name,address',
+                'dealer:id,dealer_name,address',
+                'user:id,name,email',
+            ])
+            ->where('batch_code', $batchCode);
+
+        $this->applyDealerScope($query);
+
+        return $query->orderBy('id')->get();
     }
 }
