@@ -144,7 +144,7 @@
                         <td>{{ $unit->nomor_rangka ?? '-' }}</td>
                         <td>{{ $unit->nomor_mesin ?? '-' }}</td>
                         <td>{{ $unit->status ?? '-' }}</td>
-                        <td>{{ $unit->dealer ? "{$unit->dealer_id} - {$unit->dealer->dealer_name}" : $dealerName }}</td>
+                        <td>{{ $unit->dealer?->dealer_name ?? $dealerName }}</td>
                     </tr>
                 @endforeach
             </tbody>

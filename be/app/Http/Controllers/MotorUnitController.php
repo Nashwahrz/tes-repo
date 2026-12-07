@@ -206,22 +206,72 @@ class MotorUnitController extends Controller
     public function import(ImportMotorUnitRequest $request): JsonResponse
     {
         try {
-            $file     = $request->file('file');
+            $file         = $request->file('file');
+            $originalName = $file->getClientOriginalName();
+            $extension    = strtolower($file->getClientOriginalExtension());
+            $fileSize     = $file->getSize();
+
             $inboxDir = storage_path('app/private/motor-units/inbox');
             \Illuminate\Support\Facades\File::ensureDirectoryExists($inboxDir);
 
-            $safeName = now()->format('Ymd_His') . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+            $safeName = now()->format('Ymd_His') . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
             $file->move($inboxDir, $safeName);
 
+            $shippingList = \App\Models\ShippingList::create([
+                'file_name'      => $safeName,
+                'original_name'  => $originalName,
+                'file_extension' => $extension,
+                'file_size'      => $fileSize,
+                'status'         => \App\Models\ShippingList::STATUS_PENDING,
+                'uploaded_by'    => $request->user()?->id,
+            ]);
+
             return $this->response->success([
+                'id'        => $shippingList->id,
                 'file_name' => $safeName,
                 'inbox_dir' => 'storage/app/private/motor-units/inbox',
-            ], 'File berhasil diunggah ke folder inbox dan menunggu diproses oleh scheduler.');
+                'status'    => $shippingList->status,
+            ], 'File berhasil diunggah ke folder inbox & disimpan ke database, menunggu diproses oleh scheduler.');
         } catch (Throwable $e) {
             Log::error('Gagal upload file ke inbox motor-units: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError('Gagal mengunggah file ke folder inbox.');
+        }
+    }
+
+    public function shippingLists(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage = $this->paginateController->getPerPage($request);
+            $status  = $request->query('status');
+            $search  = $request->query('search');
+
+            $query = \App\Models\ShippingList::query()
+                ->with('uploadedBy:id,name,email');
+
+            if ($status !== null && trim((string) $status) !== '') {
+                $query->where('status', strtoupper(trim((string) $status)));
+            }
+
+            if ($search !== null && trim((string) $search) !== '') {
+                $term = trim((string) $search);
+                $query->where(function ($q) use ($term) {
+                    $q->where('file_name', 'ILIKE', "%{$term}%")
+                        ->orWhere('original_name', 'ILIKE', "%{$term}%");
+                });
+            }
+
+            $items = $query->latest('id')->paginate($perPage)->withQueryString();
+
+            return $this->response->list($items, 'Daftar file shipping list berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil daftar shipping list: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
         }
     }
 
@@ -253,18 +303,7 @@ class MotorUnitController extends Controller
             $processedAt = now()->format('d/m/Y H:i:s');
             $stamp       = now()->format('Ymd_His');
 
-            $groupedSummary = collect($units)
-                ->groupBy(fn ($unit) => ($unit->item_code ?? '-') . '|' . ($unit->tahun_produksi ?? '-'))
-                ->map(function ($group) {
-                    $first = $group->first();
-                    return [
-                        'item_code'      => $first->item_code ?? '-',
-                        'tahun_produksi' => $first->tahun_produksi ?? '-',
-                        'count'          => $group->count(),
-                    ];
-                })
-                ->values()
-                ->all();
+            $groupedSummary = $this->buildGroupedSummary($units);
 
             $pdfFileName = "laporan_distribusi_dealer_{$validated['dealer_id']}_{$stamp}.pdf";
 
@@ -341,6 +380,142 @@ class MotorUnitController extends Controller
             ]);
             return $this->response->serverError('Gagal export data unit fisik motor.');
         }
+    }
+
+    /**
+     * Download laporan PDF final unit motor yang sudah memiliki dealer tujuan.
+     */
+    public function exportPdf(Request $request)
+    {
+        try {
+            $search   = $request->query('search');
+            $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
+            $itemCode = $request->query('item_code');
+            $stockId  = $request->query('stock_id') ? (int) $request->query('stock_id') : null;
+            $status   = $request->query('status');
+            $catatan  = $request->query('catatan');
+
+            $units       = $this->repository->getDistributedUnits($search, $dealerId, $itemCode, $stockId, $status);
+            $processedAt = now()->format('d/m/Y H:i:s');
+
+            $dealerName = 'Semua Dealer';
+            if ($dealerId !== null && $dealerId > 0) {
+                $dealerName = $units->first()?->dealer?->dealer_name
+                    ?? \App\Models\Dealer::query()->where('id', $dealerId)->value('dealer_name')
+                    ?? "Dealer #{$dealerId}";
+            } elseif ($units->isNotEmpty() && $units->pluck('dealer_id')->unique()->count() === 1) {
+                $dealerName = $units->first()?->dealer?->dealer_name ?? $dealerName;
+            }
+
+            $groupedSummary = $this->buildGroupedSummary($units);
+
+            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                'dealerName'     => $dealerName,
+                'processedAt'    => $processedAt,
+                'totalUnits'     => $units->count(),
+                'catatan'        => $catatan,
+                'units'          => $units->all(),
+                'groupedSummary' => $groupedSummary,
+            ])->setPaper('a4', 'landscape')->output();
+
+            $fileName = 'laporan_unit_motor_dealer_' . date('Ymd_His') . '.pdf';
+
+            return response($pdfContent, 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Gagal export laporan PDF unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal membuat laporan PDF unit motor.');
+        }
+    }
+
+    /**
+     * Daftar riwayat transaksi distribusi unit motor per batch_code.
+     */
+    public function distributions(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage  = $this->paginateController->getPerPage($request);
+            $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
+            $search   = $request->query('search');
+
+            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search);
+
+            return $this->response->list($batches, 'Daftar riwayat transaksi distribusi unit motor berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil riwayat transaksi distribusi unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Download laporan PDF untuk satu transaksi distribusi tertentu (berdasarkan batch_code).
+     */
+    public function distributionPdf(string $batchCode)
+    {
+        try {
+            $movements = $this->repository->getDistributionBatchMovements($batchCode);
+            if ($movements->isEmpty()) {
+                return $this->response->notFound('Data transaksi distribusi tidak ditemukan.');
+            }
+
+            $firstMovement = $movements->first();
+            $units         = $movements->pluck('unit')->filter()->values();
+            $dealerName    = $firstMovement->dealer?->dealer_name ?? "Dealer #{$firstMovement->dealer_id}";
+            $processedAt   = $firstMovement->created_at?->format('d/m/Y H:i:s') ?? now()->format('d/m/Y H:i:s');
+            $catatan       = $firstMovement->catatan;
+
+            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                'dealerName'     => $dealerName,
+                'processedAt'    => $processedAt,
+                'totalUnits'     => $units->count(),
+                'catatan'        => $catatan,
+                'units'          => $units->all(),
+                'groupedSummary' => $this->buildGroupedSummary($units),
+            ])->setPaper('a4', 'landscape')->output();
+
+            $safeBatch = preg_replace('/[^A-Za-z0-9._-]/', '_', $batchCode);
+            $fileName  = "laporan_distribusi_{$safeBatch}.pdf";
+
+            return response($pdfContent, 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error("Gagal membuat PDF transaksi distribusi {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal membuat laporan PDF transaksi distribusi.');
+        }
+    }
+
+    /**
+     * @param  iterable<int, \App\Models\MotorUnit>  $units
+     * @return array<int, array{item_code: string, tahun_produksi: int|string, count: int}>
+     */
+    private function buildGroupedSummary(iterable $units): array
+    {
+        return collect($units)
+            ->groupBy(fn ($unit) => ($unit->item_code ?? '-') . '|' . ($unit->tahun_produksi ?? '-'))
+            ->map(function ($group) {
+                $first = $group->first();
+                return [
+                    'item_code'      => $first->item_code ?? '-',
+                    'tahun_produksi' => $first->tahun_produksi ?? '-',
+                    'count'          => $group->count(),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**

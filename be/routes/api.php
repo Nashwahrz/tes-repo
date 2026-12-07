@@ -248,7 +248,11 @@ use Illuminate\Support\Facades\Route;
             Route::get('/', [MotorUnitController::class, 'index'])->middleware('permission:motor-units.lihat');
             Route::get('/logs', [MotorUnitController::class, 'logs'])->middleware('permission:motor-units.lihat');
             Route::get('/export', [MotorUnitController::class, 'export'])->middleware('permission:motor-units.lihat');
+            Route::get('/pdf', [MotorUnitController::class, 'exportPdf'])->middleware('permission:motor-units.lihat');
             Route::post('/import', [MotorUnitController::class, 'import'])->middleware('permission:motor-units.tambah');
+            Route::get('/shipping-lists', [MotorUnitController::class, 'shippingLists'])->middleware('permission:motor-units.lihat');
+            Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.lihat');
+            Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.lihat');
             Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.ubah');
             Route::prefix('email-settings')->group(function () {
                 Route::get('/', [MotorImportEmailSettingController::class, 'index'])->middleware('permission:motor-units.lihat');

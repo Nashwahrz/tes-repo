@@ -24,6 +24,7 @@ class MotorUnitMovement extends Model
         'dealer_id',
         'item_code',
         'jenis_pergerakan',
+        'batch_code',
         'status_awal',
         'status_akhir',
         'user_id',
