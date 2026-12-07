@@ -89,7 +89,7 @@ function DashboardPage() {
 
   // Menu sidebar & tombol aksi mengikuti menu/permission role dari BE
   const acc = deriveAccess(access);
-  const { can, menus, canDealer, canUsers, canSales, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole, canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canMotorUnitLog, canLog, logSources, canRateLimit, canVerifyKonsumen } = acc;
+  const { can, menus, canDealer, canUsers, canSales, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole, canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canLog, logSources, canRateLimit, canVerifyKonsumen, canMotor } = acc;
   // Endpoint daftar konsumen menurut permission: semua > dealer sendiri > milik sendiri
   const konsumenMode = can('konsumens.lihat-semua') ? 'all' : can('konsumens.lihat-dealer') ? 'dealer' : 'mine';
 
@@ -232,22 +232,7 @@ function DashboardPage() {
                   dealers={dealers}
                   pendingPriceChangeCount={data.pendingPriceChangeCount}
                   onPriceChangeUpdated={data.refreshPendingPriceChanges}
-                  can={{
-                    import: can('motors.tambah')|| can('motor-units.tambah') || can('motor-prices.tambah'),
-                    export: can('motors.lihat'),
-                    lihatMotor: can('motors.lihat'),
-                    lihatUnit: can('motors.lihat') || can('motor-stocks.lihat') || can('motor-units.lihat'),
-                    lihatUnitList: can('motors.lihat') || can('motor-units.lihat'),
-                    lihatStock: can('motors.lihat') || can('motor-stocks.lihat'),
-                    lihatPrice: can('motors.lihat') || can('motor-prices.lihat'),
-                    lihatPerubahanHarga: can('motor-price-changes.lihat'),
-                    createUnit: can('motors.tambah') || can('motor-stocks.tambah') || can('motor-units.tambah'),
-                    distributeUnit: can('motors.ubah') || can('motor-stocks.ubah') || can('motor-units.ubah'),
-                    createPrice: can('motors.tambah') || can('motor-prices.tambah'),
-                    updatePrice: can('motors.ubah') || can('motor-prices.ubah'),
-                    createPerubahanHarga: can('motor-price-changes.tambah'),
-                    approvePerubahanHarga: can('motor-price-changes.approve'),
-                  }}
+                  can={canMotor}
                 />
               </Suspense>
             </div>
@@ -297,7 +282,7 @@ function DashboardPage() {
           {menu === MENU_LOG && canLog && (
             <div className="dash-card">
               <Suspense fallback={<Loading rows={4} />}>
-                <LogPanel canLogin={canLoginLog} canKonsumen={canKonsumenLog} canBlocked={canLoginLog} canOtp={canOtpLog} canMotorUnit={canMotorUnitLog} sources={logSources} />
+                <LogPanel canLogin={canLoginLog} canKonsumen={canKonsumenLog} canBlocked={canLoginLog} canOtp={canOtpLog} sources={logSources} />
               </Suspense>
             </div>
           )}

@@ -1,7 +1,7 @@
 import IconButton from '../../../shared/components/IconButton';
 import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
 import Pager from '../../../shared/components/Pager';
-import { formatRp } from '../utils/formatters';
+import { formatRp, isMainDealer } from '../utils/formatters';
 import MotorUnitStatusBadge from './MotorUnitStatusBadge';
 
 
@@ -46,10 +46,12 @@ export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onS
                     <div className="acc-muted motor-subtext">Mesin: {u.nomor_mesin}</div>
                   </td>
                   <td>
-                    {u.dealer?.dealer_name || (
+                    {isMainDealer(u.dealer) ? (
                       <span className="motor-badge is-main-dealer">
                         Main Dealer
                       </span>
+                    ) : (
+                      u.dealer.dealer_name
                     )}
                   </td>
                   <td className="motor-nowrap">

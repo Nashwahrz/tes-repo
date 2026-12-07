@@ -1,5 +1,6 @@
 import IconButton from '../../../shared/components/IconButton';
 import Pager from '../../../shared/components/Pager';
+import { isMainDealer } from '../utils/formatters';
 export default function MotorStockTable({ rows, meta, totals, onPage, onSelectDetail }) {
   const summary = totals ?? { tersedia: 0, dalamProses: 0, gudang: 0, terjual: 0 };
 
@@ -53,10 +54,12 @@ export default function MotorStockTable({ rows, meta, totals, onPage, onSelectDe
                   </div>
                 </td>
                 <td>
-                  {s.dealer?.dealer_name || (
+                  {isMainDealer(s.dealer) ? (
                     <span className="motor-badge is-main-dealer">
                       Main Dealer
                     </span>
+                  ) : (
+                    s.dealer.dealer_name
                   )}
                 </td>
                 <td style={{ textAlign: 'center' }}>

@@ -3,6 +3,7 @@ import { getDealers, errorMessage } from '../../../api/authServices';
 import Modal from '../../../shared/components/Modal';
 import { Spin } from '../../../shared/components/Loading';
 import Icon from '../../../shared/components/Icon';
+import { isMainDealer } from '../utils/formatters';
 import '../../../shared/styles/picker.css';
 
 export default function DealerSelect({
@@ -11,6 +12,7 @@ export default function DealerSelect({
   required = true,
   value = '',
   dealers = [],
+  excludeMainDealer = false,
   placeholder = '-- Pilih Dealer Tujuan --',
   error = '',
   onChange,
@@ -35,20 +37,25 @@ export default function DealerSelect({
     return () => { active = false; };
   }, [dealers, onError]);
 
+  const availableDealers = useMemo(
+    () => (excludeMainDealer ? dealerOptions.filter((d) => !isMainDealer(d)) : dealerOptions),
+    [dealerOptions, excludeMainDealer],
+  );
+
   const selected = useMemo(
-    () => dealerOptions.find((d) => String(d.id) === String(value)) ?? null,
-    [dealerOptions, value],
+    () => availableDealers.find((d) => String(d.id) === String(value)) ?? null,
+    [availableDealers, value],
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return dealerOptions;
-    return dealerOptions.filter((d) =>
+    if (!q) return availableDealers;
+    return availableDealers.filter((d) =>
       `${d.dealer_name ?? ''} ${d.address ?? ''} ${d.dealer_code ?? ''}`
         .toLowerCase()
         .includes(q),
     );
-  }, [dealerOptions, search]);
+  }, [availableDealers, search]);
 
   const handleOpen = () => {
     setSearch('');

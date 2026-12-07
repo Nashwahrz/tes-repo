@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
+import Icon from '../../../shared/components/Icon';
 import { fmtWaktu } from '../../../shared/utils/formatDate';
 import { getMotorUnitLogs, errorMessage } from '../../../api/authServices';
 
@@ -19,7 +20,7 @@ const fmtStatus = (awal, akhir) => {
   return akhir ?? awal ?? '-';
 };
 
-function MotorUnitLogPanel() {
+function MotorUnitLogPanel({ embedded = false }) {
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
@@ -66,36 +67,57 @@ function MotorUnitLogPanel() {
 
   return (
     <div>
-      <div className="dash-card-head">
-        <h3>Log Pergerakan Motor Unit</h3>
-      </div>
+      {!embedded && (
+        <div className="dash-card-head">
+          <h3>Log Pergerakan Motor Unit</h3>
+        </div>
+      )}
       <p className="dash-card-desc">Catatan pergerakan unit fisik motor berdasarkan nomor rangka, mesin, dealer, dan perubahan status.</p>
 
-      <div className="dash-toolbar">
+      <div className={embedded ? 'motor-toolbar' : 'dash-toolbar'}>
         <input
           id="motorunitlog-search"
           className="dash-input dash-input-search"
+          style={embedded ? { marginBottom: 0, flex: '1 1 260px' } : undefined}
           type="search"
           placeholder="Cari no. rangka, mesin, motor, dealer, atau pengguna..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select
-          id="motorunitlog-jenis"
-          className="dash-input"
-          value={jenis}
-          aria-label="Jenis pergerakan"
-          onChange={(e) => {
-            setLoading(true);
-            setPage(1);
-            setJenis(e.target.value);
-          }}
-        >
-          <option value="">Semua pergerakan</option>
-          {Object.entries(JENIS_PERGERAKAN).map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </select>
+        <div className="motor-filter-group">
+          <select
+            id="motorunitlog-jenis"
+            className="dash-select"
+            value={jenis}
+            aria-label="Jenis pergerakan"
+            onChange={(e) => {
+              setLoading(true);
+              setPage(1);
+              setJenis(e.target.value);
+            }}
+          >
+            <option value="">Semua pergerakan</option>
+            {Object.entries(JENIS_PERGERAKAN).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+          {jenis && (
+            <button
+              type="button"
+              id="btn-motorunitlog-clear-jenis"
+              className="motor-filter-clear"
+              onClick={() => {
+                setLoading(true);
+                setPage(1);
+                setJenis('');
+              }}
+              title="Hapus filter pergerakan"
+              aria-label="Hapus filter pergerakan"
+            >
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
       </div>
 
       <Toast kind="error" message={error} onClose={() => setError('')} />
