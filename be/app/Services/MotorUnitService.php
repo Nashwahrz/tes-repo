@@ -11,6 +11,7 @@ use App\Models\MotorUnitMovement;
 use App\Models\TempMotor;
 use App\Repositories\MotorStockRepository;
 use App\Repositories\MotorUnitRepository;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -51,16 +52,6 @@ class MotorUnitService
             $tahunProduksi = isset($data['tahun_produksi']) && $data['tahun_produksi'] !== '' ? (int) $data['tahun_produksi'] : null;
             if ($tahunProduksi === null) {
                 $errors[] = "Unit dengan nomor rangka {$nomorRangka} dilewati karena tahun produksi masih kosong.";
-            } else {
-                $priceExists = MotorPrice::query()
-                    ->where('item_code', $itemCode)
-                    ->where('tahun_produksi', $tahunProduksi)
-                    ->where('status', true)
-                    ->exists();
-
-                if (! $priceExists) {
-                    $errors[] = "Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.";
-                }
             }
 
             if (! empty($errors)) {
@@ -73,12 +64,17 @@ class MotorUnitService
             $stock    = $this->stockRepo->findOrCreate($dealerId, $itemCode);
 
             $unit = MotorUnit::query()->create([
-                'dealer_id'      => $dealerId,
-                'item_code'      => $itemCode,
-                'tahun_produksi' => $tahunProduksi,
-                'nomor_rangka'   => $nomorRangka,
-                'nomor_mesin'    => $nomorMesin,
-                'status'         => MotorUnit::STATUS_AVAILABLE,
+                'dealer_id'       => $dealerId,
+                'item_code'       => $itemCode,
+                'tahun_produksi'  => $tahunProduksi,
+                'kode_do'         => isset($data['kode_do']) && trim((string) $data['kode_do']) !== '' ? strtoupper(trim((string) $data['kode_do'])) : null,
+                'no_surat_jalan'  => isset($data['no_surat_jalan']) && trim((string) $data['no_surat_jalan']) !== '' ? trim((string) $data['no_surat_jalan']) : null,
+                'tgl_surat_jalan' => ! empty($data['tgl_surat_jalan']) ? $data['tgl_surat_jalan'] : null,
+                'no_polisi'       => isset($data['no_polisi']) && trim((string) $data['no_polisi']) !== '' ? strtoupper(trim((string) $data['no_polisi'])) : null,
+                'kode_negara'     => isset($data['kode_negara']) && trim((string) $data['kode_negara']) !== '' ? strtoupper(trim((string) $data['kode_negara'])) : null,
+                'nomor_rangka'    => $nomorRangka,
+                'nomor_mesin'     => $nomorMesin,
+                'status'          => MotorUnit::STATUS_AVAILABLE,
             ]);
 
             $this->recordMovement(
@@ -262,22 +258,28 @@ class MotorUnitService
         $rules = [
             'item_code'      => ['required', 'string', 'max:6', Rule::exists(Motor::class, 'item_code')],
             'tahun_produksi' => ['required', 'integer', 'min:2000', 'max:2100'],
-            'nomor_rangka'   => ['required', 'string', 'max:50'],
-            'nomor_mesin'    => ['required', 'string', 'max:50'],
+            'nomor_rangka'    => ['required', 'string', 'max:50'],
+            'nomor_mesin'     => ['required', 'string', 'max:50'],
+            'kode_do'         => ['nullable', 'string', 'max:50'],
+            'no_surat_jalan'  => ['nullable', 'string', 'max:100'],
+            'tgl_surat_jalan' => ['nullable', 'date_format:Y-m-d'],
+            'no_polisi'       => ['nullable', 'string', 'max:30'],
+            'kode_negara'     => ['nullable', 'string', 'max:20'],
         ];
 
         $messages = [
-            'item_code.required'      => 'Kode tipe dan kode warna (item_code) wajib diisi.',
-            'item_code.max'           => 'Kode item ":input" maksimal 6 karakter.',
-            'item_code.exists'        => 'Kode item ":input" tidak ditemukan di master motor.',
-            'tahun_produksi.required' => 'Tahun produksi wajib diisi.',
-            'tahun_produksi.integer'  => 'Tahun produksi ":input" tidak sesuai, harus berupa angka tahun (contoh: 2026).',
-            'tahun_produksi.min'      => 'Tahun produksi ":input" minimal tahun 2000.',
-            'tahun_produksi.max'      => 'Tahun produksi ":input" maksimal tahun 2100.',
-            'nomor_rangka.required'   => 'Nomor rangka wajib diisi.',
-            'nomor_rangka.max'        => 'Nomor rangka ":input" maksimal 50 karakter.',
-            'nomor_mesin.required'    => 'Nomor mesin wajib diisi.',
-            'nomor_mesin.max'         => 'Nomor mesin ":input" maksimal 50 karakter.',
+            'item_code.required'          => 'Kode tipe dan kode warna (item_code) wajib diisi.',
+            'item_code.max'               => 'Kode item ":input" maksimal 6 karakter.',
+            'item_code.exists'            => 'Kode item ":input" tidak ditemukan di master motor.',
+            'tahun_produksi.required'     => 'Tahun produksi wajib diisi.',
+            'tahun_produksi.integer'      => 'Tahun produksi ":input" tidak sesuai, harus berupa angka tahun (contoh: 2026).',
+            'tahun_produksi.min'          => 'Tahun produksi ":input" minimal tahun 2000.',
+            'tahun_produksi.max'          => 'Tahun produksi ":input" maksimal tahun 2100.',
+            'nomor_rangka.required'       => 'Nomor rangka wajib diisi.',
+            'nomor_rangka.max'            => 'Nomor rangka ":input" maksimal 50 karakter.',
+            'nomor_mesin.required'        => 'Nomor mesin wajib diisi.',
+            'nomor_mesin.max'             => 'Nomor mesin ":input" maksimal 50 karakter.',
+            'tgl_surat_jalan.date_format' => 'Tanggal surat jalan ":input" tidak valid (format harus ddmmyyyy).',
         ];
 
         $success  = 0;
@@ -314,8 +316,13 @@ class MotorUnitService
             $tahunRaw        = trim((string) ($cols[15] ?? ''));
             $tahunProduksi   = $tahunRaw !== '' ? (is_numeric($tahunRaw) ? (int) $tahunRaw : $tahunRaw) : 2026;
 
-            $kodeDo       = trim((string) ($cols[5] ?? ''));
-            $noSuratJalan = trim((string) ($cols[6] ?? ''));
+            $kodeDo           = strtoupper(trim((string) ($cols[5] ?? '')));
+            $noSuratJalan     = trim((string) ($cols[6] ?? ''));
+            $tglSuratJalanRaw = trim((string) ($cols[7] ?? ''));
+            $tglSuratJalan    = $this->parseSlDate($tglSuratJalanRaw);
+            $noPolisi         = strtoupper(trim((string) ($cols[8] ?? '')));
+            $kodeNegara       = strtoupper(trim((string) ($cols[12] ?? '')));
+
             $catatanParts = ['Import file shipping list'];
             if ($kodeDo !== '') {
                 $catatanParts[] = "DO: {$kodeDo}";
@@ -325,12 +332,17 @@ class MotorUnitService
             }
 
             $rowData = [
-                'dealer_id'      => $targetDealerId,
-                'item_code'      => $itemCode,
-                'tahun_produksi' => $tahunProduksi,
-                'nomor_rangka'   => $nomorRangka,
-                'nomor_mesin'    => $nomorMesin,
-                'catatan'        => implode(' | ', $catatanParts),
+                'dealer_id'       => $targetDealerId,
+                'item_code'       => $itemCode,
+                'tahun_produksi'  => $tahunProduksi,
+                'kode_do'         => $kodeDo !== '' ? $kodeDo : null,
+                'no_surat_jalan'  => $noSuratJalan !== '' ? $noSuratJalan : null,
+                'tgl_surat_jalan' => $tglSuratJalan,
+                'no_polisi'       => $noPolisi !== '' ? $noPolisi : null,
+                'kode_negara'     => $kodeNegara !== '' ? $kodeNegara : null,
+                'nomor_rangka'    => $nomorRangka,
+                'nomor_mesin'     => $nomorMesin,
+                'catatan'         => implode(' | ', $catatanParts),
             ];
 
             $rowErrors = $this->collectRowValidationErrors($rowData, $rules, $messages, $restrictedDealerId);
@@ -453,6 +465,7 @@ class MotorUnitService
                         statusAkhir: $unit->status,
                         userId: $userId,
                         catatan: $data['catatan'] ?? "Perubahan status unit dari {$statusAwal} ke {$unit->status}",
+                        batchCode: $data['batch_code'] ?? null,
                     );
                 } elseif ($dealerChanged) {
                     $fromLabel = $oldDealerId ?? 'Main Dealer';
@@ -490,13 +503,17 @@ class MotorUnitService
         }
 
         return DB::transaction(function () use ($unitIds, $dealerId, $userId, $catatan): array {
+            $uniqueUnitIds = array_values(array_unique(array_map('intval', $unitIds)));
+            $this->ensureFifoDistributionOrder($uniqueUnitIds);
+
             $updated   = [];
             $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
             $batchCode = 'DIST-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
 
-            foreach (array_values(array_unique(array_map('intval', $unitIds))) as $unitId) {
+            foreach ($uniqueUnitIds as $unitId) {
                 $updated[] = $this->updateUnit($unitId, [
                     'dealer_id'  => $dealerId,
+                    'status'     => MotorUnit::STATUS_IN_TRANSIT,
                     'catatan'    => $note,
                     'batch_code' => $batchCode,
                 ], $userId);
@@ -506,6 +523,205 @@ class MotorUnitService
                 'batch_code' => $batchCode,
                 'count'      => count($updated),
                 'units'      => $updated,
+            ];
+        });
+    }
+
+    /**
+     * Distribusikan unit motor otomatis berdasarkan item_code dan qty dengan aturan FIFO (tgl_surat_jalan paling lama dulu).
+     *
+     * @param  array<int, array{item_code: string, qty: int}>  $items
+     */
+    public function distributeByQuantity(array $items, int $dealerId, ?int $userId = null, ?string $catatan = null): array
+    {
+        $dealerExists = Dealer::query()->where('id', $dealerId)->exists();
+        if (! $dealerExists) {
+            throw new RuntimeException("Dealer tujuan ID {$dealerId} tidak ditemukan.");
+        }
+
+        $groupedQty = [];
+        foreach ($items as $item) {
+            $code = strtoupper(trim((string) ($item['item_code'] ?? '')));
+            $qty  = (int) ($item['qty'] ?? 0);
+            if ($code === '' || $qty < 1) {
+                continue;
+            }
+            $groupedQty[$code] = ($groupedQty[$code] ?? 0) + $qty;
+        }
+
+        if (empty($groupedQty)) {
+            throw new RuntimeException('Daftar item dan jumlah unit distribusi wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($groupedQty, $dealerId, $userId, $catatan): array {
+            $mainDealerId = Dealer::withoutGlobalScopes()
+                ->where('dealer_name', 'Main Dealer')
+                ->value('id');
+
+            $selectedUnitIds = [];
+
+            foreach ($groupedQty as $itemCode => $qty) {
+                $units = MotorUnit::query()
+                    ->where('item_code', $itemCode)
+                    ->where('status', MotorUnit::STATUS_AVAILABLE)
+                    ->where(function ($q) use ($mainDealerId) {
+                        $q->whereNull('dealer_id');
+                        if ($mainDealerId) {
+                            $q->orWhere('dealer_id', $mainDealerId);
+                        }
+                    })
+                    ->orderByRaw('tgl_surat_jalan ASC NULLS LAST')
+                    ->orderBy('id', 'asc')
+                    ->lockForUpdate()
+                    ->limit($qty)
+                    ->get(['id']);
+
+                if ($units->count() < $qty) {
+                    throw new RuntimeException(
+                        "Stok unit AVAILABLE di Main Dealer untuk kode item {$itemCode} tidak mencukupi (tersedia {$units->count()} unit, diminta {$qty} unit)."
+                    );
+                }
+
+                foreach ($units as $unit) {
+                    $selectedUnitIds[] = (int) $unit->id;
+                }
+            }
+
+            $updated   = [];
+            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+            $batchCode = 'DIST-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
+
+            foreach ($selectedUnitIds as $unitId) {
+                $updated[] = $this->updateUnit($unitId, [
+                    'dealer_id'  => $dealerId,
+                    'status'     => MotorUnit::STATUS_IN_TRANSIT,
+                    'catatan'    => $note,
+                    'batch_code' => $batchCode,
+                ], $userId);
+            }
+
+            return [
+                'batch_code' => $batchCode,
+                'count'      => count($updated),
+                'units'      => $updated,
+            ];
+        });
+    }
+
+    /**
+     * Distribusikan unit motor ke banyak dealer tujuan sekaligus dalam 1 transaksi atomik (FIFO).
+     *
+     * @param  array<int, array{dealer_id: int, items: array<int, array{item_code: string, qty: int}>, catatan?: string|null}>  $distributions
+     * @return array{count: int, distributions: array<int, array{batch_code: string, dealer_id: int, count: int, units: array}>}
+     */
+    public function distributeMultipleDealers(array $distributions, ?int $userId = null): array
+    {
+        return DB::transaction(function () use ($distributions, $userId): array {
+            $results    = [];
+            $totalCount = 0;
+
+            foreach ($distributions as $entry) {
+                $dealerId = (int) $entry['dealer_id'];
+                $catatan  = $entry['catatan'] ?? null;
+                $res      = $this->distributeByQuantity(
+                    items: $entry['items'],
+                    dealerId: $dealerId,
+                    userId: $userId,
+                    catatan: $catatan,
+                );
+
+                $results[] = [
+                    'batch_code' => $res['batch_code'],
+                    'dealer_id'  => $dealerId,
+                    'catatan'    => $catatan,
+                    'count'      => $res['count'],
+                    'units'      => $res['units'],
+                ];
+                $totalCount += (int) $res['count'];
+            }
+
+            return [
+                'count'         => $totalCount,
+                'distributions' => $results,
+            ];
+        });
+    }
+
+    /**
+     * Konfirmasi penerimaan unit yang berstatus IN_TRANSIT oleh Kacab/Super Admin menjadi AVAILABLE.
+     *
+     * @param  array<int, int>|null  $unitIds
+     */
+    public function confirmDistributionBatch(
+        string $batchCode,
+        ?int $userId = null,
+        ?int $scopedDealerId = null,
+        ?array $unitIds = null,
+        ?string $catatan = null
+    ): array {
+        return DB::transaction(function () use ($batchCode, $userId, $scopedDealerId, $unitIds, $catatan): array {
+            $movementQuery = MotorUnitMovement::query()
+                ->where('batch_code', $batchCode)
+                ->whereNotNull('dealer_id');
+
+            if ($scopedDealerId !== null) {
+                $movementQuery->where('dealer_id', $scopedDealerId);
+            }
+
+            $batchUnitIds = $movementQuery->pluck('motor_unit_id')->unique()->values()->all();
+            if (empty($batchUnitIds)) {
+                throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
+            }
+
+            $targetUnitQuery = MotorUnit::query()
+                ->whereIn('id', $batchUnitIds)
+                ->where('status', MotorUnit::STATUS_IN_TRANSIT)
+                ->lockForUpdate();
+
+            if ($scopedDealerId !== null) {
+                $targetUnitQuery->where('dealer_id', $scopedDealerId);
+            }
+
+            if (! empty($unitIds)) {
+                $targetUnitQuery->whereIn('id', array_values(array_unique(array_map('intval', $unitIds))));
+            }
+
+            $unitsToConfirm = $targetUnitQuery->get();
+            if ($unitsToConfirm->isEmpty()) {
+                throw new RuntimeException("Tidak ada unit berstatus IN_TRANSIT yang perlu dikonfirmasi pada batch {$batchCode}.");
+            }
+
+            $confirmed        = [];
+            $affectedStockIds = [];
+            $note             = $catatan ? trim($catatan) : "Konfirmasi penerimaan unit batch {$batchCode}";
+
+            foreach ($unitsToConfirm as $unit) {
+                $unit->update(['status' => MotorUnit::STATUS_AVAILABLE]);
+
+                $stock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
+                $this->recordMovement(
+                    unit: $unit,
+                    jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,
+                    statusAwal: MotorUnit::STATUS_IN_TRANSIT,
+                    statusAkhir: MotorUnit::STATUS_AVAILABLE,
+                    userId: $userId,
+                    catatan: $note,
+                    motorStockId: $stock->id,
+                    batchCode: $batchCode,
+                );
+
+                $affectedStockIds[$stock->id] = $stock;
+                $confirmed[] = $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
+            }
+
+            foreach ($affectedStockIds as $stock) {
+                $stock->syncFromUnits();
+            }
+
+            return [
+                'batch_code' => $batchCode,
+                'count'      => count($confirmed),
+                'units'      => $confirmed,
             ];
         });
     }
@@ -710,24 +926,87 @@ class MotorUnitService
             $errors[] = "Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.";
         }
 
-        $itemCode      = strtoupper(trim((string) ($rowData['item_code'] ?? '')));
-        $tahunProduksi = $rowData['tahun_produksi'] ?? null;
-        if ($itemCode !== '' && is_numeric($tahunProduksi)) {
-            $priceExists = MotorPrice::query()
-                ->where('item_code', $itemCode)
-                ->where('tahun_produksi', (int) $tahunProduksi)
-                ->where('status', true)
-                ->exists();
-
-            if (! $priceExists) {
-                $errors[] = "Master harga aktif untuk kode item {$itemCode} tahun {$tahunProduksi} tidak ditemukan atau sudah non-aktif.";
-            }
-        }
-
         if ($restrictedDealerId !== null && isset($rowData['dealer_id']) && $rowData['dealer_id'] !== null && (int) $rowData['dealer_id'] !== $restrictedDealerId) {
             $errors[] = "Anda tidak memiliki akses menginput unit untuk dealer ID {$rowData['dealer_id']}.";
         }
 
         return $errors;
+    }
+
+    /**
+     * Parse tanggal surat jalan dari format .sl (ddmmyyyy) ke Y-m-d.
+     */
+    private function parseSlDate(string $raw): ?string
+    {
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{8}$/', $raw) === 1) {
+            $parsed = Carbon::createFromFormat('!dmY', $raw);
+            if ($parsed && $parsed->format('dmY') === $raw) {
+                return $parsed->format('Y-m-d');
+            }
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) === 1) {
+            return $raw;
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Pastikan distribusi mematuhi aturan FIFO berdasarkan tgl_surat_jalan (unit paling lama didistribusikan lebih dulu).
+     *
+     * @param  array<int, int>  $unitIds
+     */
+    private function ensureFifoDistributionOrder(array $unitIds): void
+    {
+        if (empty($unitIds)) {
+            return;
+        }
+
+        $mainDealerId = Dealer::withoutGlobalScopes()
+            ->where('dealer_name', 'Main Dealer')
+            ->value('id');
+
+        $selectedUnits = MotorUnit::query()
+            ->whereIn('id', $unitIds)
+            ->whereNotNull('tgl_surat_jalan')
+            ->get(['id', 'item_code', 'nomor_rangka', 'tgl_surat_jalan']);
+
+        foreach ($selectedUnits as $unit) {
+            $unitDate = $unit->tgl_surat_jalan?->format('Y-m-d');
+            if ($unitDate === null) {
+                continue;
+            }
+
+            $olderQuery = MotorUnit::query()
+                ->where('item_code', $unit->item_code)
+                ->where('status', MotorUnit::STATUS_AVAILABLE)
+                ->whereNotNull('tgl_surat_jalan')
+                ->whereDate('tgl_surat_jalan', '<', $unitDate)
+                ->whereNotIn('id', $unitIds)
+                ->where(function ($q) use ($mainDealerId) {
+                    $q->whereNull('dealer_id');
+                    if ($mainDealerId) {
+                        $q->orWhere('dealer_id', $mainDealerId);
+                    }
+                });
+
+            $olderCount = (clone $olderQuery)->count();
+            if ($olderCount > 0) {
+                $oldest     = $olderQuery->orderBy('tgl_surat_jalan')->orderBy('id')->first();
+                $oldestDate = $oldest?->tgl_surat_jalan?->format('d/m/Y') ?? '-';
+                $unitLabel  = $unit->tgl_surat_jalan?->format('d/m/Y') ?? $unitDate;
+
+                throw new RuntimeException(
+                    "Aturan FIFO: Unit {$unit->nomor_rangka} ({$unit->item_code}, tgl surat jalan {$unitLabel}) "
+                    . "tidak dapat didistribusikan karena masih ada {$olderCount} unit lebih lama yang belum didistribusikan "
+                    . "(paling lama tgl {$oldestDate}, no. rangka {$oldest?->nomor_rangka})."
+                );
+            }
+        }
     }
 }

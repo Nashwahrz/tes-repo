@@ -28,6 +28,11 @@ class MotorUnit extends Model
         'dealer_id',
         'item_code',
         'tahun_produksi',
+        'kode_do',
+        'no_surat_jalan',
+        'tgl_surat_jalan',
+        'no_polisi',
+        'kode_negara',
         'nomor_rangka',
         'nomor_mesin',
         'status',
@@ -38,6 +43,7 @@ class MotorUnit extends Model
     {
         return [
             'tahun_produksi'  => 'integer',
+            'tgl_surat_jalan' => 'date:Y-m-d',
             'tanggal_terjual' => 'datetime',
         ];
     }

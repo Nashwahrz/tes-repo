@@ -105,6 +105,7 @@ class PermissionSeeder extends Seeder
             'motor-units.distribute',
             'motor-units.shipping-lists',
             'motor-units.email-settings',
+            'motor-units.konfirmasi',
             'motor-prices.lihat',
             'motor-prices.tambah',
             'motor-prices.ubah',

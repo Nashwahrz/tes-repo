@@ -13793,10 +13793,280 @@
                 }
             }
         },
+        "/motor-units/incoming-distributions": {
+            "get": {
+                "operationId": "motorUnit.incomingDistributions",
+                "summary": "Daftar kiriman unit masuk ke dealer milik user (khusus Kacab / Super Admin untuk konfirmasi penerimaan)",
+                "tags": [
+                    "MotorUnit"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Daftar kiriman unit masuk berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "type": "string"
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "string"
+                                                },
+                                                "last_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
+                                                "next_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page",
+                                                "last_page_url",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/motor-units/distributions/{batchCode}/confirm": {
+            "post": {
+                "operationId": "motorUnit.confirmDistribution",
+                "summary": "Konfirmasi penerimaan unit IN_TRANSIT oleh Kacab (atau Super Admin) menjadi AVAILABLE",
+                "tags": [
+                    "MotorUnit"
+                ],
+                "parameters": [
+                    {
+                        "name": "batchCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal mengkonfirmasi penerimaan unit."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "batch_code": {
+                                                    "type": "string"
+                                                },
+                                                "count": {
+                                                    "type": "integer"
+                                                },
+                                                "units": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "batch_code",
+                                                "count",
+                                                "units"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/motor-units/distribute": {
             "post": {
                 "operationId": "motorUnit.distribute",
-                "summary": "Distribusikan unit motor (single/bulk) ke dealer tujuan",
+                "summary": "Distribusikan unit motor ke satu atau banyak dealer tujuan (otomatis FIFO berdasarkan item_code dan qty)",
                 "tags": [
                     "MotorUnit"
                 ],
@@ -13807,28 +14077,53 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "unit_ids": {
+                                    "distributions": {
                                         "type": "array",
                                         "items": {
-                                            "type": "integer"
+                                            "type": "object",
+                                            "properties": {
+                                                "dealer_id": {
+                                                    "type": "integer"
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "item_code": {
+                                                                "type": "string",
+                                                                "maxLength": 6
+                                                            },
+                                                            "qty": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "item_code",
+                                                            "qty"
+                                                        ]
+                                                    },
+                                                    "minItems": 1
+                                                },
+                                                "catatan": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 255
+                                                }
+                                            },
+                                            "required": [
+                                                "dealer_id",
+                                                "items"
+                                            ]
                                         },
-                                        "minItems": 1,
-                                        "uniqueItems": true
-                                    },
-                                    "dealer_id": {
-                                        "type": "integer"
-                                    },
-                                    "catatan": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "maxLength": 255
+                                        "minItems": 1
                                     }
                                 },
                                 "required": [
-                                    "unit_ids",
-                                    "dealer_id"
+                                    "distributions"
                                 ]
                             }
                         }
@@ -13877,31 +14172,19 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
-                                                "batch_code": {
-                                                    "type": "string"
-                                                },
                                                 "count": {
                                                     "type": "integer"
                                                 },
-                                                "units": {
+                                                "distributions": {
                                                     "type": "array",
                                                     "items": {
-                                                        "$ref": "#/components/schemas/MotorUnit"
+                                                        "type": "string"
                                                     }
-                                                },
-                                                "email_sent": {
-                                                    "type": "boolean"
-                                                },
-                                                "email_error": {
-                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
-                                                "batch_code",
                                                 "count",
-                                                "units",
-                                                "email_sent",
-                                                "email_error"
+                                                "distributions"
                                             ]
                                         }
                                     },
@@ -22223,6 +22506,37 @@
                             "null"
                         ]
                     },
+                    "kode_do": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "no_surat_jalan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tgl_surat_jalan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "no_polisi": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "kode_negara": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "dealer_name": {
                         "type": "string"
                     },
@@ -22260,6 +22574,11 @@
                     "updated_at",
                     "dealer_id",
                     "tahun_produksi",
+                    "kode_do",
+                    "no_surat_jalan",
+                    "tgl_surat_jalan",
+                    "no_polisi",
+                    "kode_negara",
                     "dealer_name",
                     "motor_price",
                     "detected_tahun_produksi",

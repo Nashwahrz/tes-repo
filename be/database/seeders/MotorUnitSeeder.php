@@ -4,23 +4,31 @@ namespace Database\Seeders;
 
 use App\Models\Dealer;
 use App\Models\Motor;
-use App\Models\MotorPrice;
 use App\Models\MotorStock;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class MotorUnitSeeder extends Seeder
 {
     public function run(): void
     {
-        $path = database_path('seeders/data/motor_unit.xlsx');
+        $path = database_path('seeders/data/motor_unit.SL');
+        if (! is_file($path)) {
+            $path = database_path('seeders/data/motor_unit.sl');
+        }
 
         if (! is_file($path)) {
             $this->command?->error("File tidak ditemukan: {$path}");
+            return;
+        }
+
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false || empty($lines)) {
+            $this->command?->warn('File motor_unit.SL kosong.');
             return;
         }
 
@@ -29,120 +37,130 @@ class MotorUnitSeeder extends Seeder
             ->map(fn ($code) => strtoupper(trim((string) $code)))
             ->flip();
 
-        $validDealerIds = Dealer::withoutGlobalScopes()
-            ->pluck('id')
-            ->flip();
-
-        $activePriceIdByItemYear = MotorPrice::query()
-            ->where('status', true)
-            ->get(['id', 'item_code', 'tahun_produksi'])
-            ->mapWithKeys(fn ($p) => [strtoupper(trim((string) $p->item_code)) . '|' . (int) $p->tahun_produksi => $p->id]);
+        $mainDealerId = Dealer::withoutGlobalScopes()
+            ->where('dealer_name', 'Main Dealer')
+            ->value('id');
 
         $actorId = User::query()->value('id');
 
-        $reader = IOFactory::createReaderForFile($path);
-        $reader->setReadDataOnly(true);
-        $sheetRows = $reader->load($path)->getActiveSheet()->toArray(null, true, false, false);
-
         $seededCount      = 0;
+        $updatedCount     = 0;
         $skippedCount     = 0;
         $affectedStockIds = [];
 
         DB::transaction(function () use (
-            $sheetRows,
+            $lines,
             $validItemCodes,
-            $validDealerIds,
-            $activePriceIdByItemYear,
+            $mainDealerId,
             $actorId,
             &$seededCount,
+            &$updatedCount,
             &$skippedCount,
             &$affectedStockIds
         ) {
-            foreach ($sheetRows as $i => $cols) {
-                $dealerId      = $this->clean($cols[0] ?? '');
-                $itemCode      = strtoupper($this->clean($cols[1] ?? ''));
-                $tahunProduksi = $this->clean($cols[2] ?? '');
-                $nomorRangka   = strtoupper($this->clean($cols[3] ?? ''));
-                $nomorMesin    = strtoupper($this->clean($cols[4] ?? ''));
-                $status        = strtoupper($this->clean($cols[5] ?? 'AVAILABLE'));
-
-                if ($dealerId === '' && $itemCode === '' && $tahunProduksi === '' && $nomorRangka === '' && $nomorMesin === '') {
+            foreach ($lines as $i => $rawLine) {
+                $lineNumber = $i + 1;
+                $line = preg_replace('/^\xEF\xBB\xBF/', '', trim($rawLine));
+                if ($line === '') {
                     continue;
                 }
 
-                // Lewati baris header
-                if ($i === 0 && strtolower($dealerId) === 'dealer_id') {
+                $cols = explode(';', $line);
+                if (count($cols) < 4) {
+                    $this->command?->warn("Baris {$lineNumber} dilewati (kolom kurang).");
+                    $skippedCount++;
                     continue;
                 }
 
-                if ($itemCode === '' || $tahunProduksi === '' || $nomorRangka === '' || $nomorMesin === '') {
-                    $this->command?->warn('Baris ' . ($i + 1) . ' dilewati (data kurang).');
+                $mesinTanpaSpasi = strtoupper(str_replace(' ', '', $this->clean($cols[11] ?? '')));
+                $mesinSpasi      = strtoupper(str_replace(' ', '', $this->clean($cols[0] ?? '')));
+                $nomorMesin      = $mesinTanpaSpasi !== '' ? $mesinTanpaSpasi : $mesinSpasi;
+                $nomorRangka     = strtoupper($this->clean($cols[1] ?? ''));
+                $typeCode        = strtoupper($this->clean($cols[2] ?? ''));
+                $colorCode       = strtoupper($this->clean($cols[3] ?? ''));
+                $itemCode        = ($typeCode !== '' && $colorCode !== '') ? "{$typeCode}-{$colorCode}" : '';
+                $kodeDo          = strtoupper($this->clean($cols[5] ?? ''));
+                $noSuratJalan    = $this->clean($cols[6] ?? '');
+                $tglSuratJalan   = $this->parseSlDate($this->clean($cols[7] ?? ''));
+                $noPolisi        = strtoupper($this->clean($cols[8] ?? ''));
+                $kodeNegara      = strtoupper($this->clean($cols[12] ?? ''));
+                $tahunRaw        = $this->clean($cols[15] ?? '');
+                $tahunInt        = $tahunRaw !== '' && is_numeric($tahunRaw) ? (int) $tahunRaw : 2026;
+
+                if ($itemCode === '' || $nomorRangka === '' || $nomorMesin === '') {
+                    $this->command?->warn("Baris {$lineNumber} dilewati (data wajib kurang).");
                     $skippedCount++;
                     continue;
                 }
 
                 if (! $validItemCodes->has($itemCode)) {
-                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (item_code '{$itemCode}' tidak ditemukan di master.motors).");
+                    $this->command?->warn("Baris {$lineNumber} dilewati (item_code '{$itemCode}' tidak ditemukan di master.motors).");
                     $skippedCount++;
                     continue;
                 }
 
-                $dealerIdInt = is_numeric($dealerId) ? (int) $dealerId : null;
-                if ($dealerIdInt !== null && ! $validDealerIds->has($dealerIdInt)) {
-                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (dealer_id '{$dealerIdInt}' tidak ditemukan di master.dealers).");
-                    $skippedCount++;
-                    continue;
-                }
-
-                // Cari motor_price_id aktif berdasarkan item_code + tahun_produksi
-                $tahunInt   = is_numeric($tahunProduksi) ? (int) $tahunProduksi : 0;
-                $priceIdInt = $activePriceIdByItemYear->get($itemCode . '|' . $tahunInt);
-
-                if ($priceIdInt === null) {
-                    $this->command?->warn('Baris ' . ($i + 1) . " dilewati (harga aktif untuk {$itemCode} tahun {$tahunProduksi} belum tersedia).");
-                    $skippedCount++;
-                    continue;
-                }
-
-                // Lewati jika nomor rangka atau nomor mesin sudah ada (isi tahun_produksi jika masih null)
                 $existingUnit = MotorUnit::query()
                     ->where('nomor_rangka', $nomorRangka)
                     ->orWhere('nomor_mesin', $nomorMesin)
                     ->first();
 
                 if ($existingUnit) {
+                    $patch = [];
                     if ($existingUnit->tahun_produksi === null) {
-                        $existingUnit->update(['tahun_produksi' => $tahunInt]);
+                        $patch['tahun_produksi'] = $tahunInt;
+                    }
+                    if ($existingUnit->kode_do === null && $kodeDo !== '') {
+                        $patch['kode_do'] = $kodeDo;
+                    }
+                    if ($existingUnit->no_surat_jalan === null && $noSuratJalan !== '') {
+                        $patch['no_surat_jalan'] = $noSuratJalan;
+                    }
+                    if ($existingUnit->tgl_surat_jalan === null && $tglSuratJalan !== null) {
+                        $patch['tgl_surat_jalan'] = $tglSuratJalan;
+                    }
+                    if ($existingUnit->no_polisi === null && $noPolisi !== '') {
+                        $patch['no_polisi'] = $noPolisi;
+                    }
+                    if ($existingUnit->kode_negara === null && $kodeNegara !== '') {
+                        $patch['kode_negara'] = $kodeNegara;
+                    }
+
+                    if (! empty($patch)) {
+                        $existingUnit->update($patch);
+                        $updatedCount++;
                     }
                     continue;
                 }
 
                 $stock = MotorStock::firstOrCreate(
-                    ['dealer_id' => $dealerIdInt, 'item_code' => $itemCode],
+                    ['dealer_id' => $mainDealerId, 'item_code' => $itemCode],
                     ['stok_tersedia' => 0, 'stok_dalam_proses' => 0, 'stok_gudang' => 0, 'stok_terjual' => 0]
                 );
 
-                $unitStatus = $status !== '' ? $status : MotorUnit::STATUS_AVAILABLE;
-
                 $unit = MotorUnit::query()->create([
-                    'dealer_id'      => $dealerIdInt,
-                    'item_code'      => $itemCode,
-                    'tahun_produksi' => $tahunInt,
-                    'nomor_rangka'   => $nomorRangka,
-                    'nomor_mesin'    => $nomorMesin,
-                    'status'         => $unitStatus,
+                    'dealer_id'       => $mainDealerId,
+                    'item_code'       => $itemCode,
+                    'tahun_produksi'  => $tahunInt,
+                    'kode_do'         => $kodeDo !== '' ? $kodeDo : null,
+                    'no_surat_jalan'  => $noSuratJalan !== '' ? $noSuratJalan : null,
+                    'tgl_surat_jalan' => $tglSuratJalan,
+                    'no_polisi'       => $noPolisi !== '' ? $noPolisi : null,
+                    'kode_negara'     => $kodeNegara !== '' ? $kodeNegara : null,
+                    'nomor_rangka'    => $nomorRangka,
+                    'nomor_mesin'     => $nomorMesin,
+                    'status'          => MotorUnit::STATUS_AVAILABLE,
                 ]);
 
                 MotorUnitMovement::query()->create([
                     'motor_unit_id'    => $unit->id,
                     'motor_stock_id'   => $stock->id,
-                    'dealer_id'        => $dealerIdInt,
+                    'dealer_id'        => $mainDealerId,
                     'item_code'        => $itemCode,
                     'jenis_pergerakan' => MotorUnitMovement::TYPE_STOCK_IN,
                     'status_awal'      => null,
-                    'status_akhir'     => $unitStatus,
+                    'status_akhir'     => MotorUnit::STATUS_AVAILABLE,
                     'user_id'          => $actorId,
-                    'catatan'          => 'Seed data unit motor dari Excel',
+                    'catatan'          => 'Seed data unit motor dari file .sl',
                     'created_at'       => now(),
                 ]);
 
@@ -155,15 +173,27 @@ class MotorUnitSeeder extends Seeder
             }
         });
 
-        $this->command?->info("{$seededCount} unit motor di-seed ({$skippedCount} baris dilewati).");
+        $this->command?->info("{$seededCount} unit motor di-seed, {$updatedCount} unit dilengkapi ({$skippedCount} baris dilewati).");
+    }
+
+    private function parseSlDate(string $raw): ?string
+    {
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{8}$/', $raw) === 1) {
+            $parsed = Carbon::createFromFormat('!dmY', $raw);
+            if ($parsed && $parsed->format('dmY') === $raw) {
+                return $parsed->format('Y-m-d');
+            }
+        }
+
+        return null;
     }
 
     private function clean(mixed $value): string
     {
-        if (is_float($value) && floor($value) === $value) {
-            $value = (int) $value;
-        }
-
         return trim(str_replace("\xC2\xA0", ' ', (string) $value));
     }
 }

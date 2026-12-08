@@ -103,6 +103,8 @@ class RolePermissionSeeder extends Seeder
                 'motor-units.distribute',
                 'motor-units.shipping-lists',
                 'motor-units.email-settings',
+                // 'motor-units.konfirmasi',
+                'motor-units.konfirmasi',
                 'motor-prices.lihat',
                 'motor-prices.tambah',
                 'motor-prices.ubah',
@@ -136,6 +138,7 @@ class RolePermissionSeeder extends Seeder
                 'kelurahans.lihat-aktif',
                 'motor-stocks.lihat',
                 'motor-units.lihat',
+                'motor-units.konfirmasi',
             ],
             'ADH' => [
                 'dealers.lihat',
@@ -168,6 +171,7 @@ class RolePermissionSeeder extends Seeder
                 'kelurahans.lihat-aktif',
                 'motor-stocks.lihat',
                 'motor-units.lihat',
+                'motor-units.konfirmasi',
             ],
             'Kasir' => [
                 'dealers.lihat',

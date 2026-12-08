@@ -276,77 +276,38 @@ class MotorUnitController extends Controller
     }
 
     /**
-     * Distribusikan unit motor (single/bulk) ke dealer tujuan.
+     * Distribusikan unit motor ke satu atau banyak dealer tujuan (otomatis FIFO berdasarkan item_code dan qty).
      */
     public function distribute(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'unit_ids'   => ['required', 'array', 'min:1'],
-            'unit_ids.*' => ['required', 'integer', 'distinct'],
-            'dealer_id'  => ['required', 'integer', 'exists:dealers,id'],
-            'catatan'    => ['nullable', 'string', 'max:255'],
+            'distributions'                     => ['required', 'array', 'min:1'],
+            'distributions.*.dealer_id'         => ['required', 'integer', \Illuminate\Validation\Rule::exists(\App\Models\Dealer::class, 'id')],
+            'distributions.*.items'             => ['required', 'array', 'min:1'],
+            'distributions.*.items.*.item_code' => ['required', 'string', 'max:6', \Illuminate\Validation\Rule::exists(\App\Models\Motor::class, 'item_code')],
+            'distributions.*.items.*.qty'       => ['required', 'integer', 'min:1'],
+            'distributions.*.catatan'           => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
-            $userId  = $request->user()?->id;
-            $catatan = $validated['catatan'] ?? null;
-            $result  = $this->service->distributeUnits(
-                unitIds: $validated['unit_ids'],
-                dealerId: (int) $validated['dealer_id'],
+            $userId      = $request->user()?->id;
+            $multiResult = $this->service->distributeMultipleDealers(
+                distributions: $validated['distributions'],
                 userId: $userId,
-                catatan: $catatan,
             );
 
-            $units       = $result['units'] ?? [];
-            $firstUnit   = $units[0] ?? null;
-            $dealerName  = $firstUnit?->dealer?->dealer_name ?? "Dealer #{$validated['dealer_id']}";
-            $processedAt = now()->format('d/m/Y H:i:s');
-            $stamp       = now()->format('Ymd_His');
-
-            $groupedSummary = $this->buildGroupedSummary($units);
-
-            $pdfFileName = "laporan_distribusi_dealer_{$validated['dealer_id']}_{$stamp}.pdf";
-
-            $emailSent  = false;
-            $emailError = null;
-
-            try {
-                $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
-                    'dealerName'     => $dealerName,
-                    'processedAt'    => $processedAt,
-                    'totalUnits'     => (int) ($result['count'] ?? count($units)),
-                    'catatan'        => $catatan,
-                    'units'          => $units,
-                    'groupedSummary' => $groupedSummary,
-                ])->setPaper('a4', 'landscape')->output();
-
-                $recipients = \App\Models\MotorImportEmailSetting::query()
-                    ->active()
-                    ->pluck('email')
-                    ->filter()
-                    ->values()
-                    ->all();
-
-                if (!empty($recipients) && $pdfContent !== '') {
-                    \Illuminate\Support\Facades\Mail::to($recipients)->send(new \App\Mail\MotorUnitImportReportMail(
-                        dealerName: $dealerName,
-                        processedAt: $processedAt,
-                        totalUnits: (int) ($result['count'] ?? count($units)),
-                        catatan: $catatan,
-                        pdfContent: $pdfContent,
-                        pdfFileName: $pdfFileName,
-                    ));
-                    $emailSent = true;
-                }
-            } catch (Throwable $mailException) {
-                $emailError = $mailException->getMessage();
-                Log::error('Gagal membuat PDF / mengirim email laporan distribusi unit motor: ' . $emailError);
+            $batchResults = [];
+            foreach ($multiResult['distributions'] as $entry) {
+                $mailStatus           = $this->sendDistributionReportEmail($entry, (int) $entry['dealer_id'], $entry['catatan'] ?? null);
+                $entry['email_sent']  = $mailStatus['email_sent'];
+                $entry['email_error'] = $mailStatus['email_error'];
+                $batchResults[]       = $entry;
             }
 
-            $result['email_sent']  = $emailSent;
-            $result['email_error'] = $emailError;
-
-            return $this->response->success($result, "{$result['count']} unit motor berhasil didistribusikan ke dealer tujuan.");
+            return $this->response->success([
+                'count'         => $multiResult['count'],
+                'distributions' => $batchResults,
+            ], "{$multiResult['count']} unit motor berhasil didistribusikan ke " . count($batchResults) . ' dealer tujuan.');
         } catch (RuntimeException $e) {
             return $this->response->error($e->getMessage(), 422);
         } catch (Throwable $e) {
@@ -355,6 +316,63 @@ class MotorUnitController extends Controller
             ]);
             return $this->response->serverError('Gagal mendistribusikan unit motor.');
         }
+    }
+
+    /**
+     * @return array{email_sent: bool, email_error: ?string}
+     */
+    private function sendDistributionReportEmail(array $result, int $dealerId, ?string $catatan): array
+    {
+        $units       = $result['units'] ?? [];
+        $firstUnit   = $units[0] ?? null;
+        $dealerName  = $firstUnit?->dealer?->dealer_name ?? "Dealer #{$dealerId}";
+        $processedAt = now()->format('d/m/Y H:i:s');
+        $stamp       = now()->format('Ymd_His');
+
+        $groupedSummary = $this->buildGroupedSummary($units);
+        $pdfFileName    = "laporan_distribusi_dealer_{$dealerId}_{$stamp}.pdf";
+
+        $emailSent  = false;
+        $emailError = null;
+
+        try {
+            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                'batchCode'      => $result['batch_code'] ?? null,
+                'dealerName'     => $dealerName,
+                'processedAt'    => $processedAt,
+                'totalUnits'     => (int) ($result['count'] ?? count($units)),
+                'catatan'        => $catatan,
+                'units'          => $units,
+                'groupedSummary' => $groupedSummary,
+            ])->setPaper('a4', 'landscape')->output();
+
+            $recipients = \App\Models\MotorImportEmailSetting::query()
+                ->active()
+                ->pluck('email')
+                ->filter()
+                ->values()
+                ->all();
+
+            if (!empty($recipients) && $pdfContent !== '') {
+                \Illuminate\Support\Facades\Mail::to($recipients)->send(new \App\Mail\MotorUnitImportReportMail(
+                    dealerName: $dealerName,
+                    processedAt: $processedAt,
+                    totalUnits: (int) ($result['count'] ?? count($units)),
+                    catatan: $catatan,
+                    pdfContent: $pdfContent,
+                    pdfFileName: $pdfFileName,
+                ));
+                $emailSent = true;
+            }
+        } catch (Throwable $mailException) {
+            $emailError = $mailException->getMessage();
+            Log::error('Gagal membuat PDF / mengirim email laporan distribusi unit motor: ' . $emailError);
+        }
+
+        return [
+            'email_sent'  => $emailSent,
+            'email_error' => $emailError,
+        ];
     }
 
     public function export(Request $request)
@@ -468,12 +486,13 @@ class MotorUnitController extends Controller
             }
 
             $firstMovement = $movements->first();
-            $units         = $movements->pluck('unit')->filter()->values();
+            $units         = $movements->pluck('unit')->filter()->unique('id')->values();
             $dealerName    = $firstMovement->dealer?->dealer_name ?? "Dealer #{$firstMovement->dealer_id}";
             $processedAt   = $firstMovement->created_at?->format('d/m/Y H:i:s') ?? now()->format('d/m/Y H:i:s');
             $catatan       = $firstMovement->catatan;
 
             $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+                'batchCode'      => $batchCode,
                 'dealerName'     => $dealerName,
                 'processedAt'    => $processedAt,
                 'totalUnits'     => $units->count(),
@@ -495,6 +514,63 @@ class MotorUnitController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError('Gagal membuat laporan PDF transaksi distribusi.');
+        }
+    }
+
+    /**
+     * Daftar kiriman unit masuk ke dealer milik user (khusus Kacab / Super Admin untuk konfirmasi penerimaan).
+     */
+    public function incomingDistributions(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage  = $this->paginateController->getPerPage($request);
+            $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
+            $search   = $request->query('search');
+
+            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search);
+
+            return $this->response->list($batches, 'Daftar kiriman unit masuk berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil daftar kiriman unit masuk: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Konfirmasi penerimaan unit IN_TRANSIT oleh Kacab (atau Super Admin) menjadi AVAILABLE.
+     */
+    public function confirmDistribution(Request $request, string $batchCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $user           = $request->user();
+            $roleName       = $user?->relationLoaded('role') ? $user->role?->role_name : $user?->role()->value('role_name');
+            $scopedDealerId = ($roleName !== \App\Enums\RoleEnum::SuperAdmin->value && $user?->fk_dealer)
+                ? (int) $user->fk_dealer
+                : null;
+
+            $result = $this->service->confirmDistributionBatch(
+                batchCode: $batchCode,
+                userId: $user?->id,
+                scopedDealerId: $scopedDealerId,
+                catatan: $validated['catatan'] ?? null,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit pada batch {$batchCode} berhasil dikonfirmasi masuk ke dealer.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal konfirmasi distribusi batch {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengkonfirmasi penerimaan unit.');
         }
     }
 

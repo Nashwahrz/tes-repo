@@ -253,6 +253,8 @@ use Illuminate\Support\Facades\Route;
             Route::get('/shipping-lists', [MotorUnitController::class, 'shippingLists'])->middleware('permission:motor-units.shipping-lists');
             Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.distribute');
             Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.distribute');
+            Route::get('/incoming-distributions', [MotorUnitController::class, 'incomingDistributions'])->middleware('permission:motor-units.konfirmasi');
+            Route::post('/distributions/{batchCode}/confirm', [MotorUnitController::class, 'confirmDistribution'])->middleware('permission:motor-units.konfirmasi');
             Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.distribute');
             Route::prefix('email-settings')->middleware('permission:motor-units.email-settings')->group(function () {
                 Route::get('/', [MotorImportEmailSettingController::class, 'index']);

@@ -27,10 +27,15 @@ class MotorUnitRepository
         ?string $status = null,
         bool $unassignedDealer = false
     ): LengthAwarePaginator {
-        return $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status, $unassignedDealer)
-            ->latest('id')
-            ->paginate($perPage)
-            ->withQueryString();
+        $query = $this->buildFilteredQuery($search, $dealerId, $itemCode, $stockId, $status, $unassignedDealer);
+
+        if ($unassignedDealer) {
+            $query->orderByRaw('tgl_surat_jalan ASC NULLS LAST')->orderBy('id', 'asc');
+        } else {
+            $query->latest('id');
+        }
+
+        return $query->paginate($perPage)->withQueryString();
     }
 
     /**
@@ -341,13 +346,14 @@ class MotorUnitRepository
     ): LengthAwarePaginator {
         $query = MotorUnitMovement::query()
             ->from('log.log_motor_unit_movements as m')
+            ->join('motor_units as mu', 'mu.id', '=', 'm.motor_unit_id')
             ->leftJoin('master.dealers as d', 'd.id', '=', 'm.dealer_id')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
             ->whereNotNull('m.batch_code')
             ->whereNotNull('m.dealer_id')
             ->where('d.dealer_name', '!=', 'Main Dealer')
-            ->selectRaw('m.batch_code, m.dealer_id, d.dealer_name, m.user_id, u.name as distributed_by, MAX(m.catatan) as catatan, COUNT(*) as total_units, MAX(m.created_at) as distributed_at')
-            ->groupBy('m.batch_code', 'm.dealer_id', 'd.dealer_name', 'm.user_id', 'u.name');
+            ->selectRaw("m.batch_code, m.dealer_id, d.dealer_name, MIN(m.user_id) as user_id, MIN(u.name) as distributed_by, MAX(m.catatan) as catatan, COUNT(DISTINCT m.motor_unit_id) as total_units, COUNT(DISTINCT CASE WHEN mu.status = 'IN_TRANSIT' THEN mu.id END) as pending_confirm_count, COUNT(DISTINCT CASE WHEN mu.status = 'AVAILABLE' THEN mu.id END) as confirmed_count, MIN(m.created_at) as distributed_at")
+            ->groupBy('m.batch_code', 'm.dealer_id', 'd.dealer_name');
 
         if (Auth::check()) {
             $user = Auth::user();
@@ -355,8 +361,12 @@ class MotorUnitRepository
                 ? $user->role?->role_name
                 : $user->role()->value('role_name');
 
-            if ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-                $query->where('m.dealer_id', $user->fk_dealer);
+            if ($roleName !== RoleEnum::SuperAdmin->value) {
+                if ($user->fk_dealer) {
+                    $query->where('m.dealer_id', $user->fk_dealer);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
             } elseif ($dealerId !== null && $dealerId > 0) {
                 $query->where('m.dealer_id', $dealerId);
             }

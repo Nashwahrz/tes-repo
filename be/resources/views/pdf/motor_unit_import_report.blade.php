@@ -88,8 +88,12 @@
         <tr>
             <td class="meta-label">Total Unit</td>
             <td><strong>{{ $totalUnits }} unit</strong></td>
+            <td class="meta-label">Nomor Batch</td>
+            <td><strong>{{ !empty($batchCode) ? $batchCode : '-' }}</strong></td>
+        </tr>
+        <tr>
             <td class="meta-label">Catatan</td>
-            <td>{{ $catatan ?: '-' }}</td>
+            <td colspan="3">{{ $catatan ?: '-' }}</td>
         </tr>
     </table>
 
