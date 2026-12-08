@@ -1,29 +1,12 @@
-import IconButton from '../../../shared/components/IconButton';
-import Pager from '../../../shared/components/Pager';
-import { isMainDealer } from '../utils/formatters';
-export default function MotorStockTable({ rows, meta, totals, onPage, onSelectDetail }) {
-  const summary = totals ?? { tersedia: 0, dalamProses: 0, gudang: 0, terjual: 0 };
+import IconButton from '../../../../../shared/components/IconButton';
+import Pager from '../../../../../shared/components/Pager';
+import { isMainDealer } from '../../../utils/formatters';
+import MotorStockSummary from '../MotorStockSummary';
 
+export default function MotorStockTable({ rows, meta, totals, onPage, onSelectDetail }) {
   return (
     <>
-      <div className="motor-stock-summary">
-        <div className="motor-stock-stat is-available">
-          <div className="motor-stock-stat-label">Stok Tersedia</div>
-          <div className="motor-stock-stat-value">{totals ? summary.tersedia : '-'}</div>
-        </div>
-        <div className="motor-stock-stat is-process">
-          <div className="motor-stock-stat-label">Dalam Proses</div>
-          <div className="motor-stock-stat-value">{totals ? summary.dalamProses : '-'}</div>
-        </div>
-        <div className="motor-stock-stat is-warehouse">
-          <div className="motor-stock-stat-label">Total Stok Gudang</div>
-          <div className="motor-stock-stat-value">{totals ? summary.gudang : '-'}</div>
-        </div>
-        <div className="motor-stock-stat">
-          <div className="motor-stock-stat-label">Terjual</div>
-          <div className="motor-stock-stat-value">{totals ? summary.terjual : '-'}</div>
-        </div>
-      </div>
+      <MotorStockSummary totals={totals} />
 
       <div className="dash-table-wrap">
         <table className="dash-table">

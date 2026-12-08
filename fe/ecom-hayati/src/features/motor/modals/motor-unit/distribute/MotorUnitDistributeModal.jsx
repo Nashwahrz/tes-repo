@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { distributeMotorUnits, errorMessage } from '../../../api/authServices';
-import Modal from '../../../shared/components/Modal';
-import { Spin } from '../../../shared/components/Loading';
-import Icon from '../../../shared/components/Icon';
-import MotorUnitMultiSelect from '../components/MotorUnitMultiSelect';
-import DealerSelect from '../components/DealerSelect';
+import { distributeMotorUnits, errorMessage } from '../../../../../api/authServices';
+import Modal from '../../../../../shared/components/Modal';
+import { Spin } from '../../../../../shared/components/Loading';
+import Icon from '../../../../../shared/components/Icon';
+import MotorUnitMultiSelect from '../../../components/motor-unit/distribute/MotorUnitMultiSelect';
+import DealerSelect from '../../../components/DealerSelect';
 
 export default function MotorUnitDistributeModal({ dealers = [], onSuccess, onClose }) {
   const [selectedUnits, setSelectedUnits] = useState([]);

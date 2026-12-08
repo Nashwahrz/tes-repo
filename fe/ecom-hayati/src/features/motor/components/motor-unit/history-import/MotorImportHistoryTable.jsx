@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import IconButton from '../../../shared/components/IconButton';
-import DetailModal from '../../../shared/components/DetailModal';
-import Pager from '../../../shared/components/Pager';
-import { fmtWaktu } from '../../../shared/utils/formatDate';
+import IconButton from '../../../../../shared/components/IconButton';
+import DetailModal from '../../../../../shared/components/DetailModal';
+import Pager from '../../../../../shared/components/Pager';
+import { fmtWaktu } from '../../../../../shared/utils/formatDate';
 
 const IMPORT_STATUS_CONFIG = {
   PENDING:   { label: 'Menunggu', variant: 'is-pending' },

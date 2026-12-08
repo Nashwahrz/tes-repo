@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { getMotorUnit, errorMessage } from '../../../api/authServices';
-import DetailModal from '../../../shared/components/DetailModal';
-import Loading from '../../../shared/components/Loading';
-import Toast from '../../../shared/components/Toast';
-import { fmtWaktu } from '../../../shared/utils/formatDate';
-import { formatRp } from '../utils/formatters';
+import { getMotorUnit, errorMessage } from '../../../../../api/authServices';
+import DetailModal from '../../../../../shared/components/DetailModal';
+import Loading from '../../../../../shared/components/Loading';
+import Toast from '../../../../../shared/components/Toast';
+import { fmtWaktu } from '../../../../../shared/utils/formatDate';
+import { formatRp } from '../../../utils/formatters';
 
 const STATUS_LABELS = {
   AVAILABLE: 'Tersedia',

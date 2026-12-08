@@ -1,0 +1,84 @@
+import { useState } from 'react';
+
+const SUMMARY_CARDS = [
+  {
+    key: 'tersedia',
+    label: 'Stok Tersedia',
+    tone: 'is-available',
+    info: 'Jumlah unit motor berstatus Tersedia yang siap didistribusikan atau dijual.',
+  },
+  {
+    key: 'dalamProses',
+    label: 'Dalam Proses',
+    tone: 'is-process',
+    info: 'Jumlah unit motor berstatus Dipesan  yang sedang dikunci dalam proses transaksi penjualan.',
+  },
+  {
+    key: 'gudang',
+    label: 'Total Stok Gudang',
+    tone: 'is-warehouse',
+    info: 'Total unit yang masih berada di gudang (Stok Tersedia + Dalam Proses).',
+  },
+  {
+    key: 'terjual',
+    label: 'Terjual',
+    tone: '',
+    info: 'Jumlah unit motor berstatus Terjual yang sudah selesai terjual.',
+  },
+];
+
+export default function MotorStockSummary({ totals = null, rows = null, style }) {
+  const [openTip, setOpenTip] = useState('');
+
+  const computed = totals ?? (Array.isArray(rows)
+    ? rows.reduce(
+        (acc, s) => ({
+          tersedia: acc.tersedia + (Number(s.stok_tersedia) || 0),
+          dalamProses: acc.dalamProses + (Number(s.stok_dalam_proses) || 0),
+          gudang: acc.gudang + (Number(s.stok_gudang) || 0),
+          terjual: acc.terjual + (Number(s.stok_terjual) || 0),
+        }),
+        { tersedia: 0, dalamProses: 0, gudang: 0, terjual: 0 },
+      )
+    : null);
+
+  return (
+    <div className="motor-stock-summary" style={style}>
+      {SUMMARY_CARDS.map((card) => {
+        const isOpen = openTip === card.key;
+        return (
+          <div
+            key={card.key}
+            className={`motor-stock-stat ${card.tone}`.trim()}
+          >
+            <div className="motor-stock-stat-head">
+              <div className="motor-stock-stat-label">{card.label}</div>
+              <div
+                className={`motor-info-wrap${isOpen ? ' is-open' : ''}`}
+                onMouseLeave={() => { if (isOpen) setOpenTip(''); }}
+              >
+                <button
+                  type="button"
+                  className="motor-info-btn"
+                  aria-label={`Info ${card.label}`}
+                  aria-expanded={isOpen}
+                  title={card.info}
+                  onClick={() => setOpenTip(isOpen ? '' : card.key)}
+                  onBlur={() => { if (isOpen) setOpenTip(''); }}
+                >
+                  i
+                </button>
+                <div className="motor-info-popover" role="tooltip">
+                  {card.info}
+                </div>
+              </div>
+            </div>
+            <div className="motor-stock-stat-value">
+              {computed ? computed[card.key] : '-'}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
