@@ -287,6 +287,23 @@ class MotorUnitController extends Controller
             'distributions.*.items.*.item_code' => ['required', 'string', 'max:6', \Illuminate\Validation\Rule::exists(\App\Models\Motor::class, 'item_code')],
             'distributions.*.items.*.qty'       => ['required', 'integer', 'min:1'],
             'distributions.*.catatan'           => ['nullable', 'string', 'max:255'],
+        ], [
+            'distributions.required'                     => 'Daftar distribusi ke dealer wajib diisi minimal 1 tujuan.',
+            'distributions.array'                        => 'Format daftar distribusi harus berupa array.',
+            'distributions.min'                          => 'Minimal harus ada 1 tujuan distribusi dealer.',
+            'distributions.*.dealer_id.required'         => 'Dealer tujuan wajib dipilih pada setiap distribusi.',
+            'distributions.*.dealer_id.integer'          => 'ID dealer tujuan harus berupa angka.',
+            'distributions.*.dealer_id.exists'           => 'Dealer tujuan tidak ditemukan.',
+            'distributions.*.items.required'             => 'Daftar unit motor yang akan didistribusikan wajib diisi.',
+            'distributions.*.items.array'                => 'Format daftar item motor harus berupa array.',
+            'distributions.*.items.min'                  => 'Minimal harus ada 1 tipe/warna motor yang didistribusikan.',
+            'distributions.*.items.*.item_code.required' => 'Kode item motor wajib diisi.',
+            'distributions.*.items.*.item_code.max'      => 'Kode item motor maksimal 6 karakter.',
+            'distributions.*.items.*.item_code.exists'   => 'Kode item motor tidak ditemukan di master motor.',
+            'distributions.*.items.*.qty.required'       => 'Jumlah (qty) unit motor wajib diisi.',
+            'distributions.*.items.*.qty.integer'        => 'Jumlah (qty) unit motor harus berupa angka.',
+            'distributions.*.items.*.qty.min'            => 'Jumlah (qty) unit motor minimal 1.',
+            'distributions.*.catatan.max'                => 'Catatan distribusi maksimal 255 karakter.',
         ]);
 
         try {
@@ -547,6 +564,9 @@ class MotorUnitController extends Controller
     {
         $validated = $request->validate([
             'catatan' => ['nullable', 'string', 'max:255'],
+        ], [
+            'catatan.string' => 'Catatan konfirmasi harus berupa teks.',
+            'catatan.max'    => 'Catatan konfirmasi maksimal 255 karakter.',
         ]);
 
         try {
