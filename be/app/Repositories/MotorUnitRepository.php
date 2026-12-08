@@ -3,6 +3,8 @@
 namespace App\Repositories;
 
 use App\Enums\RoleEnum;
+use App\Models\MotorDistribution;
+use App\Models\MotorDistributionItem;
 use App\Models\MotorStock;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
@@ -344,16 +346,19 @@ class MotorUnitRepository
         ?int $dealerId = null,
         ?string $search = null
     ): LengthAwarePaginator {
-        $query = MotorUnitMovement::query()
-            ->from('log.log_motor_unit_movements as m')
-            ->join('motor_units as mu', 'mu.id', '=', 'm.motor_unit_id')
-            ->leftJoin('master.dealers as d', 'd.id', '=', 'm.dealer_id')
-            ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
-            ->whereNotNull('m.batch_code')
-            ->whereNotNull('m.dealer_id')
-            ->where('d.dealer_name', '!=', 'Main Dealer')
-            ->selectRaw("m.batch_code, m.dealer_id, d.dealer_name, MIN(m.user_id) as user_id, MIN(u.name) as distributed_by, MAX(m.catatan) as catatan, COUNT(DISTINCT m.motor_unit_id) as total_units, COUNT(DISTINCT CASE WHEN mu.status = 'IN_TRANSIT' THEN mu.id END) as pending_confirm_count, COUNT(DISTINCT CASE WHEN mu.status = 'AVAILABLE' THEN mu.id END) as confirmed_count, MIN(m.created_at) as distributed_at")
-            ->groupBy('m.batch_code', 'm.dealer_id', 'd.dealer_name');
+        $query = MotorDistribution::query()
+            ->with([
+                'dealer:id,dealer_name',
+                'distributedBy:id,name',
+                'confirmedBy:id,name',
+            ])
+            ->withCount([
+                'items as total_units',
+                'items as pending_confirm_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_IN_TRANSIT),
+                'items as confirmed_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_CONFIRMED),
+                'items as returned_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_RETURNED),
+            ])
+            ->whereHas('dealer', fn (Builder $q) => $q->where('dealer_name', '!=', 'Main Dealer'));
 
         if (Auth::check()) {
             $user = Auth::user();
@@ -363,44 +368,48 @@ class MotorUnitRepository
 
             if ($roleName !== RoleEnum::SuperAdmin->value) {
                 if ($user->fk_dealer) {
-                    $query->where('m.dealer_id', $user->fk_dealer);
+                    $query->where('dealer_id', $user->fk_dealer);
                 } else {
                     $query->whereRaw('1 = 0');
                 }
             } elseif ($dealerId !== null && $dealerId > 0) {
-                $query->where('m.dealer_id', $dealerId);
+                $query->where('dealer_id', $dealerId);
             }
         } elseif ($dealerId !== null && $dealerId > 0) {
-            $query->where('m.dealer_id', $dealerId);
+            $query->where('dealer_id', $dealerId);
         }
 
         if ($search !== null && trim($search) !== '') {
             $term = trim($search);
-            $query->where(function ($q) use ($term) {
-                $q->where('m.batch_code', 'ILIKE', "%{$term}%")
-                    ->orWhere('d.dealer_name', 'ILIKE', "%{$term}%")
-                    ->orWhere('m.catatan', 'ILIKE', "%{$term}%");
+            $query->where(function (Builder $q) use ($term) {
+                $q->where('batch_code', 'ILIKE', "%{$term}%")
+                    ->orWhere('catatan', 'ILIKE', "%{$term}%")
+                    ->orWhereHas('dealer', fn (Builder $dq) => $dq->where('dealer_name', 'ILIKE', "%{$term}%"));
             });
         }
 
-        $paginator = $query->orderByDesc('distributed_at')->paginate($perPage)->withQueryString();
+        $paginator = $query->orderByDesc('distributed_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
 
-        return $paginator->through(function ($row) {
-            $pending = (int) ($row->pending_confirm_count ?? 0);
-            $total   = (int) ($row->total_units ?? 0);
-
-            if ($pending <= 0) {
-                $row->status       = 'SUDAH_SAMPAI';
-                $row->status_label = 'Sudah Sampai';
-            } elseif ($pending < $total) {
-                $row->status       = 'SEBAGIAN_SAMPAI';
-                $row->status_label = 'Sebagian Sampai';
-            } else {
-                $row->status       = 'IN_TRANSIT';
-                $row->status_label = 'Dalam Perjalanan';
-            }
-
-            return $row;
+        return $paginator->through(function (MotorDistribution $row) {
+            return (object) [
+                'id'                    => $row->id,
+                'batch_code'            => $row->batch_code,
+                'dealer_id'             => $row->dealer_id,
+                'dealer_name'           => $row->dealer?->dealer_name,
+                'user_id'               => $row->distributed_by,
+                'distributed_by'        => $row->distributedBy?->name,
+                'confirmed_by'          => $row->confirmed_by,
+                'confirmed_by_name'     => $row->confirmedBy?->name,
+                'catatan'               => $row->catatan,
+                'total_units'           => (int) $row->total_units,
+                'pending_confirm_count' => (int) $row->pending_confirm_count,
+                'confirmed_count'       => (int) $row->confirmed_count,
+                'returned_count'        => (int) $row->returned_count,
+                'status'                => $row->status,
+                'status_label'          => $row->status_label,
+                'distributed_at'        => $row->distributed_at,
+                'confirmed_at'          => $row->confirmed_at,
+            ];
         });
     }
 

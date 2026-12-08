@@ -14031,18 +14031,29 @@
                                                 "batch_code": {
                                                     "type": "string"
                                                 },
+                                                "status": {
+                                                    "type": "string"
+                                                },
                                                 "count": {
                                                     "type": "integer"
                                                 },
                                                 "units": {
                                                     "type": "array",
                                                     "items": {
-                                                        "type": "string"
+                                                        "anyOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/MotorUnit"
+                                                            },
+                                                            {
+                                                                "type": "null"
+                                                            }
+                                                        ]
                                                     }
                                                 }
                                             },
                                             "required": [
                                                 "batch_code",
+                                                "status",
                                                 "count",
                                                 "units"
                                             ]

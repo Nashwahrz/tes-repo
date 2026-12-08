@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\RoleEnum;
 use App\Models\Dealer;
 use App\Models\Motor;
+use App\Models\MotorDistribution;
+use App\Models\MotorDistributionItem;
 use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
@@ -519,6 +521,8 @@ class MotorUnitService
                 ], $userId);
             }
 
+            $this->createDistributionRecord($batchCode, $dealerId, $userId, $note, $uniqueUnitIds);
+
             return [
                 'batch_code' => $batchCode,
                 'count'      => count($updated),
@@ -600,6 +604,8 @@ class MotorUnitService
                 ], $userId);
             }
 
+            $this->createDistributionRecord($batchCode, $dealerId, $userId, $note, $selectedUnitIds);
+
             return [
                 'batch_code' => $batchCode,
                 'count'      => count($updated),
@@ -660,43 +666,60 @@ class MotorUnitService
         ?string $catatan = null
     ): array {
         return DB::transaction(function () use ($batchCode, $userId, $scopedDealerId, $unitIds, $catatan): array {
-            $movementQuery = MotorUnitMovement::query()
+            $distributionQuery = MotorDistribution::query()
                 ->where('batch_code', $batchCode)
-                ->whereNotNull('dealer_id');
-
-            if ($scopedDealerId !== null) {
-                $movementQuery->where('dealer_id', $scopedDealerId);
-            }
-
-            $batchUnitIds = $movementQuery->pluck('motor_unit_id')->unique()->values()->all();
-            if (empty($batchUnitIds)) {
-                throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
-            }
-
-            $targetUnitQuery = MotorUnit::query()
-                ->whereIn('id', $batchUnitIds)
-                ->where('status', MotorUnit::STATUS_IN_TRANSIT)
                 ->lockForUpdate();
 
             if ($scopedDealerId !== null) {
-                $targetUnitQuery->where('dealer_id', $scopedDealerId);
+                $distributionQuery->where('dealer_id', $scopedDealerId);
             }
+
+            /** @var MotorDistribution|null $distribution */
+            $distribution = $distributionQuery->first();
+
+            if (! $distribution) {
+                throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
+            }
+
+            $itemQuery = MotorDistributionItem::query()
+                ->where('motor_distribution_id', $distribution->id)
+                ->where('status', MotorDistributionItem::STATUS_IN_TRANSIT)
+                ->lockForUpdate();
 
             if (! empty($unitIds)) {
-                $targetUnitQuery->whereIn('id', array_values(array_unique(array_map('intval', $unitIds))));
+                $itemQuery->whereIn('motor_unit_id', array_values(array_unique(array_map('intval', $unitIds))));
             }
 
-            $unitsToConfirm = $targetUnitQuery->get();
-            if ($unitsToConfirm->isEmpty()) {
+            $itemsToConfirm = $itemQuery->get();
+            if ($itemsToConfirm->isEmpty()) {
                 throw new RuntimeException("Tidak ada unit berstatus IN_TRANSIT yang perlu dikonfirmasi pada batch {$batchCode}.");
             }
 
             $confirmed        = [];
             $affectedStockIds = [];
             $note             = $catatan ? trim($catatan) : "Konfirmasi penerimaan unit batch {$batchCode}";
+            $now              = now();
 
-            foreach ($unitsToConfirm as $unit) {
+            $unitsById = MotorUnit::query()
+                ->whereIn('id', $itemsToConfirm->pluck('motor_unit_id')->all())
+                ->where('status', MotorUnit::STATUS_IN_TRANSIT)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($itemsToConfirm as $item) {
+                /** @var MotorUnit|null $unit */
+                $unit = $unitsById->get($item->motor_unit_id);
+                if (! $unit) {
+                    continue;
+                }
+
                 $unit->update(['status' => MotorUnit::STATUS_AVAILABLE]);
+
+                $item->update([
+                    'status'       => MotorDistributionItem::STATUS_CONFIRMED,
+                    'confirmed_at' => $now,
+                ]);
 
                 $stock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
                 $this->recordMovement(
@@ -714,16 +737,69 @@ class MotorUnitService
                 $confirmed[] = $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
             }
 
+            if (empty($confirmed)) {
+                throw new RuntimeException("Tidak ada unit berstatus IN_TRANSIT yang perlu dikonfirmasi pada batch {$batchCode}.");
+            }
+
             foreach ($affectedStockIds as $stock) {
                 $stock->syncFromUnits();
             }
 
+            $remainingInTransit = MotorDistributionItem::query()
+                ->where('motor_distribution_id', $distribution->id)
+                ->where('status', MotorDistributionItem::STATUS_IN_TRANSIT)
+                ->exists();
+
+            $distribution->update([
+                'status'       => $remainingInTransit ? MotorDistribution::STATUS_PARTIAL : MotorDistribution::STATUS_DELIVERED,
+                'confirmed_by' => $userId,
+                'confirmed_at' => $now,
+            ]);
+
             return [
                 'batch_code' => $batchCode,
+                'status'     => $distribution->status,
                 'count'      => count($confirmed),
                 'units'      => $confirmed,
             ];
         });
+    }
+
+    /**
+     * Buat header dan item pengiriman pada tabel motor_distributions & motor_distribution_items.
+     *
+     * @param  array<int, int>  $unitIds
+     */
+    private function createDistributionRecord(
+        string $batchCode,
+        int $dealerId,
+        ?int $userId,
+        ?string $catatan,
+        array $unitIds
+    ): MotorDistribution {
+        $now          = now();
+        $distribution = MotorDistribution::query()->create([
+            'batch_code'     => $batchCode,
+            'dealer_id'      => $dealerId,
+            'distributed_by' => $userId,
+            'distributed_at' => $now,
+            'status'         => MotorDistribution::STATUS_IN_TRANSIT,
+            'catatan'        => $catatan,
+        ]);
+
+        $itemRows = array_map(fn (int $unitId) => [
+            'motor_distribution_id' => $distribution->id,
+            'motor_unit_id'         => $unitId,
+            'status'                => MotorDistributionItem::STATUS_IN_TRANSIT,
+            'created_at'            => $now,
+            'updated_at'            => $now,
+        ], $unitIds);
+
+        if (! empty($itemRows)) {
+            MotorDistributionItem::query()->insert($itemRows);
+        }
+
+        return $distribution;
     }
 
     /**
