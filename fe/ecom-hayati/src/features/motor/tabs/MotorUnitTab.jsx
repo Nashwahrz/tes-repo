@@ -6,6 +6,7 @@ import {
   getMotorStockTotals,
   getHistoryDistribusiMotors,
   downloadDistributionPdf,
+  confirmDistributionMotorUnits,
   getHistoryImportMotors,
   getDealers,
   errorMessage,
@@ -13,20 +14,21 @@ import {
   exportMotorUnits,
 } from '../../../api/authServices';
 import Toast from '../../../shared/components/Toast';
-import Loading from '../../../shared/components/Loading';
+import Loading, { Spin } from '../../../shared/components/Loading';
 import Icon from '../../../shared/components/Icon';
+import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import ImportModal from '../../../shared/components/ImportModal';
-import MotorStockTable from '../components/MotorStockTable';
-import MotorUnitTable from '../components/MotorUnitTable';
-import MotorDistributionTable from '../components/MotorDistributionTable';
-import MotorImportHistoryTable, { IMPORT_STATUS_OPTIONS } from '../components/MotorImportHistoryTable';
+import MotorStockTable from '../components/motor-unit/stocks/MotorStockTable';
+import MotorUnitTable from '../components/motor-unit/units/MotorUnitTable';
+import MotorDistributionTable from '../components/motor-unit/history-distribusi/MotorDistributionTable';
+import MotorImportHistoryTable, { IMPORT_STATUS_OPTIONS } from '../components/motor-unit/history-import/MotorImportHistoryTable';
+import MotorDistributePanel from '../components/motor-unit/distribute/MotorDistributePanel';
 import MotorUnitLogPanel from '../../logs/components/MotorUnitLogPanel';
-import { UNIT_STATUS_OPTIONS } from '../components/MotorUnitStatusBadge';
-import MotorUnitDetailModal from '../modals/MotorUnitDetailModal';
-import MotorUnitFormModal from '../modals/MotorUnitFormModal';
-import MotorUnitDistributeModal from '../modals/MotorUnitDistributeModal';
-import MotorStockDetailModal from '../modals/MotorStockDetailModal';
+import { UNIT_STATUS_OPTIONS } from '../components/motor-unit/units/MotorUnitStatusBadge';
+import MotorUnitDetailModal from '../modals/motor-unit/units/MotorUnitDetailModal';
+import MotorUnitFormModal from '../modals/motor-unit/units/MotorUnitFormModal';
+import MotorStockDetailModal from '../modals/motor-unit/stocks/MotorStockDetailModal';
 import { isMainDealer } from '../utils/formatters';
 import { downloadMotorUnitTemplate } from '../utils/motorTemplates';
 
@@ -46,6 +48,7 @@ export default function MotorUnitTab({
 }) {
   const canUnit = can.unit ?? true;
   const canStock = can.stock ?? true;
+  const canDistribute = can.distribute ?? true;
   const canDistributionHistory = can.distributionHistory ?? canUnit;
   const canHistoryImportMotor = can.historyImportMotor ?? can.importHistory ?? canUnit;
   const canLogs = can.logs ?? canUnit;
@@ -53,6 +56,7 @@ export default function MotorUnitTab({
   const viewModes = [
     ...(canUnit ? [{ key: 'units', group: 'data', label: 'Daftar Unit', id: 'btn-motor-unit-mode-units', testId: 'button-mode-units' }] : []),
     ...(canStock ? [{ key: 'stocks', group: 'data', label: 'Rekap Stok', id: 'btn-motor-unit-mode-stocks', testId: 'button-mode-stocks' }] : []),
+    ...(canDistribute ? [{ key: 'distribute', group: 'data', label: 'Distribusi Unit', id: 'btn-motor-unit-mode-distribute', testId: 'button-mode-distribute' }] : []),
     ...(canDistributionHistory ? [{ key: 'history-distribusi', group: 'history', label: 'Riwayat Distribusi', id: 'btn-history-distribusi-motors', testId: 'button-history-distribusi-motors' }] : []),
     ...(canHistoryImportMotor ? [{ key: 'history-import', group: 'history', label: 'Riwayat Import', id: 'btn-history-import-motors', testId: 'button-history-import-motors' }] : []),
     ...(canLogs ? [{ key: 'logs', group: 'history', label: 'Log Aktivitas', id: 'btn-motor-unit-mode-logs', testId: 'button-mode-logs' }] : []),
@@ -82,10 +86,12 @@ export default function MotorUnitTab({
   const [importOpen, setImportOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [recentIds, setRecentIds] = useState([]);
-  const [distributeOpen, setDistributeOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [downloadingBatch, setDownloadingBatch] = useState('');
   const [downloadTarget, setDownloadTarget] = useState(null);
+  const [confirmingBatch, setConfirmingBatch] = useState('');
+  const [confirmTarget, setConfirmTarget] = useState(null);
+  const [confirmNote, setConfirmNote] = useState('');
 
   useEffect(() => {
     if (dealers.length > 0) {
@@ -158,7 +164,7 @@ export default function MotorUnitTab({
   };
 
   useDebouncedEffect(() => {
-    if (viewModes.length === 0 || viewMode === 'logs') return;
+    if (viewModes.length === 0 || viewMode === 'logs' || viewMode === 'distribute') return;
     fetchData(viewMode, page, query, status, dealerId);
   }, [viewMode, page, query, status, dealerId]);
 
@@ -216,6 +222,27 @@ export default function MotorUnitTab({
     }
   };
 
+  const handleConfirmDistribution = async (e) => {
+    e.preventDefault();
+    if (!confirmTarget?.batch_code) return;
+    const batch = confirmTarget.batch_code;
+    setConfirmingBatch(batch);
+    setError('');
+    try {
+      const payload = confirmNote.trim() ? { catatan: confirmNote.trim() } : {};
+      const res = await confirmDistributionMotorUnits(payload, batch);
+      setSuccess(res?.message || `Distribusi batch ${batch} berhasil dikonfirmasi.`);
+      setConfirmTarget(null);
+      setConfirmNote('');
+      fetchData(viewMode, page, query, status, dealerId);
+    } catch (err) {
+      setError(errorMessage(err));
+      setConfirmTarget(null);
+    } finally {
+      setConfirmingBatch('');
+    }
+  };
+
   if (viewModes.length === 0) return null;
 
   return (
@@ -226,17 +253,6 @@ export default function MotorUnitTab({
           Motor Unit
         </h3>
         <div className="motor-head-actions">
-          {can.distribute && (
-            <button
-              id="btn-motor-unit-distribute"
-              data-testid="button-distribute-motor-unit"
-              className="dash-btn amber"
-              onClick={() => setDistributeOpen(true)}
-            >
-              <Icon name="truck" size={15} style={{ flexShrink: 0 }} />
-              <span>Distribusi Unit</span>
-            </button>
-          )}
           {can.export && viewMode === 'units' && (
             <button
               id="btn-motor-unit-export"
@@ -267,7 +283,7 @@ export default function MotorUnitTab({
         <div className="motor-subtabs-bar">
           <div className="motor-view-switch" role="tablist" aria-label="Mode tampilan motor unit">
             {viewModes.map((m, idx) => (
-              <span key={m.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <span key={m.key} className="motor-view-switch-item">
                 {idx > 0 && (
                   <span className="motor-view-switch-divider" aria-hidden="true" />
                 )}
@@ -289,6 +305,19 @@ export default function MotorUnitTab({
       )}
       {viewMode === 'logs' ? (
         <MotorUnitLogPanel embedded />
+      ) : viewMode === 'distribute' ? (
+        <>
+          <Toast kind="success" message={success} onClose={() => setSuccess('')} />
+          <MotorDistributePanel
+            dealers={dealerOptions}
+            onSuccess={(res) => {
+              const distList = res?.data?.distributions ?? [];
+              const distributedIds = distList.flatMap((d) => d?.units ?? []).map((u) => u?.id).filter(Boolean);
+              setRecentIds(distributedIds);
+              setSuccess(res?.message || 'Unit motor berhasil didistribusikan ke dealer tujuan.');
+            }}
+          />
+        </>
       ) : (
         <>
           <p className="dash-card-desc">
@@ -421,9 +450,15 @@ export default function MotorUnitTab({
         <MotorDistributionTable
           rows={rows}
           meta={meta}
+          canConfirm={canDistributionHistory}
           downloadingBatch={downloadingBatch}
+          confirmingBatch={confirmingBatch}
           onPage={setPage}
           onDownloadPdf={(dist) => setDownloadTarget(dist)}
+          onConfirm={(dist) => {
+            setConfirmNote('');
+            setConfirmTarget(dist);
+          }}
         />
       ) : viewMode === 'history-import' ? (
         <MotorImportHistoryTable
@@ -476,6 +511,72 @@ export default function MotorUnitTab({
         </ConfirmModal>
       )}
 
+      {confirmTarget && (
+        <Modal
+          onClose={confirmingBatch ? undefined : () => setConfirmTarget(null)}
+          dismissOnBackdrop={!confirmingBatch}
+        >
+          <div className="dash-modal-head">
+            <h3>Konfirmasi Distribusi Unit</h3>
+            {!confirmingBatch && (
+              <button
+                type="button"
+                data-testid="btn-motor-dist-confirm-close"
+                className="dash-modal-close"
+                onClick={() => setConfirmTarget(null)}
+                aria-label="Tutup"
+                title="Tutup"
+              >
+                <Icon name="close" size={16} strokeWidth={2.2} />
+              </button>
+            )}
+          </div>
+
+          <p className="dash-card-desc" style={{ marginTop: 8 }}>
+            Konfirmasi penerimaan distribusi batch{' '}
+            <strong>{confirmTarget.batch_code}</strong>
+            {confirmTarget.dealer_name ? ` untuk ${confirmTarget.dealer_name}` : ''} (
+            {confirmTarget.total_units ?? 0} unit)?
+          </p>
+
+          <form onSubmit={handleConfirmDistribution} style={{ marginTop: 12 }}>
+            <div className="dash-field">
+              <label htmlFor="motor-dist-confirm-note">Catatan (Opsional)</label>
+              <textarea
+                id="motor-dist-confirm-note"
+                data-testid="input-motor-dist-confirm-note"
+                className="dash-input"
+                rows={2}
+                maxLength={255}
+                value={confirmNote}
+                onChange={(e) => setConfirmNote(e.target.value)}
+                placeholder="Catatan konfirmasi penerimaan (opsional)..."
+              />
+            </div>
+
+            <div className="dash-modal-actions" style={{ marginTop: 16 }}>
+              <button
+                type="button"
+                data-testid="btn-motor-dist-confirm-cancel"
+                className="dash-btn outline"
+                onClick={() => setConfirmTarget(null)}
+                disabled={!!confirmingBatch}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                data-testid="btn-motor-dist-confirm-submit"
+                className="dash-btn ok"
+                disabled={!!confirmingBatch}
+              >
+                {confirmingBatch ? <Spin /> : 'Ya, Konfirmasi'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {createOpen && (
         <MotorUnitFormModal
           dealers={dealers}
@@ -517,19 +618,6 @@ export default function MotorUnitTab({
             if (viewMode === 'stocks') fetchStockTotals(query, dealerId);
           }}
           onClose={() => setImportOpen(false)}
-        />
-      )}
-      {distributeOpen && (
-        <MotorUnitDistributeModal
-          dealers={dealerOptions}
-          onSuccess={(res) => {
-            const distributedIds = (res?.data?.units ?? []).map((u) => u?.id).filter(Boolean);
-            setRecentIds(distributedIds);
-            setSuccess(res?.message || 'Unit motor berhasil didistribusikan ke dealer tujuan.');
-            fetchData(viewMode, page, query, status, dealerId);
-            if (viewMode === 'stocks') fetchStockTotals(query, dealerId);
-          }}
-          onClose={() => setDistributeOpen(false)}
         />
       )}
     </div>

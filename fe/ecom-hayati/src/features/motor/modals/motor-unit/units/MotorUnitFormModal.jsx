@@ -3,12 +3,12 @@ import {
   createMotorUnit,
   getDealers,
   errorMessage,
-} from '../../../api/authServices';
-import Modal from '../../../shared/components/Modal';
-import Loading, { Spin } from '../../../shared/components/Loading';
-import Icon from '../../../shared/components/Icon';
-import MotorSelect from '../components/MotorSelect';
-import MotorPriceSelect from '../components/MotorPriceSelect';
+} from '../../../../../api/authServices';
+import Modal from '../../../../../shared/components/Modal';
+import Loading, { Spin } from '../../../../../shared/components/Loading';
+import Icon from '../../../../../shared/components/Icon';
+import MotorSelect from '../../../components/MotorSelect';
+import MotorPriceSelect from '../../../components/MotorPriceSelect';
 
 const EMPTY_FORM = {
   item_code: '',

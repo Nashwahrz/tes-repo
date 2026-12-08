@@ -1,7 +1,7 @@
-import IconButton from '../../../shared/components/IconButton';
-import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
-import Pager from '../../../shared/components/Pager';
-import { formatRp, isMainDealer } from '../utils/formatters';
+import IconButton from '../../../../../shared/components/IconButton';
+import NewBadge, { RECENT_ROW_STYLE } from '../../../../../shared/components/NewBadge';
+import Pager from '../../../../../shared/components/Pager';
+import { formatRp, isMainDealer } from '../../../utils/formatters';
 import MotorUnitStatusBadge from './MotorUnitStatusBadge';
 
 

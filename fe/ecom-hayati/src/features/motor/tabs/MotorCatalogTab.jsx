@@ -81,7 +81,7 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
               onClick={handleExport}
             >
               <Icon name="download" size={15} style={{ flexShrink: 0 }} />
-              <span>{exporting ? 'Mengunduh...' : 'Export Motors'}</span>
+              <span>{exporting ? 'Mengunduh...' : 'Export'}</span>
             </button>
           )}
           {can.import && (
@@ -92,7 +92,7 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
               onClick={() => setImportOpen(true)}
             >
               <Icon name="upload" size={15} style={{ flexShrink: 0 }} />
-              <span>Import Motors</span>
+              <span>Import</span>
             </button>
           )}
         </div>

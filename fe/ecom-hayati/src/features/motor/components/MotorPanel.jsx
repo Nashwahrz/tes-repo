@@ -81,6 +81,7 @@ export default function MotorPanel({
         <MotorPriceTab
           can={{
             change: can.createPerubahanHarga ?? true,
+            export: can.exportPrice ?? can.lihatPrice ?? true,
             import: can.importPrice ?? can.import,
             create: can.createPrice,
             ubah: can.updatePrice ?? true,

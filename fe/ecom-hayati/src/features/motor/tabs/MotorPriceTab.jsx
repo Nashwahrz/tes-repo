@@ -1,7 +1,7 @@
 // src/features/motor/components/MotorPriceTab.jsx
 import { useState } from 'react';
 import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
-import { getMotorPricesPage, importMotorPrice, errorMessage } from '../../../api/authServices';
+import { getMotorPricesPage, importMotorPrice, exportMotorPrices, errorMessage } from '../../../api/authServices';
 import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
@@ -9,8 +9,8 @@ import IconButton from '../../../shared/components/IconButton';
 import Icon from '../../../shared/components/Icon';
 import DetailModal from '../../../shared/components/DetailModal';
 import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
-import MotorPriceFormModal from '../modals/MotorPriceFormModal';
-import MotorPriceChangeModal from '../modals/MotorPriceChangeModal';
+import MotorPriceFormModal from '../modals/motor-price/MotorPriceFormModal';
+import MotorPriceChangeModal from '../modals/motor-price-change/MotorPriceChangeModal';
 import { formatRp } from '../utils/formatters';
 import ImportModal from '../../../shared/components/ImportModal';
 import { downloadMotorPriceTemplate } from '../utils/motorTemplates';
@@ -36,6 +36,7 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
   const [formMode, setFormMode] = useState(null);
   const [recentIds, setRecentIds] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const fetchPrices = async (targetPage = page, searchTerm = query, statusFilter = status) => {
     setLoading(true);
@@ -63,6 +64,21 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
     const active = isAktif(val);
     return <span className={`dash-status ${active ? 'aktif' : 'nonaktif motor-status-nonaktif'}`}>{active ? 'Aktif' : 'Nonaktif'}</span>;
   };
+  const handleExport = async () => {
+    setExporting(true);
+    setError('');
+    try {
+      await exportMotorPrices({
+        search: query.trim() || undefined,
+        status: status || undefined,
+      });
+      setSuccess('Data harga motor berhasil diekspor.');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div>
@@ -89,7 +105,7 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
                 strokeWidth={2.2}
                 style={{ flexShrink: 0 }}
               />
-              <span>Perubahan Harga Motor</span>
+              <span>Perubahan</span>
             </button>
           )}
 
@@ -106,7 +122,23 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
                 strokeWidth={2.2}
                 style={{ flexShrink: 0 }}
               />
-              <span>Tambah Harga Motor</span>
+              <span>Tambah</span>
+            </button>
+          )}
+          {can.export && (
+            <button
+              id="btn-motor-price-export"
+              data-testid="button-export-price-motor"
+              className="dash-btn export"
+              disabled={exporting}
+              onClick={handleExport}
+            >
+              <Icon
+                name="download"
+                size={15}
+                style={{ flexShrink: 0 }}
+              />
+              <span>{exporting ? 'Mengunduh...' : 'Export'}</span>
             </button>
           )}
           {can.import && (

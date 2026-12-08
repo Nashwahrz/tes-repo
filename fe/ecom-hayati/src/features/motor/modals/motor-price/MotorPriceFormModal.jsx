@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { createMotorPrice, errorMessage } from '../../../api/authServices';
-import Modal from '../../../shared/components/Modal';
-import { Spin } from '../../../shared/components/Loading';
-import Icon from '../../../shared/components/Icon';
-import MotorSelect from '../components/MotorSelect';
-import { formatRp, formatThousands } from '../utils/formatters';
+import { createMotorPrice, errorMessage } from '../../../../api/authServices';
+import Modal from '../../../../shared/components/Modal';
+import { Spin } from '../../../../shared/components/Loading';
+import Icon from '../../../../shared/components/Icon';
+import MotorSelect from '../../components/MotorSelect';
+import { formatRp, formatThousands } from '../../utils/formatters';
 
 const EMPTY_FORM = {
   item_code: '',

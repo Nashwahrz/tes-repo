@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getMotorStock, errorMessage } from '../../../api/authServices';
-import DetailModal from '../../../shared/components/DetailModal';
-import Loading from '../../../shared/components/Loading';
-import { getUnitStatusLabel } from '../components/MotorUnitStatusBadge';
+import { getMotorStock, errorMessage } from '../../../../../api/authServices';
+import DetailModal from '../../../../../shared/components/DetailModal';
+import Loading from '../../../../../shared/components/Loading';
+import { getUnitStatusLabel } from '../../../components/motor-unit/units/MotorUnitStatusBadge';
 
 export default function MotorStockDetailModal({ stock, onFilterUnits, onClose }) {
   const [detail, setDetail] = useState(stock);
