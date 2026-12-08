@@ -15,6 +15,7 @@ class MotorStock extends Model
         'item_code',
         'stok_tersedia',
         'stok_dalam_proses',
+        'stok_dalam_perjalanan',
         'stok_gudang',
         'stok_terjual',
     ];
@@ -22,10 +23,11 @@ class MotorStock extends Model
     protected function casts(): array
     {
         return [
-            'stok_tersedia'     => 'integer',
-            'stok_dalam_proses' => 'integer',
-            'stok_gudang'       => 'integer',
-            'stok_terjual'      => 'integer',
+            'stok_tersedia'         => 'integer',
+            'stok_dalam_proses'     => 'integer',
+            'stok_dalam_perjalanan' => 'integer',
+            'stok_gudang'           => 'integer',
+            'stok_terjual'          => 'integer',
         ];
     }
 
@@ -60,16 +62,18 @@ class MotorStock extends Model
      */
     public function syncFromUnits(): self
     {
-        $tersedia    = $this->unitsQuery()->where('status', MotorUnit::STATUS_AVAILABLE)->count();
-        $dalamProses = $this->unitsQuery()->where('status', MotorUnit::STATUS_RESERVED)->count();
-        $terjual     = $this->unitsQuery()->where('status', MotorUnit::STATUS_SOLD)->count();
-        $gudang      = $tersedia + $dalamProses;
+        $tersedia        = $this->unitsQuery()->where('status', MotorUnit::STATUS_AVAILABLE)->count();
+        $dalamProses     = $this->unitsQuery()->where('status', MotorUnit::STATUS_RESERVED)->count();
+        $dalamPerjalanan = $this->unitsQuery()->where('status', MotorUnit::STATUS_IN_TRANSIT)->count();
+        $terjual         = $this->unitsQuery()->where('status', MotorUnit::STATUS_SOLD)->count();
+        $gudang          = $tersedia + $dalamProses;
 
         $this->update([
-            'stok_tersedia'     => $tersedia,
-            'stok_dalam_proses' => $dalamProses,
-            'stok_gudang'       => $gudang,
-            'stok_terjual'      => $terjual,
+            'stok_tersedia'         => $tersedia,
+            'stok_dalam_proses'     => $dalamProses,
+            'stok_dalam_perjalanan' => $dalamPerjalanan,
+            'stok_gudang'           => $gudang,
+            'stok_terjual'          => $terjual,
         ]);
 
         return $this->fresh(['dealer', 'motor']);

@@ -22440,6 +22440,9 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "stok_dalam_perjalanan": {
+                        "type": "integer"
                     }
                 },
                 "required": [
@@ -22451,7 +22454,8 @@
                     "stok_gudang",
                     "stok_terjual",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "stok_dalam_perjalanan"
                 ],
                 "title": "MotorStock"
             },

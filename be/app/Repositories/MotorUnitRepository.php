@@ -383,7 +383,25 @@ class MotorUnitRepository
             });
         }
 
-        return $query->orderByDesc('distributed_at')->paginate($perPage)->withQueryString();
+        $paginator = $query->orderByDesc('distributed_at')->paginate($perPage)->withQueryString();
+
+        return $paginator->through(function ($row) {
+            $pending = (int) ($row->pending_confirm_count ?? 0);
+            $total   = (int) ($row->total_units ?? 0);
+
+            if ($pending <= 0) {
+                $row->status       = 'SUDAH_SAMPAI';
+                $row->status_label = 'Sudah Sampai';
+            } elseif ($pending < $total) {
+                $row->status       = 'SEBAGIAN_SAMPAI';
+                $row->status_label = 'Sebagian Sampai';
+            } else {
+                $row->status       = 'IN_TRANSIT';
+                $row->status_label = 'Dalam Perjalanan';
+            }
+
+            return $row;
+        });
     }
 
     /**

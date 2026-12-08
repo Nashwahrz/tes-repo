@@ -78,7 +78,7 @@ class MotorStockRepository
     {
         return MotorStock::firstOrCreate(
             ['dealer_id' => $dealerId, 'item_code' => strtoupper(trim($itemCode))],
-            ['stok_tersedia' => 0, 'stok_dalam_proses' => 0, 'stok_gudang' => 0, 'stok_terjual' => 0]
+            ['stok_tersedia' => 0, 'stok_dalam_proses' => 0, 'stok_dalam_perjalanan' => 0, 'stok_gudang' => 0, 'stok_terjual' => 0]
         );
     }
 

@@ -101,6 +101,8 @@ class RolePermissionSeeder extends Seeder
                 'motor-units.hapus',
                 'motor-units.logs',
                 'motor-units.distribute',
+                'motor-units.distribute-lihat',
+                'motor-units.distribute-pdf',
                 'motor-units.shipping-lists',
                 'motor-units.email-settings',
                 // 'motor-units.konfirmasi',
