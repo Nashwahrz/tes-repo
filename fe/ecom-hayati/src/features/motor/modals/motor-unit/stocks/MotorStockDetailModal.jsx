@@ -43,6 +43,7 @@ export default function MotorStockDetailModal({ stock, onFilterUnits, onClose })
         ['Stok Tersedia', `${data.stok_tersedia ?? 0} unit`],
         ['Dalam Proses', `${data.stok_dalam_proses ?? 0} unit`],
         ['Stok Gudang', `${data.stok_gudang ?? 0} unit`],
+        ['Stok Rusak', `${data.stok_rusak ?? 0} unit`],
         ['Terjual', `${data.stok_terjual ?? 0} unit`],
       ]}
       onClose={onClose}

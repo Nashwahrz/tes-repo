@@ -20,6 +20,12 @@ const SUMMARY_CARDS = [
     info: 'Total unit yang masih berada di gudang (Stok Tersedia + Dalam Proses).',
   },
   {
+    key: 'rusak',
+    label: 'Stok Rusak',
+    tone: 'is-damaged',
+    info: 'Jumlah unit motor yang di Return.',
+  },
+  {
     key: 'terjual',
     label: 'Terjual',
     tone: '',
@@ -36,9 +42,10 @@ export default function MotorStockSummary({ totals = null, rows = null, style })
           tersedia: acc.tersedia + (Number(s.stok_tersedia) || 0),
           dalamProses: acc.dalamProses + (Number(s.stok_dalam_proses) || 0),
           gudang: acc.gudang + (Number(s.stok_gudang) || 0),
+          rusak: acc.rusak + (Number(s.stok_rusak) || 0),
           terjual: acc.terjual + (Number(s.stok_terjual) || 0),
         }),
-        { tersedia: 0, dalamProses: 0, gudang: 0, terjual: 0 },
+        { tersedia: 0, dalamProses: 0, gudang: 0, rusak: 0, terjual: 0 },
       )
     : null);
 

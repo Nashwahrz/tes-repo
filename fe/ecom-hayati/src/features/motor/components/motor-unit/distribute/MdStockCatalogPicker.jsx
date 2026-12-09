@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getAllMotors, getMotorStocksPage, errorMessage } from '../../../../../api/authServices';
+import { useMemo, useState } from 'react';
 import Loading from '../../../../../shared/components/Loading';
 import Icon from '../../../../../shared/components/Icon';
 import Pager from '../../../../../shared/components/Pager';
@@ -10,16 +9,16 @@ const mapMasterMotor = (m) => ({
   color: m.color_description || '',
 });
 
+const PAGE_SIZE = 10;
 
 export default function MdStockCatalogPicker({
   dIdx = 0,
-  mainDealerId = '',
+  rows = [],
+  loading = false,
   dealer = null,
   dealerStocks = [],
   allocatedElsewhereMap = new Map(),
   items = [],
-  reloadKey = 0,
-  onLoadedStocks,
   onChangeItems,
 }) {
   const [search, setSearch] = useState('');
@@ -27,33 +26,17 @@ export default function MdStockCatalogPicker({
   const [colorFilter, setColorFilter] = useState('');
   const [stockFilter, setStockFilter] = useState('available');
   const [onlySelected, setOnlySelected] = useState(false);
-  const [allMotors, setAllMotors] = useState([]);
-  const [rows, setRows] = useState([]);
-  const [perPage, setPerPage] = useState(10);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    getAllMotors()
-      .then((list) => {
-        if (active) setAllMotors(list);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const optionSource = useMemo(() => {
-    if (allMotors.length > 0) return allMotors;
-    return rows.map((r) => ({
-      item_code: r.item_code,
-      market_name: r.motor?.market_name || r.item_code,
-      color_description: r.motor?.color_description || '',
-    }));
-  }, [allMotors, rows]);
+  const optionSource = useMemo(
+    () =>
+      rows.map((r) => ({
+        item_code: r.item_code,
+        market_name: r.motor?.market_name || r.item_code,
+        color_description: r.motor?.color_description || '',
+      })),
+    [rows],
+  );
 
   const { marketOptions, colorOptions } = useMotorFilterOptions(
     optionSource,
@@ -83,45 +66,6 @@ export default function MdStockCatalogPicker({
       if (!hasMarket) setMarketFilter('');
     }
   };
-
-  const loadAllStocks = async () => {
-    if (!mainDealerId) {
-      setRows([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const first = await getMotorStocksPage({
-        page: 1,
-        dealer_id: mainDealerId,
-      });
-      let all = first.rows;
-      if (first.meta.lastPage > 1) {
-        const rest = await Promise.all(
-          Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
-            getMotorStocksPage({
-              page: i + 2,
-              dealer_id: mainDealerId,
-            }),
-          ),
-        );
-        all = [first, ...rest].flatMap((p) => p.rows);
-      }
-      setRows(all);
-      setPerPage(first.meta.perPage || 10);
-      onLoadedStocks?.(all);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadAllStocks();
-  }, [mainDealerId, reloadKey]);
 
   const itemByCode = useMemo(() => {
     const map = new Map();
@@ -238,14 +182,14 @@ export default function MdStockCatalogPicker({
   };
 
   const totalFiltered = displayRows.length;
-  const lastPage = Math.max(1, Math.ceil(totalFiltered / perPage));
+  const lastPage = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
   const safePage = Math.min(page, lastPage);
   const pageRows = useMemo(() => {
-    const start = (safePage - 1) * perPage;
-    return displayRows.slice(start, start + perPage);
-  }, [displayRows, safePage, perPage]);
-  const startIdx = totalFiltered === 0 ? 0 : (safePage - 1) * perPage + 1;
-  const endIdx = Math.min(totalFiltered, safePage * perPage);
+    const start = (safePage - 1) * PAGE_SIZE;
+    return displayRows.slice(start, start + PAGE_SIZE);
+  }, [displayRows, safePage]);
+  const startIdx = totalFiltered === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endIdx = Math.min(totalFiltered, safePage * PAGE_SIZE);
 
   return (
     <div
@@ -416,8 +360,6 @@ export default function MdStockCatalogPicker({
           </button>
         </div>
       )}
-
-      {error && <div className="motor-alert-error" style={{ marginTop: 10 }}>{error}</div>}
 
       {loading && !onlySelected ? (
         <div style={{ marginTop: 10 }}>

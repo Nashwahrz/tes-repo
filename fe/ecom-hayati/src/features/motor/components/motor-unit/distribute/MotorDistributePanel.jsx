@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   getMotorStocksPage,
   distributeMotorUnits,
@@ -33,8 +33,8 @@ const createEmptyDistribution = () => ({
 export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const mainDealer = useMemo(() => dealers.find((d) => isMainDealer(d)) ?? null, [dealers]);
 
-  const [mdStockMap, setMdStockMap] = useState(() => new Map());
-  const [catalogReloadKey, setCatalogReloadKey] = useState(0);
+  const [mdStocks, setMdStocks] = useState([]);
+  const [loadingMdStocks, setLoadingMdStocks] = useState(true);
 
   const [dealerStocksMap, setDealerStocksMap] = useState({});
   const [loadingDealerMap, setLoadingDealerMap] = useState({});
@@ -44,14 +44,49 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLoadedMdStocks = (loadedRows = []) => {
-    if (!loadedRows.length) return;
-    setMdStockMap((prev) => {
-      const next = new Map(prev);
-      loadedRows.forEach((s) => next.set(s.item_code, s));
-      return next;
-    });
+  const mdStockMap = useMemo(() => {
+    const map = new Map();
+    mdStocks.forEach((s) => map.set(s.item_code, s));
+    return map;
+  }, [mdStocks]);
+
+  const loadMdStocks = async () => {
+    if (!mainDealer?.id) {
+      setMdStocks([]);
+      setLoadingMdStocks(false);
+      return;
+    }
+    setLoadingMdStocks(true);
+    try {
+      const first = await getMotorStocksPage({
+        page: 1,
+        per_page: 100,
+        dealer_id: mainDealer.id,
+      });
+      let all = first.rows;
+      if (first.meta.lastPage > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
+            getMotorStocksPage({
+              page: i + 2,
+              per_page: 100,
+              dealer_id: mainDealer.id,
+            }),
+          ),
+        );
+        all = [first, ...rest].flatMap((p) => p.rows);
+      }
+      setMdStocks(all);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoadingMdStocks(false);
+    }
   };
+
+  useEffect(() => {
+    loadMdStocks();
+  }, [mainDealer?.id]);
 
   const loadDealerStocks = async (targetDealerId) => {
     if (!targetDealerId) return;
@@ -212,8 +247,10 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
       const res = await distributeMotorUnits(payload);
 
       setDistributions([createEmptyDistribution()]);
-      setCatalogReloadKey((k) => k + 1);
-      await Promise.all(targetIds.map((id) => loadDealerStocks(id)));
+      await Promise.all([
+        loadMdStocks(),
+        ...targetIds.map((id) => loadDealerStocks(id)),
+      ]);
       onSuccess?.(res);
     } catch (err) {
       setError(errorMessage(err));
@@ -225,7 +262,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   return (
     <div>
       <p className="dash-card-desc">
-        Pilih <strong>Dealer Tujuan</strong> terlebih dahulu untuk melihat stok saat ini, lalu tambahkan unit motor (<strong>Nama Pasar</strong>, <strong>Warna</strong>, dan <strong>Qty</strong>). Sistem backend akan memilih unit secara otomatis (FIFO).
+        Pilih <strong>Dealer Tujuan</strong> terlebih dahulu untuk melihat stok saat ini, lalu tambahkan unit motor (<strong>Nama Pasar</strong>, <strong>Warna</strong>, dan <strong>Qty</strong>). 
       </p>
 
       {error && <div className="motor-alert-error">{error}</div>}
@@ -312,7 +349,8 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
 
                     <MdStockCatalogPicker
                       dIdx={dIdx}
-                      mainDealerId={mainDealer?.id ?? ''}
+                      rows={mdStocks}
+                      loading={loadingMdStocks}
                       dealer={
                         dist.dealer_id
                           ? dealers.find((d) => String(d.id) === String(dist.dealer_id)) ?? null
@@ -334,8 +372,6 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                         return map;
                       })()}
                       items={dist.items}
-                      reloadKey={catalogReloadKey}
-                      onLoadedStocks={handleLoadedMdStocks}
                       onChangeItems={(entries) => handleSetCatalogItems(dist.key, entries)}
                     />
 

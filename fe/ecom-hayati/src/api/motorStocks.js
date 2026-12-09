@@ -15,9 +15,10 @@ const sumStockRows = (rows) =>
       tersedia: acc.tersedia + (Number(r.stok_tersedia) || 0),
       dalamProses: acc.dalamProses + (Number(r.stok_dalam_proses) || 0),
       gudang: acc.gudang + (Number(r.stok_gudang) || 0),
+      rusak: acc.rusak + (Number(r.stok_rusak) || 0),
       terjual: acc.terjual + (Number(r.stok_terjual) || 0),
     }),
-    { tersedia: 0, dalamProses: 0, gudang: 0, terjual: 0 },
+    { tersedia: 0, dalamProses: 0, gudang: 0, rusak: 0, terjual: 0 },
   );
 
 export const getMotorStockTotals = async (params = {}) => {

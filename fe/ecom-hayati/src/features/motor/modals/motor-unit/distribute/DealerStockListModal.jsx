@@ -69,6 +69,7 @@ export default function DealerStockListModal({ dealer, stocks = [], onClose }) {
                 <th style={{ textAlign: 'center' }}>Tersedia</th>
                 <th style={{ textAlign: 'center' }}>Dalam Proses</th>
                 <th style={{ textAlign: 'center' }}>Stok Gudang</th>
+                <th style={{ textAlign: 'center' }}>Stok Rusak</th>
                 <th style={{ textAlign: 'center' }}>Terjual</th>
               </tr>
             </thead>
@@ -92,6 +93,12 @@ export default function DealerStockListModal({ dealer, stocks = [], onClose }) {
                   <td style={{ textAlign: 'center' }}>
                     <span className="motor-qty-pill is-warehouse">{s.stok_gudang ?? 0}</span>
                   </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <span className="motor-qty-pill is-damaged">{s.stok_rusak ?? 0}</span>
+                  </td>
+                  {/* <td style={{ textAlign: 'center' }}>
+                    <span className="motor-qty-pill">{s.stok_rusak ?? 0}</span>
+                  </td> */}
                   <td style={{ textAlign: 'center' }}>
                     <span className="motor-qty-pill">{s.stok_terjual ?? 0}</span>
                   </td>
