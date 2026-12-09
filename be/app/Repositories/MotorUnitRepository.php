@@ -435,4 +435,29 @@ class MotorUnitRepository
 
         return $query->orderBy('id')->get();
     }
+
+    /**
+     * Ambil daftar unit retur yang sedang dalam perjalanan kembali ke Main Dealer (IN_TRANSIT_RETURN).
+     */
+    public function getIncomingReturns(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    {
+        $query = MotorUnit::query()
+            ->with([
+                'motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
+                'dealer:id,dealer_name,address',
+                'distributionItems' => fn ($q) => $q->where('status', MotorDistributionItem::STATUS_RETURNED)->latest('id'),
+            ])
+            ->where('status', MotorUnit::STATUS_IN_TRANSIT_RETURN);
+
+        if ($search !== null && trim($search) !== '') {
+            $term = trim($search);
+            $query->where(function (Builder $q) use ($term) {
+                $q->where('nomor_rangka', 'ILIKE', "%{$term}%")
+                    ->orWhere('nomor_mesin', 'ILIKE', "%{$term}%")
+                    ->orWhere('item_code', 'ILIKE', "%{$term}%");
+            });
+        }
+
+        return $query->latest('updated_at')->paginate($perPage)->withQueryString();
+    }
 }

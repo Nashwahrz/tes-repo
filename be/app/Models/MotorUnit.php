@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class MotorUnit extends Model
 {
-    public const STATUS_AVAILABLE  = 'AVAILABLE';
-    public const STATUS_RESERVED   = 'RESERVED';
-    public const STATUS_SOLD       = 'SOLD';
-    public const STATUS_IN_TRANSIT = 'IN_TRANSIT';
-    public const STATUS_DAMAGED    = 'DAMAGED';
+    public const STATUS_AVAILABLE         = 'AVAILABLE';
+    public const STATUS_RESERVED          = 'RESERVED';
+    public const STATUS_SOLD              = 'SOLD';
+    public const STATUS_IN_TRANSIT        = 'IN_TRANSIT';
+    public const STATUS_IN_TRANSIT_RETURN = 'IN_TRANSIT_RETURN';
+    public const STATUS_DAMAGED           = 'DAMAGED';
 
     protected $table = 'motor_units';
 
@@ -105,6 +106,11 @@ class MotorUnit extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(MotorUnitMovement::class, 'motor_unit_id');
+    }
+
+    public function distributionItems(): HasMany
+    {
+        return $this->hasMany(MotorDistributionItem::class, 'motor_unit_id');
     }
 
     /**

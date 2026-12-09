@@ -134,7 +134,7 @@ class MotorUnitSeeder extends Seeder
 
                 $stock = MotorStock::firstOrCreate(
                     ['dealer_id' => $mainDealerId, 'item_code' => $itemCode],
-                    ['stok_tersedia' => 0, 'stok_dalam_proses' => 0, 'stok_dalam_perjalanan' => 0, 'stok_gudang' => 0, 'stok_terjual' => 0]
+                    ['stok_tersedia' => 0, 'stok_dalam_proses' => 0, 'stok_dalam_perjalanan' => 0, 'stok_rusak' => 0, 'stok_gudang' => 0, 'stok_terjual' => 0]
                 );
 
                 $unit = MotorUnit::query()->create([

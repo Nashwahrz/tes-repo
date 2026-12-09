@@ -254,7 +254,10 @@ use Illuminate\Support\Facades\Route;
             Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.distribute-lihat');
             Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.distribute-pdf');
             Route::get('/incoming-distributions', [MotorUnitController::class, 'incomingDistributions'])->middleware('permission:motor-units.konfirmasi');
-            Route::post('/distributions/{batchCode}/confirm', [MotorUnitController::class, 'confirmDistribution'])->middleware('permission:motor-units.konfirmasi');
+            Route::post('/distributions/{batchCode}/confirm', [MotorUnitController::class, 'confirmDistribution'])->middleware('permission:motor-units.konfirmasi-datang');
+            Route::get('/returns', [MotorUnitController::class, 'incomingReturns'])->middleware('permission:motor-units.retur-lihat');
+            Route::post('/return', [MotorUnitController::class, 'returnUnits'])->middleware('permission:motor-units.retur');
+            Route::post('/returns/confirm', [MotorUnitController::class, 'confirmReturns'])->middleware('permission:motor-units.konfirmasi-rusak');
             Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.distribute');
             Route::prefix('email-settings')->middleware('permission:motor-units.email-settings')->group(function () {
                 Route::get('/', [MotorImportEmailSettingController::class, 'index']);

@@ -558,15 +558,22 @@ class MotorUnitController extends Controller
     }
 
     /**
-     * Konfirmasi penerimaan unit IN_TRANSIT oleh Kacab (atau Super Admin) menjadi AVAILABLE.
+     * Konfirmasi penerimaan unit IN_TRANSIT oleh Kacab (atau Super Admin) menjadi AVAILABLE,
+     * serta mencatat retur unit rusak (returned_items) jika ada.
      */
     public function confirmDistribution(Request $request, string $batchCode): JsonResponse
     {
         $validated = $request->validate([
-            'catatan' => ['nullable', 'string', 'max:255'],
+            'catatan'                        => ['nullable', 'string', 'max:255'],
+            'returned_items'                 => ['nullable', 'array'],
+            'returned_items.*.motor_unit_id' => ['required_with:returned_items', 'integer', 'min:1'],
+            'returned_items.*.reason'        => ['required_with:returned_items', 'string', 'max:255'],
         ], [
-            'catatan.string' => 'Catatan konfirmasi harus berupa teks.',
-            'catatan.max'    => 'Catatan konfirmasi maksimal 255 karakter.',
+            'catatan.string'                          => 'Catatan konfirmasi harus berupa teks.',
+            'catatan.max'                             => 'Catatan konfirmasi maksimal 255 karakter.',
+            'returned_items.*.motor_unit_id.required' => 'ID unit yang diretur wajib diisi.',
+            'returned_items.*.reason.required'        => 'Alasan retur wajib diisi.',
+            'returned_items.*.reason.max'             => 'Alasan retur maksimal 255 karakter.',
         ]);
 
         try {
@@ -581,9 +588,13 @@ class MotorUnitController extends Controller
                 userId: $user?->id,
                 scopedDealerId: $scopedDealerId,
                 catatan: $validated['catatan'] ?? null,
+                returnedItems: $validated['returned_items'] ?? [],
             );
 
-            return $this->response->success($result, "{$result['count']} unit pada batch {$batchCode} berhasil dikonfirmasi masuk ke dealer.");
+            return $this->response->success(
+                $result,
+                "{$result['count']} unit dikonfirmasi diterima dan {$result['returned_count']} unit diretur pada batch {$batchCode}."
+            );
         } catch (RuntimeException $e) {
             return $this->response->error($e->getMessage(), 422);
         } catch (Throwable $e) {
@@ -591,6 +602,102 @@ class MotorUnitController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError('Gagal mengkonfirmasi penerimaan unit.');
+        }
+    }
+
+    /**
+     * Ajukan retur unit rusak ke Main Dealer (berlaku untuk unit AVAILABLE / IN_TRANSIT di dealer cabang).
+     */
+    public function returnUnits(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'items'                 => ['required', 'array', 'min:1'],
+            'items.*.motor_unit_id' => ['required', 'integer', 'min:1'],
+            'items.*.reason'        => ['required', 'string', 'max:255'],
+        ], [
+            'items.required'                 => 'Daftar unit yang akan diretur wajib diisi.',
+            'items.min'                      => 'Minimal harus ada 1 unit yang diretur.',
+            'items.*.motor_unit_id.required' => 'ID unit yang diretur wajib diisi.',
+            'items.*.reason.required'        => 'Alasan retur wajib diisi.',
+            'items.*.reason.max'             => 'Alasan retur maksimal 255 karakter.',
+        ]);
+
+        try {
+            $user           = $request->user();
+            $roleName       = $user?->relationLoaded('role') ? $user->role?->role_name : $user?->role()->value('role_name');
+            $scopedDealerId = ($roleName !== \App\Enums\RoleEnum::SuperAdmin->value && $user?->fk_dealer)
+                ? (int) $user->fk_dealer
+                : null;
+
+            $result = $this->service->returnUnits(
+                items: $validated['items'],
+                userId: $user?->id,
+                scopedDealerId: $scopedDealerId,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit berhasil diajukan retur ke Main Dealer.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error('Gagal mengajukan retur unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengajukan retur unit motor.');
+        }
+    }
+
+    /**
+     * Daftar unit retur yang sedang dalam perjalanan kembali ke Main Dealer (khusus Main Dealer / Super Admin).
+     */
+    public function incomingReturns(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage = $this->paginateController->getPerPage($request);
+            $search  = $request->query('search');
+
+            $returns = $this->repository->getIncomingReturns($perPage, $search);
+
+            return $this->response->list($returns, 'Daftar unit retur menuju Main Dealer berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil daftar retur unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    /**
+     * Konfirmasi penerimaan fisik unit retur oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED).
+     */
+    public function confirmReturns(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'unit_ids'   => ['required', 'array', 'min:1'],
+            'unit_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'catatan'    => ['nullable', 'string', 'max:255'],
+        ], [
+            'unit_ids.required' => 'Daftar ID unit retur wajib diisi.',
+            'unit_ids.min'      => 'Minimal pilih 1 unit retur untuk dikonfirmasi.',
+            'catatan.max'       => 'Catatan konfirmasi maksimal 255 karakter.',
+        ]);
+
+        try {
+            $result = $this->service->confirmReturnUnits(
+                unitIds: $validated['unit_ids'],
+                userId: $request->user()?->id,
+                catatan: $validated['catatan'] ?? null,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit retur berhasil dikonfirmasi masuk ke stok rusak Main Dealer.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error('Gagal konfirmasi penerimaan retur unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengkonfirmasi penerimaan unit retur.');
         }
     }
 
