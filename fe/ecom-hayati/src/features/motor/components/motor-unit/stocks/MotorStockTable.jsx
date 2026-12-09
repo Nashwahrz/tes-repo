@@ -63,8 +63,8 @@ export default function MotorStockTable({ rows, meta, totals, onPage, onSelectDe
                       id={`btn-motor-stock-detail-${s.id}`}
                       data-testid="button-detail-motor-stock"
                       icon="view"
-                      label="Detail"
-                      tone="info"
+                      label="Detail Stok"
+                      tone="amber"
                       compact
                       onClick={() => onSelectDetail(s)}
                     />

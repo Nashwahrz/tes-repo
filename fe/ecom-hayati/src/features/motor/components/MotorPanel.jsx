@@ -16,11 +16,28 @@ export default function MotorPanel({
   can = {
     import: true,
     export: true,
+    importMotor: true,
+    exportMotor: true,
     lihatMotor: true,
     lihatPerubahanHarga: true,
     lihatUnit: true,
-    lihatPrice: true,
+    lihatUnitList: true,
+    lihatStock: true,
+    lihatDistributionHistory: true,
+    downloadDistributionPdf: true,
+    confirmDistribution: true,
+    returnDistribution: true,
+    lihatHistoryImportMotor: true,
+    lihatUnitLog: true,
+    importUnit: true,
+    exportUnit: true,
     createUnit: true,
+    distributeUnit: true,
+    lihatPrice: true,
+    importPrice: true,
+    exportPrice: true,
+    createPrice: true,
+    updatePrice: true,
     createPerubahanHarga: true,
     approvePerubahanHarga: true,
   },
@@ -34,12 +51,7 @@ export default function MotorPanel({
   const createUnit = can.createUnit ?? true;
   const lihatPerubahanHarga = can.lihatPerubahanHarga ?? true;
 
-  const tabs = [
-    ...(lihatMotor ? ['daftar-motor'] : []),
-    ...(lihatPrice ? ['harga-motor'] : []),
-    ...(lihatPerubahanHarga ? ['perubahan-harga'] : []),
-    ...(lihatUnit ? ['motor-unit'] : []),
-  ];
+  const tabs = [...(lihatMotor ? ['daftar-motor'] : []), ...(lihatPrice ? ['harga-motor'] : []), ...(lihatPerubahanHarga ? ['perubahan-harga'] : []), ...(lihatUnit ? ['motor-unit'] : [])];
 
   const [tab, setTab] = useState(tabs[0] ?? 'daftar-motor');
   const activeTab = tabs.includes(tab) ? tab : tabs[0];
@@ -74,9 +86,7 @@ export default function MotorPanel({
         </div>
       )}
 
-      {activeTab === 'daftar-motor' && (
-        <MotorCatalogTab can={{ import: can.importMotor ?? can.import, export: can.exportMotor ?? can.export }} />
-      )}
+      {activeTab === 'daftar-motor' && <MotorCatalogTab can={{ import: can.importMotor ?? can.import, export: can.exportMotor ?? can.export }} />}
       {activeTab === 'harga-motor' && (
         <MotorPriceTab
           can={{
@@ -110,6 +120,9 @@ export default function MotorPanel({
             unit: can.lihatUnitList ?? true,
             stock: can.lihatStock ?? true,
             distributionHistory: can.lihatDistributionHistory ?? true,
+            downloadDistributionPdf: can.downloadDistributionPdf ?? true,
+            confirmDistribution: can.confirmDistribution ?? false,
+            returnDistribution: can.returnDistribution ?? false,
             importHistory: can.lihatHistoryImportMotor ?? true,
             logs: can.lihatUnitLog ?? true,
           }}

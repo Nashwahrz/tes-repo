@@ -31,6 +31,10 @@
 
 .ico-btn.reject:hover:not(:disabled) { color: #991b1b; background: #fee4e2; border-color: #fda29b; }
 
+.ico-btn.amber { color: #b45309; background: #fffbeb; border-color: #fcd34d; }
+
+.ico-btn.amber:hover:not(:disabled) { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+
 .ico-btn:focus-visible { outline: none; box-shadow: var(--ring); }
 
 .ico-btn:disabled { opacity: 0.45; cursor: not-allowed; }

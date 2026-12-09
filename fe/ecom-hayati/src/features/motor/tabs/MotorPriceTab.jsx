@@ -283,8 +283,8 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
                           id={`btn-motor-price-detail-${p.id}`}
                           data-testid="button-detail-motor-price"
                           icon="view"
-                          label="Detail"
-                          tone="info"
+                          label="Detail Harga"
+                          tone="amber"
                           compact
                           onClick={() => setDetailRow(p)}
                         />
