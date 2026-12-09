@@ -7,9 +7,9 @@ import Pager from '../../../shared/components/Pager';
 import IconButton from '../../../shared/components/IconButton';
 import Icon from '../../../shared/components/Icon';
 import NewBadge, { RECENT_ROW_STYLE } from '../../../shared/components/NewBadge';
-import MotorPriceChangeModal from '../modals/MotorPriceChangeModal';
-import MotorPriceChangeDetailModal from '../modals/MotorPriceChangeDetailModal';
-import MotorPriceChangeActionModal from '../modals/MotorPriceChangeActionModal';
+import MotorPriceChangeModal from '../modals/motor-price-change/MotorPriceChangeModal';
+import MotorPriceChangeDetailModal from '../modals/motor-price-change/MotorPriceChangeDetailModal';
+import MotorPriceChangeActionModal from '../modals/motor-price-change/MotorPriceChangeActionModal';
 import { formatRp } from '../utils/formatters';
 import { fmtWaktu } from '../../../shared/utils/formatDate';
 

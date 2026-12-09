@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { getMotorUnitsPage, errorMessage } from '../../../api/authServices';
-import Modal from '../../../shared/components/Modal';
-import Pager from '../../../shared/components/Pager';
-import { Spin } from '../../../shared/components/Loading';
-import Icon from '../../../shared/components/Icon';
-import '../../../shared/styles/picker.css';
+import { getMotorUnitsPage, errorMessage } from '../../../../../api/authServices';
+import Modal from '../../../../../shared/components/Modal';
+import Pager from '../../../../../shared/components/Pager';
+import { Spin } from '../../../../../shared/components/Loading';
+import Icon from '../../../../../shared/components/Icon';
+import '../../../../../shared/styles/picker.css';
 
 export default function MotorUnitMultiSelect({
   id = 'motor-unit-multi-select',

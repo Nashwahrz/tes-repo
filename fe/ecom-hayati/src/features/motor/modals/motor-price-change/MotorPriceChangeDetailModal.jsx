@@ -1,6 +1,6 @@
-import DetailModal from '../../../shared/components/DetailModal';
-import { fmtWaktu } from '../../../shared/utils/formatDate';
-import { formatRp } from '../utils/formatters';
+import DetailModal from '../../../../shared/components/DetailModal';
+import { fmtWaktu } from '../../../../shared/utils/formatDate';
+import { formatRp } from '../../utils/formatters';
 
 const STATUS_LABELS = {
   PENDING: 'Menunggu',

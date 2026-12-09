@@ -3,10 +3,10 @@ import {
   ApproveMotorPriceNew,
   RejectMotorPriceNew,
   errorMessage,
-} from '../../../api/authServices';
-import Modal from '../../../shared/components/Modal';
-import Icon from '../../../shared/components/Icon';
-import { Spin } from '../../../shared/components/Loading';
+} from '../../../../api/authServices';
+import Modal from '../../../../shared/components/Modal';
+import Icon from '../../../../shared/components/Icon';
+import { Spin } from '../../../../shared/components/Loading';
 
 
 export default function MotorPriceChangeActionModal({ target, onSuccess, onError, onClose }) {

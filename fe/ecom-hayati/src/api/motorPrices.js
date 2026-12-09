@@ -33,3 +33,19 @@ export const importMotorPrice = async (file) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   })).data;
 };
+
+export const exportMotorPrices = async (params = {}) => {
+  const res = await api.get('/motor-prices/export', {
+    params,
+    responseType: 'blob',
+  });
+  const name =
+    /filename="?([^";]+)"?/i.exec(res.headers?.['content-disposition'] ?? '')?.[1] ??
+    `data_harga_motor_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+};

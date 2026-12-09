@@ -1,14 +1,17 @@
-import IconButton from '../../../shared/components/IconButton';
-import Pager from '../../../shared/components/Pager';
-import { fmtWaktu } from '../../../shared/utils/formatDate';
-import { isMainDealer } from '../utils/formatters';
+import IconButton from '../../../../../shared/components/IconButton';
+import Pager from '../../../../../shared/components/Pager';
+import { fmtWaktu } from '../../../../../shared/utils/formatDate';
+import { isMainDealer } from '../../../utils/formatters';
 
 export default function MotorDistributionTable({
   rows,
   meta,
+  canConfirm = false,
   downloadingBatch,
+  confirmingBatch,
   onPage,
   onDownloadPdf,
+  onConfirm,
 }) {
   return (
     <>
@@ -53,6 +56,18 @@ export default function MotorDistributionTable({
                 <td className="dash-cell-clamp">{d.catatan || '-'}</td>
                 <td className="col-aksi">
                   <div className="dash-actions">
+                    {canConfirm && !d.confirmed_at && String(d.status || '').toUpperCase() !== 'CONFIRMED' && (
+                      <IconButton
+                        id={`btn-motor-dist-confirm-${d.batch_code}`}
+                        data-testid="button-confirm-distribution"
+                        icon="check"
+                        label="Konfirmasi Distribusi"
+                        tone="success"
+                        compact
+                        disabled={confirmingBatch === d.batch_code}
+                        onClick={() => onConfirm?.(d)}
+                      />
+                    )}
                     <IconButton
                       id={`btn-motor-dist-pdf-${d.batch_code}`}
                       data-testid="button-download-distribution-pdf"

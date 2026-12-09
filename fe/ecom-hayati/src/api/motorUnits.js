@@ -20,6 +20,8 @@ export const getHistoryImportMotors = async (params = {}) => {
   return toPage(response.data);
 };
 
+
+
 export const downloadDistributionPdf = async (batchCode) => {
   const res = await api.get(`/motor-units/distributions/${encodeURIComponent(batchCode)}/pdf`, {
     responseType: 'blob',
@@ -49,6 +51,11 @@ export const importMotorUnits = async (file) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   })).data;
 };
+
+export const confirmDistributionMotorUnits = async (payload, batchCode) =>
+  (await api.post(`/motor-units/distributions/${encodeURIComponent(batchCode)}/confirm`, payload)).data;
+
+
 
 export const exportMotorUnits = async (params = {}) => {
   const res = await api.get('/motor-units/export', {
