@@ -492,6 +492,26 @@ class MotorUnitController extends Controller
     }
 
     /**
+     * Detail transaksi distribusi per batch_code beserta daftar unitnya (JSON) untuk dilihat/dipilih Kacab saat konfirmasi/retur.
+     */
+    public function distributionDetail(string $batchCode): JsonResponse
+    {
+        try {
+            $distribution = $this->repository->getDistributionDetail($batchCode);
+            if (! $distribution) {
+                return $this->response->notFound("Data distribusi dengan nomor batch {$batchCode} tidak ditemukan.");
+            }
+
+            return $this->response->success($distribution, 'Detail transaksi distribusi berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error("Gagal mengambil detail distribusi {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengambil detail transaksi distribusi.');
+        }
+    }
+
+    /**
      * Download laporan PDF untuk satu transaksi distribusi tertentu (berdasarkan batch_code).
      */
     public function distributionPdf(string $batchCode)

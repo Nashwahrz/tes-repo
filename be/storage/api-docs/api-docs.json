@@ -13700,6 +13700,109 @@
                 }
             }
         },
+        "/motor-units/distributions/{batchCode}": {
+            "get": {
+                "operationId": "motorUnit.distributionDetail",
+                "summary": "Detail transaksi distribusi per batch_code beserta daftar unitnya (JSON) untuk dilihat/dipilih Kacab saat konfirmasi/retur",
+                "tags": [
+                    "MotorUnit"
+                ],
+                "parameters": [
+                    {
+                        "name": "batchCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal mengambil detail transaksi distribusi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Detail transaksi distribusi berhasil diambil."
+                                        },
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/MotorDistribution"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/motor-units/distributions/{batchCode}/pdf": {
             "get": {
                 "operationId": "motorUnit.distributionPdf",
@@ -22654,6 +22757,90 @@
                     "updated_at"
                 ],
                 "title": "Motor"
+            },
+            "MotorDistribution": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "batch_code": {
+                        "type": "string"
+                    },
+                    "dealer_id": {
+                        "type": "integer"
+                    },
+                    "distributed_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "distributed_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "confirmed_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "confirmed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "catatan": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "status_label": {
+                        "type": "string",
+                        "enum": [
+                            "Sudah Sampai",
+                            "Sebagian Sampai",
+                            "Retur",
+                            "Dalam Perjalanan"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "batch_code",
+                    "dealer_id",
+                    "distributed_by",
+                    "distributed_at",
+                    "status",
+                    "confirmed_by",
+                    "confirmed_at",
+                    "catatan",
+                    "created_at",
+                    "updated_at",
+                    "status_label"
+                ],
+                "title": "MotorDistribution"
             },
             "MotorImportEmailSetting": {
                 "type": "object",

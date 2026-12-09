@@ -414,6 +414,40 @@ class MotorUnitRepository
     }
 
     /**
+     * Ambil detail 1 transaksi distribusi beserta daftar unitnya (JSON, dibatasi dealer untuk non-SuperAdmin).
+     */
+    public function getDistributionDetail(string $batchCode): ?MotorDistribution
+    {
+        $query = MotorDistribution::query()
+            ->with([
+                'dealer:id,dealer_name,address',
+                'distributedBy:id,name,email',
+                'confirmedBy:id,name,email',
+                'items' => fn ($q) => $q->orderBy('id'),
+                'items.unit:id,dealer_id,item_code,tahun_produksi,kode_do,no_surat_jalan,tgl_surat_jalan,no_polisi,kode_negara,nomor_rangka,nomor_mesin,status',
+                'items.unit.motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
+            ])
+            ->where('batch_code', $batchCode);
+
+        if (Auth::check()) {
+            $user     = Auth::user();
+            $roleName = $user->relationLoaded('role')
+                ? $user->role?->role_name
+                : $user->role()->value('role_name');
+
+            if ($roleName !== RoleEnum::SuperAdmin->value) {
+                if ($user->fk_dealer) {
+                    $query->where('dealer_id', $user->fk_dealer);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            }
+        }
+
+        return $query->first();
+    }
+
+    /**
      * Ambil detail unit pada satu transaksi distribusi (batch_code).
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, MotorUnitMovement>

@@ -252,6 +252,8 @@ use Illuminate\Support\Facades\Route;
             Route::post('/import', [MotorUnitController::class, 'import'])->middleware('permission:motor-units.tambah');
             Route::get('/shipping-lists', [MotorUnitController::class, 'shippingLists'])->middleware('permission:motor-units.shipping-lists');
             Route::get('/distributions', [MotorUnitController::class, 'distributions'])->middleware('permission:motor-units.distribute-lihat');
+            // Route::get('/distributions/{batchCode}', [MotorUnitController::class, 'distributionDetail'])->middleware('permission:motor-units.distribute-lihat,motor-units.konfirmasi');
+            Route::get('/distributions/{batchCode}', [MotorUnitController::class, 'distributionDetail'])->middleware('permission:motor-units.distribute-lihat,motor-units.konfirmasi');
             Route::get('/distributions/{batchCode}/pdf', [MotorUnitController::class, 'distributionPdf'])->middleware('permission:motor-units.distribute-pdf');
             Route::get('/incoming-distributions', [MotorUnitController::class, 'incomingDistributions'])->middleware('permission:motor-units.konfirmasi');
             Route::post('/distributions/{batchCode}/confirm', [MotorUnitController::class, 'confirmDistribution'])->middleware('permission:motor-units.konfirmasi-datang');
