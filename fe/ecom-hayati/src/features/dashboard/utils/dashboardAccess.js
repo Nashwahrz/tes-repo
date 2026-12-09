@@ -1,5 +1,23 @@
 import {
-  MENU_HOME, MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_ACC, MENU_ROLE, MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT, MENU_LOG, MENU_AGAMA, MENU_PEKERJAAN, MENU_PROVINSI, MENU_KABUPATEN, MENU_KECAMATAN, MENU_KELURAHAN,
+  MENU_HOME,
+  MENU_MOTOR,
+  MENU_PENJUALAN,
+  MENU_DEALER,
+  MENU_KONSUMEN,
+  MENU_ACC,
+  MENU_ROLE,
+  MENU_WHITELIST,
+  MENU_SMTP,
+  MENU_URLIP,
+  MENU_OCR,
+  MENU_RATELIMIT,
+  MENU_LOG,
+  MENU_AGAMA,
+  MENU_PEKERJAAN,
+  MENU_PROVINSI,
+  MENU_KABUPATEN,
+  MENU_KECAMATAN,
+  MENU_KELURAHAN,
 } from './menuPaths';
 import { MENU_URL } from './navConfig';
 import { availableLogSources } from '../../../api/activityLogs';
@@ -39,17 +57,15 @@ export function deriveAccess(access) {
     importMotor: can('motors.tambah'),
     exportMotor: can('motors.lihat'),
     lihatMotor: can('motors.lihat'),
-    lihatUnit:
-      can('motor-units.lihat')
-      || can('motors.lihat')
-      || can('motor-stocks.lihat')
-      || can('motor-units.distribute')
-      || can('motor-units.shipping-lists')
-      || can('motor-units.logs'),
+    lihatUnit: can('motor-units.lihat') || can('motors.lihat') || can('motor-stocks.lihat') || can('motor-units.distribute') || can('motor-units.shipping-lists') || can('motor-units.logs'),
     lihatUnitList: can('motor-units.lihat'),
     lihatStock: can('motors.lihat') || can('motor-stocks.lihat'),
-    lihatDistributionHistory: can('motor-units.distribute'),
+    lihatDistributionHistory: can('motor-units.distribute-lihat'),
+    downloadDistributionPdf: can('motor-units.distribute-pdf'),
+    confirmDistribution: can('motor-units.konfirmasi-datang'),
+    returnDistribution: can('motor-units.retur'),
     lihatHistoryImportMotor: can('motor-units.shipping-lists'),
+    lihatUnitDistribute: can('motor-units.distribute-lihat'),
     lihatUnitLog: can('motor-units.logs'),
     importUnit: can('motor-units.tambah'),
     exportUnit: can('motor-units.lihat'),
@@ -58,7 +74,7 @@ export function deriveAccess(access) {
     lihatPrice: can('motors.lihat') || can('motor-prices.lihat'),
     exportPrice: can('motors.lihat') || can('motor-prices.lihat'),
     importPrice: can('motors.tambah') || can('motor-prices.tambah'),
-    exportUnit: can('motor-prices.lihat') || can('motors.lihat') ,
+    exportUnit: can('motor-prices.lihat') || can('motors.lihat'),
     createPrice: can('motors.tambah') || can('motor-prices.tambah'),
     updatePrice: can('motors.ubah') || can('motor-prices.ubah'),
     lihatPerubahanHarga: can('motor-price-changes.lihat'),
@@ -89,8 +105,29 @@ export function deriveAccess(access) {
   ];
 
   return {
-    hasMenu, can, menus,
-    canDealer, canUsers, canSales, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole,
-    canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canLog, logSources, canRateLimit, canVerifyKonsumen, canMotor,
+    hasMenu,
+    can,
+    menus,
+    canDealer,
+    canUsers,
+    canSales,
+    canKonsumen,
+    canAcc,
+    canActivate,
+    canRoleMenu,
+    canRolePerm,
+    canRole,
+    canWhitelist,
+    canUrlIp,
+    canOcr,
+    canSmtp,
+    canLoginLog,
+    canKonsumenLog,
+    canOtpLog,
+    canLog,
+    logSources,
+    canRateLimit,
+    canVerifyKonsumen,
+    canMotor,
   };
 }

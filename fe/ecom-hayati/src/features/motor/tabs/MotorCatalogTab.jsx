@@ -169,8 +169,8 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
                           id={`btn-motor-detail-${m.id}`}
                           data-testid="button-detail-data-motor"
                           icon="view"
-                          label="Detail"
-                          tone="info"
+                          label="Detail Motor"
+                          tone="amber"
                           compact
                           onClick={() => setDetailRow(m)}
                         />

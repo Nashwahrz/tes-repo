@@ -662,6 +662,18 @@ select.dash-input, .dash-select {
 
 .dash-btn.reject:not(:disabled):hover { background: #fef3f2; border-color: #d92d20; }
 
+.dash-btn.danger { color: #fff; background: #d92d20; border: 1px solid #d92d20; }
+
+.dash-btn.danger:not(:disabled):hover { background: #b42318; border-color: #b42318; }
+
+.dash-btn.ok-outline { color: var(--ink); background: #fff; border: 1px solid var(--line); }
+
+.dash-btn.ok-outline:not(:disabled):hover { color: #067647; border-color: #079455; background: #ecfdf3; }
+
+.dash-btn.danger-outline { color: var(--ink); background: #fff; border: 1px solid var(--line); }
+
+.dash-btn.danger-outline:not(:disabled):hover { color: #b42318; border-color: #d92d20; background: #fef3f2; }
+
 .dash-table td .dash-actions { flex-wrap: nowrap; }
 
 .dash-table td .dash-actions .dash-btn { white-space: nowrap; }

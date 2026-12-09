@@ -92,8 +92,8 @@ export default function MotorImportHistoryTable({ rows, meta, onPage }) {
                         id={`btn-motor-import-detail-${item.id}`}
                         data-testid="button-detail-motor-import"
                         icon="view"
-                        label="Detail"
-                        tone="info"
+                        label="Detail import"
+                        tone="amber"
                         compact
                         onClick={() => setDetailRow(item)}
                       />

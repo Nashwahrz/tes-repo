@@ -5,7 +5,16 @@ import { formatRp, isMainDealer } from '../../../utils/formatters';
 import MotorUnitStatusBadge from './MotorUnitStatusBadge';
 
 
-export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onSelectDetail }) {
+export default function MotorUnitTable({
+  rows,
+  meta,
+  recentIds = [],
+  tglSort = '',
+  onToggleTglSort,
+  onPage,
+  onSelectDetail,
+}) {
+  const sortIndicator = tglSort === 'asc' ? '↑' : tglSort === 'desc' ? '↓' : '⇅';
   return (
     <>
       <div className="dash-table-wrap">
@@ -17,6 +26,29 @@ export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onS
               <th>No. Rangka / Mesin</th>
               <th>Dealer</th>
               <th>Harga Dasar</th>
+              <th>
+                <button
+                  type="button"
+                  data-testid="btn-sort-tgl-surat-jalan"
+                  onClick={onToggleTglSort}
+                  title="Urutkan Tanggal Surat Jalan (Terbaru / Terlama)"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    padding: 0,
+                    font: 'inherit',
+                    fontWeight: 'inherit',
+                    color: tglSort ? 'var(--accent)' : 'inherit',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <span>Tanggal Surat Jalan</span>
+                  <span aria-hidden="true" style={{ fontSize: 11 }}>{sortIndicator}</span>
+                </button>
+              </th>
               <th>Status</th>
               <th className="col-aksi">Aksi</th>
             </tr>
@@ -57,6 +89,7 @@ export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onS
                   <td className="motor-nowrap">
                     {priceObj?.harga_kosong != null ? formatRp(priceObj.harga_kosong) : '-'}
                   </td>
+                  <td>{u.tgl_surat_jalan ?? '-'}</td>
                   <td><MotorUnitStatusBadge status={u.status} /></td>
                   <td className="col-aksi">
                     <div className="dash-actions">
@@ -64,8 +97,8 @@ export default function MotorUnitTable({ rows, meta, recentIds = [], onPage, onS
                         id={`btn-motor-unit-detail-${u.id}`}
                         data-testid="button-detail-motor-unit"
                         icon="view"
-                        label="Detail"
-                        tone="info"
+                        label="Detail Unit"
+                        tone="amber"
                         compact
                         onClick={() => onSelectDetail(u)}
                       />

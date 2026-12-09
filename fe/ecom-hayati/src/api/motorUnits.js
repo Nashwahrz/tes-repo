@@ -19,7 +19,14 @@ export const getHistoryImportMotors = async (params = {}) => {
   const response = await api.get('/motor-units/shipping-lists', { params });
   return toPage(response.data);
 };
-
+export const getHistoryDistributeUnit = async (batchCode, params = {}) => {
+  const response = await api.get(`/motor-units/distributions/${encodeURIComponent(batchCode)}`, { params });
+  const detail = response.data?.data ?? {};
+  return {
+    rows: Array.isArray(detail.items) ? detail.items : [],
+    detail,
+  };
+};
 
 
 export const downloadDistributionPdf = async (batchCode) => {
@@ -54,6 +61,9 @@ export const importMotorUnits = async (file) => {
 
 export const confirmDistributionMotorUnits = async (payload, batchCode) =>
   (await api.post(`/motor-units/distributions/${encodeURIComponent(batchCode)}/confirm`, payload)).data;
+
+export const returnDistributionMotorUnits = async (payload) =>
+  (await api.post(`/motor-units/return`, payload)).data;
 
 
 

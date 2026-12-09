@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
 import {
+  getAllMotors,
   getMotorUnitsPage,
   getMotorStocksPage,
   getMotorStockTotals,
   getHistoryDistribusiMotors,
   downloadDistributionPdf,
-  confirmDistributionMotorUnits,
   getHistoryImportMotors,
   getDealers,
   errorMessage,
@@ -14,9 +14,8 @@ import {
   exportMotorUnits,
 } from '../../../api/authServices';
 import Toast from '../../../shared/components/Toast';
-import Loading, { Spin } from '../../../shared/components/Loading';
+import Loading from '../../../shared/components/Loading';
 import Icon from '../../../shared/components/Icon';
-import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import ImportModal from '../../../shared/components/ImportModal';
 import MotorStockTable from '../components/motor-unit/stocks/MotorStockTable';
@@ -24,13 +23,21 @@ import MotorUnitTable from '../components/motor-unit/units/MotorUnitTable';
 import MotorDistributionTable from '../components/motor-unit/history-distribusi/MotorDistributionTable';
 import MotorImportHistoryTable, { IMPORT_STATUS_OPTIONS } from '../components/motor-unit/history-import/MotorImportHistoryTable';
 import MotorDistributePanel from '../components/motor-unit/distribute/MotorDistributePanel';
+import { SearchableFilterSelect, useMotorFilterOptions } from '../components/MotorFilterToolbar';
 import MotorUnitLogPanel from '../../logs/components/MotorUnitLogPanel';
 import { UNIT_STATUS_OPTIONS } from '../components/motor-unit/units/MotorUnitStatusBadge';
 import MotorUnitDetailModal from '../modals/motor-unit/units/MotorUnitDetailModal';
 import MotorUnitFormModal from '../modals/motor-unit/units/MotorUnitFormModal';
 import MotorStockDetailModal from '../modals/motor-unit/stocks/MotorStockDetailModal';
+import MotorDistributionDetailModal from '../modals/motor-unit/history-distribusi/MotorDistributionDetailModal';
+import MotorDistributionConfirmModal from '../modals/motor-unit/history-distribusi/MotorDistributionConfirmModal';
 import { isMainDealer } from '../utils/formatters';
 import { downloadMotorUnitTemplate } from '../utils/motorTemplates';
+
+const mapMasterMotor = (m) => ({
+  marketName: m.market_name || m.item_code || '',
+  color: m.color_description || '',
+});
 
 export default function MotorUnitTab({
   can = {
@@ -41,6 +48,9 @@ export default function MotorUnitTab({
     unit: true,
     stock: true,
     distributionHistory: true,
+    downloadDistributionPdf: true,
+    confirmDistribution: true,
+    returnDistribution: true,
     historyImportMotor: true,
     logs: true,
   },
@@ -50,6 +60,9 @@ export default function MotorUnitTab({
   const canStock = can.stock ?? true;
   const canDistribute = can.distribute ?? true;
   const canDistributionHistory = can.distributionHistory ?? canUnit;
+  const canDownloadDistributionPdf = can.downloadDistributionPdf ?? true;
+  const canConfirmDistribution = can.confirmDistribution ?? false;
+  const canReturnDistribution = can.returnDistribution ?? false;
   const canHistoryImportMotor = can.historyImportMotor ?? can.importHistory ?? canUnit;
   const canLogs = can.logs ?? canUnit;
 
@@ -66,10 +79,7 @@ export default function MotorUnitTab({
   const viewMode = viewModes.some((m) => m.key === selectedMode) ? selectedMode : (viewModes[0]?.key ?? 'units');
   const [dealerOptions, setDealerOptions] = useState(dealers);
   const canFilterDealer = dealerOptions.length > 1;
-  const sortedDealerOptions = [
-    ...dealerOptions.filter((d) => isMainDealer(d)),
-    ...dealerOptions.filter((d) => !isMainDealer(d)),
-  ];
+  const sortedDealerOptions = [...dealerOptions.filter((d) => isMainDealer(d)), ...dealerOptions.filter((d) => !isMainDealer(d))];
 
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
@@ -78,20 +88,23 @@ export default function MotorUnitTab({
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [dealerId, setDealerId] = useState('');
+  const [marketFilter, setMarketFilter] = useState('');
+  const [colorFilter, setColorFilter] = useState('');
+  const [tglSort, setTglSort] = useState('');
+  const [allMotors, setAllMotors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [detailRow, setDetailRow] = useState(null);
   const [stockDetailRow, setStockDetailRow] = useState(null);
+  const [distDetailRow, setDistDetailRow] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [recentIds, setRecentIds] = useState([]);
   const [exporting, setExporting] = useState(false);
   const [downloadingBatch, setDownloadingBatch] = useState('');
   const [downloadTarget, setDownloadTarget] = useState(null);
-  const [confirmingBatch, setConfirmingBatch] = useState('');
   const [confirmTarget, setConfirmTarget] = useState(null);
-  const [confirmNote, setConfirmNote] = useState('');
 
   useEffect(() => {
     if (dealers.length > 0) {
@@ -100,48 +113,145 @@ export default function MotorUnitTab({
     }
     let active = true;
     getDealers()
-      .then((res) => { if (active) setDealerOptions(res); })
+      .then((res) => {
+        if (active) setDealerOptions(res);
+      })
       .catch(() => {});
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [dealers]);
 
-  const fetchData = async (
-    mode = viewMode,
-    targetPage = page,
-    searchTerm = query,
-    statusFilter = status,
-    dealerFilter = dealerId,
-  ) => {
+  useEffect(() => {
+    let active = true;
+    getAllMotors()
+      .then((list) => {
+        if (active) setAllMotors(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const optionSource = useMemo(() => {
+    if (allMotors.length > 0) return allMotors;
+    return rows.map((r) => ({
+      item_code: r.item_code,
+      market_name: r.motor?.market_name || r.item_code || '',
+      color_description: r.motor?.color_description || '',
+    }));
+  }, [allMotors, rows]);
+
+  const { marketOptions, colorOptions } = useMotorFilterOptions(
+    optionSource,
+    mapMasterMotor,
+    marketFilter,
+    colorFilter,
+  );
+
+  const handleMarketChange = (nextMarket) => {
+    setMarketFilter(nextMarket);
+    setPage(1);
+    if (nextMarket && colorFilter) {
+      const hasColor = optionSource.some(
+        (m) => (m.market_name || m.item_code) === nextMarket && m.color_description === colorFilter,
+      );
+      if (!hasColor) setColorFilter('');
+    }
+  };
+
+  const handleColorChange = (nextColor) => {
+    setColorFilter(nextColor);
+    setPage(1);
+    if (nextColor && marketFilter) {
+      const hasMarket = optionSource.some(
+        (m) => (m.market_name || m.item_code) === marketFilter && m.color_description === nextColor,
+      );
+      if (!hasMarket) setMarketFilter('');
+    }
+  };
+
+  const fetchData = async (mode = viewMode, targetPage = page, searchTerm = query, statusFilter = status, dealerFilter = dealerId, nextMarket = marketFilter, nextColor = colorFilter, nextTglSort = tglSort) => {
     setLoading(true);
     try {
-      const res = mode === 'stocks'
-        ? await getMotorStocksPage({
-            page: targetPage,
-            search: searchTerm.trim() || undefined,
-            dealer_id: dealerFilter || undefined,
-            per_page: 10,
-          })
-        : mode === 'history-distribusi'
-          ? await getHistoryDistribusiMotors({
+      const res =
+        mode === 'stocks'
+          ? await getMotorStocksPage({
               page: targetPage,
               search: searchTerm.trim() || undefined,
               dealer_id: dealerFilter || undefined,
               per_page: 10,
             })
-        : mode === 'history-import'
-          ? await getHistoryImportMotors({
-              page: targetPage,
-              search: searchTerm.trim() || undefined,
-              status: statusFilter || undefined,
-              per_page: 10,
-            })
-          : await getMotorUnitsPage({
-              page: targetPage,
-              search: searchTerm.trim() || undefined,
-              status: statusFilter || undefined,
-              dealer_id: dealerFilter || undefined,
-              per_page: 10,
-            });
+          : mode === 'history-distribusi'
+            ? await getHistoryDistribusiMotors({
+                page: targetPage,
+                search: searchTerm.trim() || undefined,
+                dealer_id: dealerFilter || undefined,
+                per_page: 10,
+              })
+            : mode === 'history-import'
+              ? await getHistoryImportMotors({
+                  page: targetPage,
+                  search: searchTerm.trim() || undefined,
+                  status: statusFilter || undefined,
+                  per_page: 10,
+                })
+                : (nextMarket || nextColor || nextTglSort)
+                  ? await (async () => {
+                      const baseParams = {
+                        search: searchTerm.trim() || undefined,
+                        status: statusFilter || undefined,
+                        dealer_id: dealerFilter || undefined,
+                        per_page: 100,
+                      };
+                      const first = await getMotorUnitsPage({ ...baseParams, page: 1 });
+                      let all = first.rows;
+                      if (first.meta.lastPage > 1) {
+                        const rest = await Promise.all(
+                          Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
+                            getMotorUnitsPage({ ...baseParams, page: i + 2 }),
+                          ),
+                        );
+                        all = [first, ...rest].flatMap((p) => p.rows);
+                      }
+                      const filtered = all.filter((u) => {
+                        if (nextMarket && (u.motor?.market_name || u.item_code || '') !== nextMarket) return false;
+                        if (nextColor && (u.motor?.color_description || '') !== nextColor) return false;
+                        return true;
+                      });
+                      if (nextTglSort) {
+                        filtered.sort((a, b) => {
+                          const da = a.tgl_surat_jalan || '';
+                          const db = b.tgl_surat_jalan || '';
+                          if (!da && !db) return 0;
+                          if (!da) return 1;
+                          if (!db) return -1;
+                          return nextTglSort === 'asc'
+                            ? da.localeCompare(db)
+                            : db.localeCompare(da);
+                        });
+                      }
+                      const perPage = 10;
+                      const lastPage = Math.max(1, Math.ceil(filtered.length / perPage));
+                      const safePage = Math.min(targetPage, lastPage);
+                      return {
+                        rows: filtered.slice((safePage - 1) * perPage, safePage * perPage),
+                        meta: {
+                          page: safePage,
+                          lastPage,
+                          total: filtered.length,
+                          perPage,
+                        },
+                      };
+                    })()
+                  : await getMotorUnitsPage({
+                      page: targetPage,
+                      search: searchTerm.trim() || undefined,
+                      status: statusFilter || undefined,
+                      dealer_id: dealerFilter || undefined,
+                      per_page: 10,
+                    });
       setRows(res.rows);
       setMeta(res.meta);
     } catch (err) {
@@ -165,8 +275,8 @@ export default function MotorUnitTab({
 
   useDebouncedEffect(() => {
     if (viewModes.length === 0 || viewMode === 'logs' || viewMode === 'distribute') return;
-    fetchData(viewMode, page, query, status, dealerId);
-  }, [viewMode, page, query, status, dealerId]);
+    fetchData(viewMode, page, query, status, dealerId, marketFilter, colorFilter, tglSort);
+  }, [viewMode, page, query, status, dealerId, marketFilter, colorFilter, tglSort]);
 
   useDebouncedEffect(() => {
     if (viewMode === 'stocks' && canStock) {
@@ -174,10 +284,18 @@ export default function MotorUnitTab({
     }
   }, [viewMode, canStock, query, dealerId]);
 
+  const handleToggleTglSort = () => {
+    setTglSort((prev) => (prev === '' ? 'desc' : prev === 'desc' ? 'asc' : ''));
+    setPage(1);
+  };
+
   const switchMode = (nextMode) => {
     if (nextMode === viewMode) return;
     setSelectedMode(nextMode);
     setStatus('');
+    setMarketFilter('');
+    setColorFilter('');
+    setTglSort('');
     setPage(1);
   };
 
@@ -186,6 +304,8 @@ export default function MotorUnitTab({
     setSelectedMode('units');
     setQuery(stock.item_code || '');
     setStatus('');
+    setMarketFilter('');
+    setColorFilter('');
     setDealerId(stock.dealer_id ? String(stock.dealer_id) : '');
     setPage(1);
   };
@@ -222,34 +342,17 @@ export default function MotorUnitTab({
     }
   };
 
-  const handleConfirmDistribution = async (e) => {
-    e.preventDefault();
-    if (!confirmTarget?.batch_code) return;
-    const batch = confirmTarget.batch_code;
-    setConfirmingBatch(batch);
-    setError('');
-    try {
-      const payload = confirmNote.trim() ? { catatan: confirmNote.trim() } : {};
-      const res = await confirmDistributionMotorUnits(payload, batch);
-      setSuccess(res?.message || `Distribusi batch ${batch} berhasil dikonfirmasi.`);
-      setConfirmTarget(null);
-      setConfirmNote('');
-      fetchData(viewMode, page, query, status, dealerId);
-    } catch (err) {
-      setError(errorMessage(err));
-      setConfirmTarget(null);
-    } finally {
-      setConfirmingBatch('');
-    }
-  };
-
   if (viewModes.length === 0) return null;
 
   return (
     <div>
       <div className="dash-card-head">
         <h3>
-          <Icon name="motorcycle" size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+          <Icon
+            name="motorcycle"
+            size={18}
+            style={{ verticalAlign: 'middle', marginRight: 6 }}
+          />
           Motor Unit
         </h3>
         <div className="motor-head-actions">
@@ -261,7 +364,11 @@ export default function MotorUnitTab({
               disabled={exporting}
               onClick={handleExport}
             >
-              <Icon name="download" size={15} style={{ flexShrink: 0 }} />
+              <Icon
+                name="download"
+                size={15}
+                style={{ flexShrink: 0 }}
+              />
               <span>{exporting ? 'Mengunduh...' : 'Export'}</span>
             </button>
           )}
@@ -272,7 +379,11 @@ export default function MotorUnitTab({
               className="dash-btn import"
               onClick={() => setImportOpen(true)}
             >
-              <Icon name="upload" size={15} style={{ flexShrink: 0 }} />
+              <Icon
+                name="upload"
+                size={15}
+                style={{ flexShrink: 0 }}
+              />
               <span>Import</span>
             </button>
           )}
@@ -281,11 +392,21 @@ export default function MotorUnitTab({
 
       {viewModes.length > 1 && (
         <div className="motor-subtabs-bar">
-          <div className="motor-view-switch" role="tablist" aria-label="Mode tampilan motor unit">
+          <div
+            className="motor-view-switch"
+            role="tablist"
+            aria-label="Mode tampilan motor unit"
+          >
             {viewModes.map((m, idx) => (
-              <span key={m.key} className="motor-view-switch-item">
+              <span
+                key={m.key}
+                className="motor-view-switch-item"
+              >
                 {idx > 0 && (
-                  <span className="motor-view-switch-divider" aria-hidden="true" />
+                  <span
+                    className="motor-view-switch-divider"
+                    aria-hidden="true"
+                  />
                 )}
                 <button
                   type="button"
@@ -307,12 +428,19 @@ export default function MotorUnitTab({
         <MotorUnitLogPanel embedded />
       ) : viewMode === 'distribute' ? (
         <>
-          <Toast kind="success" message={success} onClose={() => setSuccess('')} />
+          <Toast
+            kind="success"
+            message={success}
+            onClose={() => setSuccess('')}
+          />
           <MotorDistributePanel
             dealers={dealerOptions}
             onSuccess={(res) => {
               const distList = res?.data?.distributions ?? [];
-              const distributedIds = distList.flatMap((d) => d?.units ?? []).map((u) => u?.id).filter(Boolean);
+              const distributedIds = distList
+                .flatMap((d) => d?.units ?? [])
+                .map((u) => u?.id)
+                .filter(Boolean);
               setRecentIds(distributedIds);
               setSuccess(res?.message || 'Unit motor berhasil didistribusikan ke dealer tujuan.');
             }}
@@ -331,150 +459,206 @@ export default function MotorUnitTab({
           </p>
 
           <div className="motor-toolbar">
-        <input
-          id="motor-unit-search"
-          data-testid="input-search-motor-unit"
-          className="dash-input dash-input-search"
-          style={{ marginBottom: 0, flex: '1 1 260px' }}
-          type="search"
-          placeholder={
-            viewMode === 'stocks'
-              ? 'Cari kode item, tipe, atau dealer...'
-              : viewMode === 'history-distribusi'
-                ? 'Cari kode batch, dealer, atau catatan...'
-                : viewMode === 'history-import'
-                  ? 'Cari nama file import...'
-                  : 'Cari Unit Motor ...'
-          }
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(1);
-          }}
-        />
-        {(viewMode === 'units' || viewMode === 'history-import') && (
-          <div className="motor-filter-group">
-            <select
-              id="motor-unit-status"
-              data-testid="select-status-motor-unit"
-              className="dash-select"
-              value={status}
+            <input
+              id="motor-unit-search"
+              data-testid="input-search-motor-unit"
+              className="dash-input dash-input-search"
+              style={{ marginBottom: 0, flex: '1 1 260px' }}
+              type="search"
+              placeholder={
+                viewMode === 'stocks'
+                  ? 'Cari kode item, tipe, atau dealer...'
+                  : viewMode === 'history-distribusi'
+                    ? 'Cari kode batch, dealer, atau catatan...'
+                    : viewMode === 'history-import'
+                      ? 'Cari nama file import...'
+                      : 'Cari Unit Motor ...'
+              }
+              value={query}
               onChange={(e) => {
-                setStatus(e.target.value);
+                setQuery(e.target.value);
                 setPage(1);
               }}
-            >
-              {(viewMode === 'history-import' ? IMPORT_STATUS_OPTIONS : UNIT_STATUS_OPTIONS).map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-            {status && (
-              <button
-                type="button"
-                id="btn-motor-unit-clear-status"
-                data-testid="button-clear-motor-unit-status"
-                className="motor-filter-clear"
-                onClick={() => {
-                  setStatus('');
-                  setPage(1);
-                }}
-                title="Hapus filter status"
-                aria-label="Hapus filter status"
-              >
-                <Icon name="close" size={15} strokeWidth={2.2} />
-              </button>
+            />
+            {(viewMode === 'units' || viewMode === 'history-import') && (
+              <div className="motor-filter-group">
+                <select
+                  id="motor-unit-status"
+                  data-testid="select-status-motor-unit"
+                  className="dash-select"
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  {(viewMode === 'history-import' ? IMPORT_STATUS_OPTIONS : UNIT_STATUS_OPTIONS).map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {status && (
+                  <button
+                    type="button"
+                    id="btn-motor-unit-clear-status"
+                    data-testid="button-clear-motor-unit-status"
+                    className="motor-filter-clear"
+                    onClick={() => {
+                      setStatus('');
+                      setPage(1);
+                    }}
+                    title="Hapus filter status"
+                    aria-label="Hapus filter status"
+                  >
+                    <Icon
+                      name="close"
+                      size={15}
+                      strokeWidth={2.2}
+                    />
+                  </button>
+                )}
+              </div>
+            )}
+            {canFilterDealer && viewMode !== 'history-import' && (
+              <div className="motor-filter-group">
+                <select
+                  id="motor-unit-dealer"
+                  data-testid="select-dealer-motor-unit"
+                  className="dash-select"
+                  value={dealerId}
+                  onChange={(e) => {
+                    setDealerId(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Semua Lokasi</option>
+                  {sortedDealerOptions.map((d) => (
+                    <option
+                      key={d.id}
+                      value={d.id}
+                    >
+                      {d.dealer_name}
+                    </option>
+                  ))}
+                </select>
+                {dealerId && (
+                  <button
+                    type="button"
+                    id="btn-motor-unit-clear-dealer"
+                    data-testid="button-clear-motor-unit-dealer"
+                    className="motor-filter-clear"
+                    onClick={() => {
+                      setDealerId('');
+                      setPage(1);
+                    }}
+                    title="Hapus filter lokasi"
+                    aria-label="Hapus filter lokasi"
+                  >
+                    <Icon
+                      name="close"
+                      size={15}
+                      strokeWidth={2.2}
+                    />
+                  </button>
+                )}
+              </div>
+            )}
+            {viewMode === 'units' && (
+              <>
+                <SearchableFilterSelect
+                  value={marketFilter}
+                  options={marketOptions}
+                  placeholder="Semua Nama Motor"
+                  searchPlaceholder="Cari nama motor..."
+                  clearLabel="Hapus filter nama motor"
+                  testId="select-market-motor-unit"
+                  onChange={handleMarketChange}
+                />
+                <SearchableFilterSelect
+                  value={colorFilter}
+                  options={colorOptions}
+                  placeholder="Semua Warna"
+                  searchPlaceholder="Cari warna motor..."
+                  clearLabel="Hapus filter warna"
+                  testId="select-color-motor-unit"
+                  onChange={handleColorChange}
+                />
+              </>
             )}
           </div>
-        )}
-        {canFilterDealer && viewMode !== 'history-import' && (
-          <div className="motor-filter-group">
-            <select
-              id="motor-unit-dealer"
-              data-testid="select-dealer-motor-unit"
-              className="dash-select"
-              value={dealerId}
-              onChange={(e) => {
-                setDealerId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Semua Lokasi</option>
-              {sortedDealerOptions.map((d) => (
-                <option key={d.id} value={d.id}>{d.dealer_name}</option>
-              ))}
-            </select>
-            {dealerId && (
-              <button
-                type="button"
-                id="btn-motor-unit-clear-dealer"
-                data-testid="button-clear-motor-unit-dealer"
-                className="motor-filter-clear"
-                onClick={() => {
-                  setDealerId('');
-                  setPage(1);
-                }}
-                title="Hapus filter lokasi"
-                aria-label="Hapus filter lokasi"
-              >
-                <Icon name="close" size={15} strokeWidth={2.2} />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
 
-      <Toast kind="success" message={success} onClose={() => setSuccess('')} />
-      <Toast kind="error" message={error} onClose={() => setError('')} />
+          <Toast
+            kind="success"
+            message={success}
+            onClose={() => setSuccess('')}
+          />
+          <Toast
+            kind="error"
+            message={error}
+            onClose={() => setError('')}
+          />
 
-      {loading ? (
-        <Loading rows={4} />
-      ) : rows.length === 0 ? (
-        <p className="dash-empty">
-          {viewMode === 'stocks'
-            ? (query || dealerId ? 'Data stok motor tidak ditemukan.' : 'Belum ada data stok motor.')
-            : viewMode === 'history-distribusi'
-              ? (query || dealerId ? 'Riwayat distribusi tidak ditemukan.' : 'Belum ada riwayat distribusi unit motor.')
-              : viewMode === 'history-import'
-                ? (query || status ? 'Riwayat import tidak ditemukan.' : 'Belum ada riwayat import unit motor.')
-                : (query || status || dealerId ? 'Unit motor tidak ditemukan.' : 'Belum ada data unit motor.')}
-        </p>
-      ) : viewMode === 'stocks' ? (
-        <MotorStockTable
-          rows={rows}
-          meta={meta}
-          totals={stockTotals}
-          onPage={setPage}
-          onSelectDetail={setStockDetailRow}
-        />
-      ) : viewMode === 'history-distribusi' ? (
-        <MotorDistributionTable
-          rows={rows}
-          meta={meta}
-          canConfirm={canDistributionHistory}
-          downloadingBatch={downloadingBatch}
-          confirmingBatch={confirmingBatch}
-          onPage={setPage}
-          onDownloadPdf={(dist) => setDownloadTarget(dist)}
-          onConfirm={(dist) => {
-            setConfirmNote('');
-            setConfirmTarget(dist);
-          }}
-        />
-      ) : viewMode === 'history-import' ? (
-        <MotorImportHistoryTable
-          rows={rows}
-          meta={meta}
-          onPage={setPage}
-        />
-      ) : (
-        <MotorUnitTable
-          rows={rows}
-          meta={meta}
-          recentIds={recentIds}
-          onPage={setPage}
-          onSelectDetail={setDetailRow}
-        />
-      )}
+          {loading ? (
+            <Loading rows={4} />
+          ) : rows.length === 0 ? (
+            <p className="dash-empty">
+              {viewMode === 'stocks'
+                ? query || dealerId
+                  ? 'Data stok motor tidak ditemukan.'
+                  : 'Belum ada data stok motor.'
+                : viewMode === 'history-distribusi'
+                  ? query || dealerId
+                    ? 'Riwayat distribusi tidak ditemukan.'
+                    : 'Belum ada riwayat distribusi unit motor.'
+                  : viewMode === 'history-import'
+                    ? query || status
+                      ? 'Riwayat import tidak ditemukan.'
+                      : 'Belum ada riwayat import unit motor.'
+                    : query || status || dealerId
+                      ? 'Unit motor tidak ditemukan.'
+                      : 'Belum ada data unit motor.'}
+            </p>
+          ) : viewMode === 'stocks' ? (
+            <MotorStockTable
+              rows={rows}
+              meta={meta}
+              totals={stockTotals}
+              onPage={setPage}
+              onSelectDetail={setStockDetailRow}
+            />
+          ) : viewMode === 'history-distribusi' ? (
+            <MotorDistributionTable
+              rows={rows}
+              meta={meta}
+              canConfirm={canConfirmDistribution || canReturnDistribution}
+              canDownloadPdf={canDownloadDistributionPdf}
+              downloadingBatch={downloadingBatch}
+              onPage={setPage}
+              onDetail={(dist) => setDistDetailRow(dist)}
+              onDownloadPdf={(dist) => setDownloadTarget(dist)}
+              onConfirm={(dist) => setConfirmTarget(dist)}
+            />
+          ) : viewMode === 'history-import' ? (
+            <MotorImportHistoryTable
+              rows={rows}
+              meta={meta}
+              onPage={setPage}
+            />
+          ) : (
+            <MotorUnitTable
+              rows={rows}
+              meta={meta}
+              recentIds={recentIds}
+              tglSort={tglSort}
+              onToggleTglSort={handleToggleTglSort}
+              onPage={setPage}
+              onSelectDetail={setDetailRow}
+            />
+          )}
         </>
       )}
 
@@ -493,6 +677,13 @@ export default function MotorUnitTab({
         />
       )}
 
+      {distDetailRow && (
+        <MotorDistributionDetailModal
+          row={distDetailRow}
+          onClose={() => setDistDetailRow(null)}
+        />
+      )}
+
       {downloadTarget && (
         <ConfirmModal
           title="Unduh Laporan Distribusi"
@@ -503,78 +694,25 @@ export default function MotorUnitTab({
           onCancel={() => setDownloadTarget(null)}
         >
           <p className="dash-card-desc">
-            Apakah Anda ingin mengunduh laporan PDF untuk transaksi distribusi{' '}
-            <strong>{downloadTarget.batch_code}</strong>
-            {downloadTarget.dealer_name ? ` ke ${downloadTarget.dealer_name}` : ''} (
-            {downloadTarget.total_units ?? 0} unit)?
+            Apakah Anda ingin mengunduh laporan PDF untuk transaksi distribusi <strong>{downloadTarget.batch_code}</strong>
+            {downloadTarget.dealer_name ? ` ke ${downloadTarget.dealer_name}` : ''} ({downloadTarget.total_units ?? 0} unit)?
           </p>
         </ConfirmModal>
       )}
 
       {confirmTarget && (
-        <Modal
-          onClose={confirmingBatch ? undefined : () => setConfirmTarget(null)}
-          dismissOnBackdrop={!confirmingBatch}
-        >
-          <div className="dash-modal-head">
-            <h3>Konfirmasi Distribusi Unit</h3>
-            {!confirmingBatch && (
-              <button
-                type="button"
-                data-testid="btn-motor-dist-confirm-close"
-                className="dash-modal-close"
-                onClick={() => setConfirmTarget(null)}
-                aria-label="Tutup"
-                title="Tutup"
-              >
-                <Icon name="close" size={16} strokeWidth={2.2} />
-              </button>
-            )}
-          </div>
-
-          <p className="dash-card-desc" style={{ marginTop: 8 }}>
-            Konfirmasi penerimaan distribusi batch{' '}
-            <strong>{confirmTarget.batch_code}</strong>
-            {confirmTarget.dealer_name ? ` untuk ${confirmTarget.dealer_name}` : ''} (
-            {confirmTarget.total_units ?? 0} unit)?
-          </p>
-
-          <form onSubmit={handleConfirmDistribution} style={{ marginTop: 12 }}>
-            <div className="dash-field">
-              <label htmlFor="motor-dist-confirm-note">Catatan (Opsional)</label>
-              <textarea
-                id="motor-dist-confirm-note"
-                data-testid="input-motor-dist-confirm-note"
-                className="dash-input"
-                rows={2}
-                maxLength={255}
-                value={confirmNote}
-                onChange={(e) => setConfirmNote(e.target.value)}
-                placeholder="Catatan konfirmasi penerimaan (opsional)..."
-              />
-            </div>
-
-            <div className="dash-modal-actions" style={{ marginTop: 16 }}>
-              <button
-                type="button"
-                data-testid="btn-motor-dist-confirm-cancel"
-                className="dash-btn outline"
-                onClick={() => setConfirmTarget(null)}
-                disabled={!!confirmingBatch}
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                data-testid="btn-motor-dist-confirm-submit"
-                className="dash-btn ok"
-                disabled={!!confirmingBatch}
-              >
-                {confirmingBatch ? <Spin /> : 'Ya, Konfirmasi'}
-              </button>
-            </div>
-          </form>
-        </Modal>
+        <MotorDistributionConfirmModal
+          target={confirmTarget}
+          canConfirm={canConfirmDistribution}
+          canReturn={canReturnDistribution}
+          onSuccess={(res) => {
+            const batch = confirmTarget.batch_code;
+            setSuccess(res?.message || `Distribusi batch ${batch} berhasil dikonfirmasi.`);
+            setConfirmTarget(null);
+            fetchData(viewMode, page, query, status, dealerId);
+          }}
+          onClose={() => setConfirmTarget(null)}
+        />
       )}
 
       {createOpen && (
@@ -583,11 +721,7 @@ export default function MotorUnitTab({
           onSuccess={(res) => {
             const created = res?.data;
             setRecentIds(created?.id ? [created.id] : []);
-            setSuccess(
-              created?.nomor_rangka
-                ? `Unit ${created.nomor_rangka} (${created.item_code}) berhasil ditambahkan.`
-                : (res?.message || 'Unit fisik motor baru berhasil diinput ke sistem.'),
-            );
+            setSuccess(created?.nomor_rangka ? `Unit ${created.nomor_rangka} (${created.item_code}) berhasil ditambahkan.` : res?.message || 'Unit fisik motor baru berhasil diinput ke sistem.');
             setQuery('');
             setStatus('');
             setDealerId('');

@@ -271,8 +271,8 @@ export default function MotorPriceChangeTab({
                           id={`btn-motor-price-change-detail-${p.id}`}
                           data-testid="button-detail-motor-price-change"
                           icon="view"
-                          label="Detail"
-                          tone="info"
+                          label="Detail Perubahan Harga"
+                          tone="amber"
                           compact
                           onClick={() => setDetailRow(p)}
                         />

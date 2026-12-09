@@ -1,53 +1,26 @@
-import { useMemo, useState } from 'react';
 import Modal from '../../../../../shared/components/Modal';
 import Icon from '../../../../../shared/components/Icon';
+import MotorFilterToolbar, { useMotorFilter } from '../../../components/MotorFilterToolbar';
 
+const mapStockRow = (s) => ({
+  marketName: s.motor?.market_name ?? '',
+  color: s.motor?.color_description ?? '',
+  searchText: `${s.item_code ?? ''} ${s.motor?.market_name ?? ''} ${s.motor?.color_description ?? ''}`,
+});
 
 export default function DealerStockListModal({ dealer, stocks = [], onClose }) {
-  const [search, setSearch] = useState('');
-  const [marketFilter, setMarketFilter] = useState('');
-  const [colorFilter, setColorFilter] = useState('');
-
-  const marketOptions = useMemo(() => {
-    const set = new Set();
-    stocks.forEach((s) => {
-      const name = s.motor?.market_name;
-      if (name) set.add(name);
-    });
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [stocks]);
-
-  const colorOptions = useMemo(() => {
-    const set = new Set();
-    stocks.forEach((s) => {
-      if (marketFilter && s.motor?.market_name !== marketFilter) return;
-      const color = s.motor?.color_description;
-      if (color) set.add(color);
-    });
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [stocks, marketFilter]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return stocks.filter((s) => {
-      if (marketFilter && s.motor?.market_name !== marketFilter) return false;
-      if (colorFilter && s.motor?.color_description !== colorFilter) return false;
-      if (!term) return true;
-      return `${s.item_code ?? ''} ${s.motor?.market_name ?? ''} ${s.motor?.color_description ?? ''}`
-        .toLowerCase()
-        .includes(term);
-    });
-  }, [stocks, search, marketFilter, colorFilter]);
-
-  const handleMarketChange = (nextMarket) => {
-    setMarketFilter(nextMarket);
-    if (nextMarket && colorFilter) {
-      const hasColor = stocks.some(
-        (s) => s.motor?.market_name === nextMarket && s.motor?.color_description === colorFilter,
-      );
-      if (!hasColor) setColorFilter('');
-    }
-  };
+  const {
+    search,
+    setSearch,
+    marketFilter,
+    setMarketFilter,
+    colorFilter,
+    setColorFilter,
+    marketOptions,
+    colorOptions,
+    filteredRows: filtered,
+    hasActiveFilter,
+  } = useMotorFilter(stocks, mapStockRow);
 
   return (
     <Modal onClose={onClose} dismissOnBackdrop>
@@ -64,71 +37,25 @@ export default function DealerStockListModal({ dealer, stocks = [], onClose }) {
         </button>
       </div>
 
-      <div className="motor-toolbar" style={{ marginTop: 10 }}>
-        <input
-          type="search"
-          data-testid="input-dealer-stock-modal-search"
-          className="dash-input dash-input-search"
-          style={{ marginBottom: 0, flex: '1 1 200px' }}
-          placeholder="Cari kode item, nama motor, atau warna..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <div className="motor-filter-group">
-          <select
-            data-testid="select-dealer-stock-modal-market"
-            className="dash-select"
-            value={marketFilter}
-            onChange={(e) => handleMarketChange(e.target.value)}
-          >
-            <option value="">Semua Nama Motor</option>
-            {marketOptions.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-          {marketFilter && (
-            <button
-              type="button"
-              className="motor-filter-clear"
-              onClick={() => handleMarketChange('')}
-              title="Hapus filter nama motor"
-              aria-label="Hapus filter nama motor"
-            >
-              <Icon name="close" size={15} strokeWidth={2.2} />
-            </button>
-          )}
-        </div>
-
-        <div className="motor-filter-group">
-          <select
-            data-testid="select-dealer-stock-modal-color"
-            className="dash-select"
-            value={colorFilter}
-            onChange={(e) => setColorFilter(e.target.value)}
-          >
-            <option value="">Semua Warna</option>
-            {colorOptions.map((color) => (
-              <option key={color} value={color}>{color}</option>
-            ))}
-          </select>
-          {colorFilter && (
-            <button
-              type="button"
-              className="motor-filter-clear"
-              onClick={() => setColorFilter('')}
-              title="Hapus filter warna"
-              aria-label="Hapus filter warna"
-            >
-              <Icon name="close" size={15} strokeWidth={2.2} />
-            </button>
-          )}
-        </div>
-      </div>
+      <MotorFilterToolbar
+        style={{ marginTop: 10 }}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari kode item, nama motor, atau warna..."
+        searchTestId="input-dealer-stock-modal-search"
+        marketFilter={marketFilter}
+        marketOptions={marketOptions}
+        onMarketChange={setMarketFilter}
+        marketTestId="select-dealer-stock-modal-market"
+        colorFilter={colorFilter}
+        colorOptions={colorOptions}
+        onColorChange={setColorFilter}
+        colorTestId="select-dealer-stock-modal-color"
+      />
 
       {filtered.length === 0 ? (
         <p className="dash-empty">
-          {search || marketFilter || colorFilter
+          {hasActiveFilter
             ? 'Data stok tidak ditemukan.'
             : 'Dealer ini belum memiliki stok motor.'}
         </p>
