@@ -7,9 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MotorDistributionItem extends Model
 {
-    public const STATUS_IN_TRANSIT = 'IN_TRANSIT';
-    public const STATUS_CONFIRMED  = 'CONFIRMED';
-    public const STATUS_RETURNED   = 'RETURNED';
+    public const STATUS_IN_TRANSIT     = 'IN_TRANSIT';
+    public const STATUS_CONFIRMED      = 'CONFIRMED';
+    public const STATUS_PENDING_RETURN = 'PENDING_RETURN';
+    public const STATUS_RETURNED       = 'RETURNED';
 
     protected $table = 'motor_distribution_items';
 

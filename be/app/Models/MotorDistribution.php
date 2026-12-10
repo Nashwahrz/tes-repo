@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MotorDistribution extends Model
 {
-    public const STATUS_IN_TRANSIT = 'IN_TRANSIT';
-    public const STATUS_PARTIAL    = 'SEBAGIAN_SAMPAI';
-    public const STATUS_DELIVERED  = 'SUDAH_SAMPAI';
-    public const STATUS_RETURNED   = 'RETUR';
+    public const STATUS_IN_TRANSIT     = 'IN_TRANSIT';
+    public const STATUS_PARTIAL        = 'SEBAGIAN_SAMPAI';
+    public const STATUS_DELIVERED      = 'SUDAH_SAMPAI';
+    public const STATUS_PENDING_RETURN = 'MENUNGGU_RETUR';
+    public const STATUS_RETURNED       = 'RETUR';
 
     protected $table = 'motor_distributions';
 
@@ -41,10 +42,11 @@ class MotorDistribution extends Model
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
-            self::STATUS_DELIVERED => 'Sudah Sampai',
-            self::STATUS_PARTIAL   => 'Sebagian Sampai',
-            self::STATUS_RETURNED  => 'Retur',
-            default                => 'Dalam Perjalanan',
+            self::STATUS_DELIVERED      => 'Sudah Sampai',
+            self::STATUS_PARTIAL        => 'Sebagian Sampai',
+            self::STATUS_PENDING_RETURN => 'Menunggu Konfirmasi Retur',
+            self::STATUS_RETURNED       => 'Retur',
+            default                     => 'Dalam Perjalanan',
         };
     }
 

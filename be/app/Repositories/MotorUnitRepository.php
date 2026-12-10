@@ -184,6 +184,10 @@ class MotorUnitRepository
             $query->where('status', strtoupper(trim($status)));
         }
 
+        if ($status !== null && trim($status) !== '') {
+            $query->where('status', strtoupper(trim($status)));
+        }
+
         if ($search !== null && trim($search) !== '') {
             $term = trim($search);
             $query->where(function ($q) use ($term) {
@@ -293,6 +297,10 @@ class MotorUnitRepository
             $query->where('jenis_pergerakan', strtoupper(trim($jenisPergerakan)));
         }
 
+        if ($status !== null && trim($status) !== '') {
+            $query->where('status', strtoupper(trim($status)));
+        }
+
         if ($search !== null && trim($search) !== '') {
             $term = trim($search);
             $query->where(function ($q) use ($term) {
@@ -344,7 +352,8 @@ class MotorUnitRepository
     public function getDistributionBatches(
         int $perPage = 15,
         ?int $dealerId = null,
-        ?string $search = null
+        ?string $search = null,
+        ?string $status = null
     ): LengthAwarePaginator {
         $query = MotorDistribution::query()
             ->with([
@@ -356,7 +365,8 @@ class MotorUnitRepository
                 'items as total_units',
                 'items as pending_confirm_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_IN_TRANSIT),
                 'items as confirmed_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_CONFIRMED),
-                'items as returned_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_RETURNED),
+                'items as pending_return_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_PENDING_RETURN),
+                'items as returned_count' => fn (Builder $q) => $q->whereIn('status', [MotorDistributionItem::STATUS_PENDING_RETURN, MotorDistributionItem::STATUS_RETURNED]),
             ])
             ->whereHas('dealer', fn (Builder $q) => $q->where('dealer_name', '!=', 'Main Dealer'));
 
@@ -377,6 +387,10 @@ class MotorUnitRepository
             }
         } elseif ($dealerId !== null && $dealerId > 0) {
             $query->where('dealer_id', $dealerId);
+        }
+
+        if ($status !== null && trim($status) !== '') {
+            $query->where('status', strtoupper(trim($status)));
         }
 
         if ($search !== null && trim($search) !== '') {
@@ -404,6 +418,7 @@ class MotorUnitRepository
                 'total_units'           => (int) $row->total_units,
                 'pending_confirm_count' => (int) $row->pending_confirm_count,
                 'confirmed_count'       => (int) $row->confirmed_count,
+                'pending_return_count'  => (int) $row->pending_return_count,
                 'returned_count'        => (int) $row->returned_count,
                 'status'                => $row->status,
                 'status_label'          => $row->status_label,
@@ -471,27 +486,61 @@ class MotorUnitRepository
     }
 
     /**
-     * Ambil daftar unit retur yang sedang dalam perjalanan kembali ke Main Dealer (IN_TRANSIT_RETURN).
+     * Ambil daftar batch distribusi yang memiliki unit retur menunggu konfirmasi Main Dealer (PENDING_RETURN).
      */
     public function getIncomingReturns(int $perPage = 15, ?string $search = null): LengthAwarePaginator
     {
-        $query = MotorUnit::query()
+        $query = MotorDistribution::query()
             ->with([
-                'motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
                 'dealer:id,dealer_name,address',
-                'distributionItems' => fn ($q) => $q->where('status', MotorDistributionItem::STATUS_RETURNED)->latest('id'),
+                'distributedBy:id,name,email',
+                'confirmedBy:id,name,email',
+                'items' => fn ($q) => $q->where('status', MotorDistributionItem::STATUS_PENDING_RETURN)->orderBy('id'),
+                'items.unit:id,dealer_id,item_code,tahun_produksi,kode_do,no_surat_jalan,tgl_surat_jalan,no_polisi,kode_negara,nomor_rangka,nomor_mesin,status',
+                'items.unit.motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
             ])
-            ->where('status', MotorUnit::STATUS_IN_TRANSIT_RETURN);
+            ->withCount([
+                'items as pending_return_count' => fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_PENDING_RETURN),
+            ])
+            ->whereHas('items', fn (Builder $q) => $q->where('status', MotorDistributionItem::STATUS_PENDING_RETURN));
 
         if ($search !== null && trim($search) !== '') {
             $term = trim($search);
             $query->where(function (Builder $q) use ($term) {
-                $q->where('nomor_rangka', 'ILIKE', "%{$term}%")
-                    ->orWhere('nomor_mesin', 'ILIKE', "%{$term}%")
-                    ->orWhere('item_code', 'ILIKE', "%{$term}%");
+                $q->where('batch_code', 'ILIKE', "%{$term}%")
+                    ->orWhereHas('dealer', fn (Builder $dq) => $dq->where('dealer_name', 'ILIKE', "%{$term}%"))
+                    ->orWhereHas('items.unit', function (Builder $uq) use ($term) {
+                        $uq->where('nomor_rangka', 'ILIKE', "%{$term}%")
+                            ->orWhere('nomor_mesin', 'ILIKE', "%{$term}%")
+                            ->orWhere('item_code', 'ILIKE', "%{$term}%");
+                    });
             });
         }
 
         return $query->latest('updated_at')->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Ambil detail unit yang diretur (PENDING_RETURN / RETURNED) dalam 1 batch distribusi.
+     */
+    public function getReturnBatchDetail(string $batchCode): ?MotorDistribution
+    {
+        return MotorDistribution::query()
+            ->with([
+                'dealer:id,dealer_name,address',
+                'distributedBy:id,name,email',
+                'confirmedBy:id,name,email',
+                'items' => fn ($q) => $q
+                    ->whereIn('status', [MotorDistributionItem::STATUS_PENDING_RETURN, MotorDistributionItem::STATUS_RETURNED])
+                    ->orderBy('id'),
+                'items.unit:id,dealer_id,item_code,tahun_produksi,kode_do,no_surat_jalan,tgl_surat_jalan,no_polisi,kode_negara,nomor_rangka,nomor_mesin,status',
+                'items.unit.motor:item_code,type_code,type_description,color_code,color_description,market_name,class',
+            ])
+            ->where('batch_code', $batchCode)
+            ->whereHas('items', fn (Builder $q) => $q->whereIn('status', [
+                MotorDistributionItem::STATUS_PENDING_RETURN,
+                MotorDistributionItem::STATUS_RETURNED,
+            ]))
+            ->first();
     }
 }

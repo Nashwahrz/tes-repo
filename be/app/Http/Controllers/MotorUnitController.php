@@ -479,8 +479,9 @@ class MotorUnitController extends Controller
             $perPage  = $this->paginateController->getPerPage($request);
             $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
             $search   = $request->query('search');
+            $status   = $request->query('status');
 
-            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search);
+            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search, $status);
 
             return $this->response->list($batches, 'Daftar riwayat transaksi distribusi unit motor berhasil diambil.');
         } catch (Throwable $e) {
@@ -565,8 +566,9 @@ class MotorUnitController extends Controller
             $perPage  = $this->paginateController->getPerPage($request);
             $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
             $search   = $request->query('search');
+            $status   = $request->query('status');
 
-            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search);
+            $batches = $this->repository->getDistributionBatches($perPage, $dealerId, $search, $status);
 
             return $this->response->list($batches, 'Daftar kiriman unit masuk berhasil diambil.');
         } catch (Throwable $e) {
@@ -689,6 +691,26 @@ class MotorUnitController extends Controller
     }
 
     /**
+     * Detail daftar unit yang diretur dalam 1 batch distribusi (beserta return_reason masing-masing unit).
+     */
+    public function returnBatchDetail(string $batchCode): JsonResponse
+    {
+        try {
+            $distribution = $this->repository->getReturnBatchDetail($batchCode);
+            if (! $distribution) {
+                return $this->response->notFound("Data retur pada batch {$batchCode} tidak ditemukan.");
+            }
+
+            return $this->response->success($distribution, 'Detail unit retur pada batch berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error("Gagal mengambil detail retur batch {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengambil detail retur batch.');
+        }
+    }
+
+    /**
      * Konfirmasi penerimaan fisik unit retur oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED).
      */
     public function confirmReturns(Request $request): JsonResponse
@@ -718,6 +740,97 @@ class MotorUnitController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError('Gagal mengkonfirmasi penerimaan unit retur.');
+        }
+    }
+
+    /**
+     * Tolak pengajuan retur oleh Main Dealer (unit dikembalikan ke dealer cabang dengan status AVAILABLE).
+     */
+    public function rejectReturns(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'unit_ids'   => ['required', 'array', 'min:1'],
+            'unit_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'reason'     => ['nullable', 'string', 'max:255'],
+        ], [
+            'unit_ids.required' => 'Daftar ID unit retur wajib diisi.',
+            'unit_ids.min'      => 'Minimal pilih 1 unit retur untuk ditolak.',
+            'reason.max'        => 'Alasan penolakan maksimal 255 karakter.',
+        ]);
+
+        try {
+            $result = $this->service->rejectReturnUnits(
+                unitIds: $validated['unit_ids'],
+                userId: $request->user()?->id,
+                reason: $validated['reason'] ?? null,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit retur ditolak dan dikembalikan ke dealer asal.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error('Gagal menolak retur unit motor: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal menolak pengajuan retur unit.');
+        }
+    }
+
+    /**
+     * Konfirmasi penerimaan fisik unit retur per batch_code oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED).
+     */
+    public function confirmReturnByBatch(Request $request, string $batchCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:255'],
+        ], [
+            'catatan.max' => 'Catatan konfirmasi maksimal 255 karakter.',
+        ]);
+
+        try {
+            $result = $this->service->confirmReturnBatch(
+                batchCode: $batchCode,
+                userId: $request->user()?->id,
+                catatan: $validated['catatan'] ?? null,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit retur pada batch {$batchCode} berhasil dikonfirmasi masuk ke stok rusak Main Dealer.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal konfirmasi retur batch {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal mengkonfirmasi retur batch.');
+        }
+    }
+
+    /**
+     * Tolak pengajuan retur per batch_code oleh Main Dealer (unit dikembalikan ke dealer asal sebagai AVAILABLE).
+     */
+    public function rejectReturnByBatch(Request $request, string $batchCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ], [
+            'reason.max' => 'Alasan penolakan maksimal 255 karakter.',
+        ]);
+
+        try {
+            $result = $this->service->rejectReturnBatch(
+                batchCode: $batchCode,
+                userId: $request->user()?->id,
+                reason: $validated['reason'] ?? null,
+            );
+
+            return $this->response->success($result, "{$result['count']} unit retur pada batch {$batchCode} ditolak dan dikembalikan ke dealer asal.");
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal menolak retur batch {$batchCode}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal menolak retur batch.');
         }
     }
 

@@ -258,8 +258,12 @@ use Illuminate\Support\Facades\Route;
             Route::get('/incoming-distributions', [MotorUnitController::class, 'incomingDistributions'])->middleware('permission:motor-units.konfirmasi');
             Route::post('/distributions/{batchCode}/confirm', [MotorUnitController::class, 'confirmDistribution'])->middleware('permission:motor-units.konfirmasi-datang');
             Route::get('/returns', [MotorUnitController::class, 'incomingReturns'])->middleware('permission:motor-units.retur-lihat');
+            Route::get('/returns/{batchCode}', [MotorUnitController::class, 'returnBatchDetail'])->middleware('permission:motor-units.retur-lihat');
             Route::post('/return', [MotorUnitController::class, 'returnUnits'])->middleware('permission:motor-units.retur');
             Route::post('/returns/confirm', [MotorUnitController::class, 'confirmReturns'])->middleware('permission:motor-units.konfirmasi-rusak');
+            Route::post('/returns/reject', [MotorUnitController::class, 'rejectReturns'])->middleware('permission:motor-units.tolak-rusak');
+            Route::post('/returns/{batchCode}/confirm', [MotorUnitController::class, 'confirmReturnByBatch'])->middleware('permission:motor-units.konfirmasi-rusak');
+            Route::post('/returns/{batchCode}/reject', [MotorUnitController::class, 'rejectReturnByBatch'])->middleware('permission:motor-units.tolak-rusak');
             Route::post('/distribute', [MotorUnitController::class, 'distribute'])->middleware('permission:motor-units.distribute');
             Route::prefix('email-settings')->middleware('permission:motor-units.email-settings')->group(function () {
                 Route::get('/', [MotorImportEmailSettingController::class, 'index']);

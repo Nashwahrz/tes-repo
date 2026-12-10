@@ -112,6 +112,7 @@ class PermissionSeeder extends Seeder
             'motor-units.retur',
             'motor-units.retur-lihat',
             'motor-units.konfirmasi-rusak',
+            'motor-units.tolak-rusak',
             'motor-prices.lihat',
             'motor-prices.tambah',
             'motor-prices.ubah',

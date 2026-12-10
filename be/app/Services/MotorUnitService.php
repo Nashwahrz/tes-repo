@@ -744,9 +744,9 @@ class MotorUnitService
                     ]);
 
                     $item->update([
-                        'status'        => MotorDistributionItem::STATUS_RETURNED,
+                        'status'        => MotorDistributionItem::STATUS_PENDING_RETURN,
                         'return_reason' => $reason,
-                        'confirmed_at'  => $now,
+                        'confirmed_at'  => null,
                     ]);
 
                     $mainStock = $this->stockRepo->findOrCreate($mainDealerId, $unit->item_code);
@@ -796,17 +796,7 @@ class MotorUnitService
                 $stock->syncFromUnits();
             }
 
-            $allItems      = MotorDistributionItem::query()->where('motor_distribution_id', $distribution->id)->get(['status']);
-            $hasInTransit  = $allItems->contains('status', MotorDistributionItem::STATUS_IN_TRANSIT);
-            $hasConfirmed  = $allItems->contains('status', MotorDistributionItem::STATUS_CONFIRMED);
-            $hasReturned   = $allItems->contains('status', MotorDistributionItem::STATUS_RETURNED);
-
-            $distStatus = match (true) {
-                $hasInTransit => MotorDistribution::STATUS_PARTIAL,
-                $hasReturned && ! $hasConfirmed => MotorDistribution::STATUS_RETURNED,
-                $hasReturned && $hasConfirmed => MotorDistribution::STATUS_PARTIAL,
-                default => MotorDistribution::STATUS_DELIVERED,
-            };
+            $distStatus = $this->recalculateDistributionStatus($distribution);
 
             $distribution->update([
                 'status'       => $distStatus,
@@ -879,29 +869,23 @@ class MotorUnitService
                 /** @var MotorDistributionItem|null $distItem */
                 $distItem = MotorDistributionItem::query()
                     ->where('motor_unit_id', $unit->id)
-                    ->where('status', '!=', MotorDistributionItem::STATUS_RETURNED)
+                    ->whereNotIn('status', [MotorDistributionItem::STATUS_PENDING_RETURN, MotorDistributionItem::STATUS_RETURNED])
                     ->latest('id')
                     ->first();
 
                 $batchCode = null;
                 if ($distItem) {
                     $distItem->update([
-                        'status'        => MotorDistributionItem::STATUS_RETURNED,
+                        'status'        => MotorDistributionItem::STATUS_PENDING_RETURN,
                         'return_reason' => $reason !== '' ? $reason : 'Unit rusak',
-                        'confirmed_at'  => $now,
+                        'confirmed_at'  => null,
                     ]);
 
                     $dist = $distItem->distribution()->first();
                     if ($dist) {
-                        $batchCode    = $dist->batch_code;
-                        $allStatuses  = MotorDistributionItem::query()->where('motor_distribution_id', $dist->id)->pluck('status');
-                        $hasConfirmed = $allStatuses->contains(MotorDistributionItem::STATUS_CONFIRMED);
-                        $hasTransit   = $allStatuses->contains(MotorDistributionItem::STATUS_IN_TRANSIT);
-
+                        $batchCode = $dist->batch_code;
                         $dist->update([
-                            'status' => ($hasConfirmed || $hasTransit)
-                                ? MotorDistribution::STATUS_PARTIAL
-                                : MotorDistribution::STATUS_RETURNED,
+                            'status' => $this->recalculateDistributionStatus($dist),
                         ]);
                     }
                 }
@@ -950,15 +934,38 @@ class MotorUnitService
                 throw new RuntimeException('Tidak ada unit berstatus IN_TRANSIT_RETURN yang ditemukan untuk dikonfirmasi.');
             }
 
-            $confirmed        = [];
-            $affectedStockIds = [];
-            $note             = $catatan ? trim($catatan) : 'Konfirmasi penerimaan unit retur rusak di Main Dealer';
+            $confirmed              = [];
+            $affectedStockIds       = [];
+            $affectedDistributions  = [];
+            $note                   = $catatan ? trim($catatan) : 'Konfirmasi penerimaan unit retur rusak di Main Dealer';
+            $now                    = now();
 
             foreach ($units as $unit) {
                 $unit->update(['status' => MotorUnit::STATUS_DAMAGED]);
 
                 $stock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
                 $affectedStockIds[$stock->id] = $stock;
+
+                /** @var MotorDistributionItem|null $distItem */
+                $distItem = MotorDistributionItem::query()
+                    ->where('motor_unit_id', $unit->id)
+                    ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN)
+                    ->latest('id')
+                    ->first();
+
+                $batchCode = null;
+                if ($distItem) {
+                    $distItem->update([
+                        'status'       => MotorDistributionItem::STATUS_RETURNED,
+                        'confirmed_at' => $now,
+                    ]);
+
+                    $dist = $distItem->distribution()->first();
+                    if ($dist) {
+                        $batchCode = $dist->batch_code;
+                        $affectedDistributions[$dist->id] = $dist;
+                    }
+                }
 
                 $this->recordMovement(
                     unit: $unit,
@@ -968,6 +975,7 @@ class MotorUnitService
                     userId: $userId,
                     catatan: $note,
                     motorStockId: $stock->id,
+                    batchCode: $batchCode,
                 );
 
                 $confirmed[] = $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
@@ -977,11 +985,185 @@ class MotorUnitService
                 $stock->syncFromUnits();
             }
 
+            foreach ($affectedDistributions as $dist) {
+                $dist->update([
+                    'status' => $this->recalculateDistributionStatus($dist),
+                ]);
+            }
+
             return [
                 'count' => count($confirmed),
                 'units' => $confirmed,
             ];
         });
+    }
+
+    /**
+     * Tolak pengajuan retur oleh Main Dealer (kembalikan unit ke dealer asal dengan status AVAILABLE).
+     *
+     * @param  array<int, int>  $unitIds
+     */
+    public function rejectReturnUnits(array $unitIds, ?int $userId = null, ?string $reason = null): array
+    {
+        return DB::transaction(function () use ($unitIds, $userId, $reason): array {
+            $uniqueIds = array_values(array_unique(array_map('intval', $unitIds)));
+            $units     = MotorUnit::query()
+                ->whereIn('id', $uniqueIds)
+                ->where('status', MotorUnit::STATUS_IN_TRANSIT_RETURN)
+                ->lockForUpdate()
+                ->get();
+
+            if ($units->isEmpty()) {
+                throw new RuntimeException('Tidak ada unit berstatus IN_TRANSIT_RETURN yang ditemukan untuk ditolak.');
+            }
+
+            $rejected              = [];
+            $affectedStockIds      = [];
+            $affectedDistributions = [];
+            $note                  = $reason ? trim($reason) : 'Pengajuan retur ditolak oleh Main Dealer';
+            $now                   = now();
+
+            foreach ($units as $unit) {
+                $mainStock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
+                $affectedStockIds[$mainStock->id] = $mainStock;
+
+                /** @var MotorDistributionItem|null $distItem */
+                $distItem = MotorDistributionItem::query()
+                    ->with('distribution')
+                    ->where('motor_unit_id', $unit->id)
+                    ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN)
+                    ->latest('id')
+                    ->first();
+
+                $targetDealerId = $distItem?->distribution?->dealer_id;
+                if (! $targetDealerId) {
+                    throw new RuntimeException("Dealer asal untuk unit {$unit->nomor_rangka} tidak ditemukan.");
+                }
+
+                $unit->update([
+                    'dealer_id' => $targetDealerId,
+                    'status'    => MotorUnit::STATUS_AVAILABLE,
+                ]);
+
+                $branchStock = $this->stockRepo->findOrCreate($targetDealerId, $unit->item_code);
+                $affectedStockIds[$branchStock->id] = $branchStock;
+
+                $batchCode = $distItem->distribution->batch_code;
+                $distItem->update([
+                    'status'        => MotorDistributionItem::STATUS_CONFIRMED,
+                    'return_reason' => null,
+                    'confirmed_at'  => $now,
+                ]);
+                $affectedDistributions[$distItem->distribution->id] = $distItem->distribution;
+
+                $this->recordMovement(
+                    unit: $unit,
+                    jenisPergerakan: MotorUnitMovement::TYPE_STATUS_CHANGE,
+                    statusAwal: MotorUnit::STATUS_IN_TRANSIT_RETURN,
+                    statusAkhir: MotorUnit::STATUS_AVAILABLE,
+                    userId: $userId,
+                    catatan: "Retur ditolak Main Dealer: {$note}",
+                    motorStockId: $branchStock->id,
+                    batchCode: $batchCode,
+                );
+
+                $rejected[] = $unit->fresh(['motor', 'motorPrices', 'dealer', 'tempMotor.dikunciOleh']);
+            }
+
+            foreach ($affectedStockIds as $stock) {
+                $stock->syncFromUnits();
+            }
+
+            foreach ($affectedDistributions as $dist) {
+                $dist->update([
+                    'status' => $this->recalculateDistributionStatus($dist),
+                ]);
+            }
+
+            return [
+                'count' => count($rejected),
+                'units' => $rejected,
+            ];
+        });
+    }
+
+    /**
+     * Konfirmasi penerimaan fisik unit retur berdasarkan batch_code distribusi.
+     *
+     * @param  array<int, int>|null  $unitIds
+     */
+    public function confirmReturnBatch(string $batchCode, ?int $userId = null, ?string $catatan = null, ?array $unitIds = null): array
+    {
+        $distribution = MotorDistribution::query()->where('batch_code', $batchCode)->first();
+        if (! $distribution) {
+            throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
+        }
+
+        $itemQuery = MotorDistributionItem::query()
+            ->where('motor_distribution_id', $distribution->id)
+            ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN);
+
+        if (! empty($unitIds)) {
+            $itemQuery->whereIn('motor_unit_id', array_values(array_unique(array_map('intval', $unitIds))));
+        }
+
+        $targetUnitIds = $itemQuery->pluck('motor_unit_id')->all();
+        if (empty($targetUnitIds)) {
+            throw new RuntimeException("Tidak ada unit berstatus menunggu konfirmasi retur pada batch {$batchCode}.");
+        }
+
+        $result = $this->confirmReturnUnits($targetUnitIds, $userId, $catatan);
+        $result['batch_code'] = $batchCode;
+
+        return $result;
+    }
+
+    /**
+     * Tolak pengajuan retur berdasarkan batch_code distribusi.
+     *
+     * @param  array<int, int>|null  $unitIds
+     */
+    public function rejectReturnBatch(string $batchCode, ?int $userId = null, ?string $reason = null, ?array $unitIds = null): array
+    {
+        $distribution = MotorDistribution::query()->where('batch_code', $batchCode)->first();
+        if (! $distribution) {
+            throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
+        }
+
+        $itemQuery = MotorDistributionItem::query()
+            ->where('motor_distribution_id', $distribution->id)
+            ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN);
+
+        if (! empty($unitIds)) {
+            $itemQuery->whereIn('motor_unit_id', array_values(array_unique(array_map('intval', $unitIds))));
+        }
+
+        $targetUnitIds = $itemQuery->pluck('motor_unit_id')->all();
+        if (empty($targetUnitIds)) {
+            throw new RuntimeException("Tidak ada unit berstatus menunggu konfirmasi retur pada batch {$batchCode}.");
+        }
+
+        $result = $this->rejectReturnUnits($targetUnitIds, $userId, $reason);
+        $result['batch_code'] = $batchCode;
+
+        return $result;
+    }
+
+    private function recalculateDistributionStatus(MotorDistribution $distribution): string
+    {
+        $allStatuses      = MotorDistributionItem::query()->where('motor_distribution_id', $distribution->id)->pluck('status');
+        $hasInTransit     = $allStatuses->contains(MotorDistributionItem::STATUS_IN_TRANSIT);
+        $hasPendingReturn = $allStatuses->contains(MotorDistributionItem::STATUS_PENDING_RETURN);
+        $hasConfirmed     = $allStatuses->contains(MotorDistributionItem::STATUS_CONFIRMED);
+        $hasReturned      = $allStatuses->contains(MotorDistributionItem::STATUS_RETURNED);
+
+        return match (true) {
+            $hasInTransit => MotorDistribution::STATUS_PARTIAL,
+            $hasPendingReturn => MotorDistribution::STATUS_PENDING_RETURN,
+            $hasReturned && ! $hasConfirmed => MotorDistribution::STATUS_RETURNED,
+            $hasReturned && $hasConfirmed => MotorDistribution::STATUS_PARTIAL,
+            default => MotorDistribution::STATUS_DELIVERED,
+        };
     }
 
     /**
