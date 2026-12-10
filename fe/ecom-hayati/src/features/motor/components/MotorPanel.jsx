@@ -27,6 +27,8 @@ export default function MotorPanel({
     downloadDistributionPdf: true,
     confirmDistribution: true,
     returnDistribution: true,
+    confirmUnitReturns: true,
+    rejectUnitReturns: true,
     lihatHistoryImportMotor: true,
     lihatUnitLog: true,
     importUnit: true,
@@ -123,6 +125,8 @@ export default function MotorPanel({
             downloadDistributionPdf: can.downloadDistributionPdf ?? true,
             confirmDistribution: can.confirmDistribution ?? false,
             returnDistribution: can.returnDistribution ?? false,
+            confirmReturns: can.confirmUnitReturns ?? false,
+            rejectReturns: can.rejectUnitReturns ?? false,
             importHistory: can.lihatHistoryImportMotor ?? true,
             logs: can.lihatUnitLog ?? true,
           }}
