@@ -297,10 +297,6 @@ class MotorUnitRepository
             $query->where('jenis_pergerakan', strtoupper(trim($jenisPergerakan)));
         }
 
-        if ($status !== null && trim($status) !== '') {
-            $query->where('status', strtoupper(trim($status)));
-        }
-
         if ($search !== null && trim($search) !== '') {
             $term = trim($search);
             $query->where(function ($q) use ($term) {
