@@ -499,17 +499,17 @@ class MotorUnitService
      */
     public function distributeUnits(array $unitIds, int $dealerId, ?int $userId = null, ?string $catatan = null): array
     {
-        $dealerExists = \App\Models\Dealer::query()->where('id', $dealerId)->exists();
-        if (! $dealerExists) {
+        $dealer = Dealer::query()->find($dealerId);
+        if (! $dealer) {
             throw new RuntimeException("Dealer tujuan ID {$dealerId} tidak ditemukan.");
         }
 
-        return DB::transaction(function () use ($unitIds, $dealerId, $userId, $catatan): array {
+        return DB::transaction(function () use ($unitIds, $dealerId, $dealer, $userId, $catatan): array {
             $uniqueUnitIds = array_values(array_unique(array_map('intval', $unitIds)));
             $this->ensureFifoDistributionOrder($uniqueUnitIds);
 
             $updated   = [];
-            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke {$dealer->dealer_name}";
             $batchCode = 'DIST-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
 
             foreach ($uniqueUnitIds as $unitId) {
@@ -538,8 +538,8 @@ class MotorUnitService
      */
     public function distributeByQuantity(array $items, int $dealerId, ?int $userId = null, ?string $catatan = null): array
     {
-        $dealerExists = Dealer::query()->where('id', $dealerId)->exists();
-        if (! $dealerExists) {
+        $dealer = Dealer::query()->find($dealerId);
+        if (! $dealer) {
             throw new RuntimeException("Dealer tujuan ID {$dealerId} tidak ditemukan.");
         }
 
@@ -557,7 +557,7 @@ class MotorUnitService
             throw new RuntimeException('Daftar item dan jumlah unit distribusi wajib diisi.');
         }
 
-        return DB::transaction(function () use ($groupedQty, $dealerId, $userId, $catatan): array {
+        return DB::transaction(function () use ($groupedQty, $dealerId, $dealer, $userId, $catatan): array {
             $mainDealerId = Dealer::withoutGlobalScopes()
                 ->where('dealer_name', 'Main Dealer')
                 ->value('id');
@@ -592,7 +592,7 @@ class MotorUnitService
             }
 
             $updated   = [];
-            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke dealer ID {$dealerId}";
+            $note      = $catatan ? trim($catatan) : "Distribusi tujuan unit ke {$dealer->dealer_name}";
             $batchCode = 'DIST-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
 
             foreach ($selectedUnitIds as $unitId) {
