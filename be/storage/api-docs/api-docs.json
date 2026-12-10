@@ -14839,7 +14839,7 @@
         "/motor-units/returns/{batchCode}/confirm": {
             "post": {
                 "operationId": "motorUnit.confirmReturnByBatch",
-                "summary": "Konfirmasi penerimaan fisik unit retur per batch_code oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED)",
+                "summary": "Konfirmasi penerimaan fisik unit retur per batch_code oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED),\nserta mendukung penolakan sebagian unit retur (rejected_items) seperti pola confirmDistribution",
                 "tags": [
                     "MotorUnit"
                 ],
@@ -14859,12 +14859,24 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "catatan": {
+                                    "rejected_items": {
                                         "type": [
-                                            "string",
+                                            "array",
                                             "null"
                                         ],
-                                        "maxLength": 255
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "motor_unit_id": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "maxLength": 255
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -14912,7 +14924,42 @@
                                             "type": "string"
                                         },
                                         "data": {
-                                            "type": "string"
+                                            "type": "object",
+                                            "properties": {
+                                                "batch_code": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "count": {
+                                                    "type": "integer"
+                                                },
+                                                "rejected_count": {
+                                                    "type": "integer"
+                                                },
+                                                "units": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "rejected_units": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "batch_code",
+                                                "status",
+                                                "count",
+                                                "rejected_count",
+                                                "units",
+                                                "rejected_units"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -14953,6 +15000,18 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "unit_ids": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "minItems": 1,
+                                        "uniqueItems": true
+                                    },
                                     "reason": {
                                         "type": [
                                             "string",

@@ -1088,34 +1088,71 @@ class MotorUnitService
     }
 
     /**
-     * Konfirmasi penerimaan fisik unit retur berdasarkan batch_code distribusi.
+     * Konfirmasi penerimaan fisik unit retur berdasarkan batch_code distribusi,
+     * serta mendukung penolakan sebagian unit retur (rejected_items) dalam 1 transaksi.
      *
      * @param  array<int, int>|null  $unitIds
+     * @param  array<int, array{motor_unit_id: int, reason: string}>  $rejectedItems
      */
-    public function confirmReturnBatch(string $batchCode, ?int $userId = null, ?string $catatan = null, ?array $unitIds = null): array
-    {
-        $distribution = MotorDistribution::query()->where('batch_code', $batchCode)->first();
-        if (! $distribution) {
-            throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
-        }
+    public function confirmReturnBatch(
+        string $batchCode,
+        ?int $userId = null,
+        ?string $catatan = null,
+        ?array $unitIds = null,
+        array $rejectedItems = []
+    ): array {
+        return DB::transaction(function () use ($batchCode, $userId, $catatan, $unitIds, $rejectedItems): array {
+            $distribution = MotorDistribution::query()->where('batch_code', $batchCode)->first();
+            if (! $distribution) {
+                throw new RuntimeException("Data pengiriman dengan nomor batch {$batchCode} tidak ditemukan.");
+            }
 
-        $itemQuery = MotorDistributionItem::query()
-            ->where('motor_distribution_id', $distribution->id)
-            ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN);
+            $itemQuery = MotorDistributionItem::query()
+                ->where('motor_distribution_id', $distribution->id)
+                ->where('status', MotorDistributionItem::STATUS_PENDING_RETURN);
 
-        if (! empty($unitIds)) {
-            $itemQuery->whereIn('motor_unit_id', array_values(array_unique(array_map('intval', $unitIds))));
-        }
+            if (! empty($unitIds)) {
+                $itemQuery->whereIn('motor_unit_id', array_values(array_unique(array_map('intval', $unitIds))));
+            }
 
-        $targetUnitIds = $itemQuery->pluck('motor_unit_id')->all();
-        if (empty($targetUnitIds)) {
-            throw new RuntimeException("Tidak ada unit berstatus menunggu konfirmasi retur pada batch {$batchCode}.");
-        }
+            $pendingUnitIds = $itemQuery->pluck('motor_unit_id')->map(fn ($id) => (int) $id)->all();
+            if (empty($pendingUnitIds)) {
+                throw new RuntimeException("Tidak ada unit berstatus menunggu konfirmasi retur pada batch {$batchCode}.");
+            }
 
-        $result = $this->confirmReturnUnits($targetUnitIds, $userId, $catatan);
-        $result['batch_code'] = $batchCode;
+            $rejectReasonsByUnit = [];
+            foreach ($rejectedItems as $rej) {
+                $uid    = (int) ($rej['motor_unit_id'] ?? 0);
+                $reason = trim((string) ($rej['reason'] ?? ''));
+                if ($uid > 0 && in_array($uid, $pendingUnitIds, true)) {
+                    $rejectReasonsByUnit[$uid] = $reason !== '' ? $reason : 'Pengajuan retur ditolak oleh Main Dealer';
+                }
+            }
 
-        return $result;
+            $toConfirmIds = array_values(array_diff($pendingUnitIds, array_keys($rejectReasonsByUnit)));
+
+            $confirmedUnits = [];
+            $rejectedUnits  = [];
+
+            if (! empty($toConfirmIds)) {
+                $confRes        = $this->confirmReturnUnits($toConfirmIds, $userId, $catatan);
+                $confirmedUnits = $confRes['units'] ?? [];
+            }
+
+            foreach ($rejectReasonsByUnit as $uid => $reason) {
+                $rejRes        = $this->rejectReturnUnits([$uid], $userId, $reason);
+                $rejectedUnits = array_merge($rejectedUnits, $rejRes['units'] ?? []);
+            }
+
+            return [
+                'batch_code'     => $batchCode,
+                'status'         => $distribution->fresh()?->status,
+                'count'          => count($confirmedUnits),
+                'rejected_count' => count($rejectedUnits),
+                'units'          => $confirmedUnits,
+                'rejected_units' => $rejectedUnits,
+            ];
+        });
     }
 
     /**

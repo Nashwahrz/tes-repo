@@ -777,24 +777,32 @@ class MotorUnitController extends Controller
     }
 
     /**
-     * Konfirmasi penerimaan fisik unit retur per batch_code oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED).
+     * Konfirmasi penerimaan fisik unit retur per batch_code oleh Main Dealer (IN_TRANSIT_RETURN -> DAMAGED),
+     * serta mendukung penolakan sebagian unit retur (rejected_items) seperti pola confirmDistribution.
      */
     public function confirmReturnByBatch(Request $request, string $batchCode): JsonResponse
     {
         $validated = $request->validate([
-            'catatan' => ['nullable', 'string', 'max:255'],
+            'rejected_items'                 => ['nullable', 'array'],
+            'rejected_items.*.motor_unit_id' => ['required_with:rejected_items', 'integer', 'min:1'],
+            'rejected_items.*.reason'        => ['required_with:rejected_items', 'string', 'max:255'],
         ], [
-            'catatan.max' => 'Catatan konfirmasi maksimal 255 karakter.',
+            'rejected_items.*.motor_unit_id.required' => 'ID unit yang ditolak returnya wajib diisi.',
+            'rejected_items.*.reason.required'        => 'Alasan penolakan retur wajib diisi.',
+            'rejected_items.*.reason.max'             => 'Alasan penolakan maksimal 255 karakter.',
         ]);
 
         try {
             $result = $this->service->confirmReturnBatch(
                 batchCode: $batchCode,
                 userId: $request->user()?->id,
-                catatan: $validated['catatan'] ?? null,
+                rejectedItems: $validated['rejected_items'] ?? [],
             );
 
-            return $this->response->success($result, "{$result['count']} unit retur pada batch {$batchCode} berhasil dikonfirmasi masuk ke stok rusak Main Dealer.");
+            return $this->response->success(
+                $result,
+                "{$result['count']} unit retur diterima masuk stok rusak dan {$result['rejected_count']} unit ditolak kembali ke dealer asal pada batch {$batchCode}."
+            );
         } catch (RuntimeException $e) {
             return $this->response->error($e->getMessage(), 422);
         } catch (Throwable $e) {
@@ -811,9 +819,13 @@ class MotorUnitController extends Controller
     public function rejectReturnByBatch(Request $request, string $batchCode): JsonResponse
     {
         $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:255'],
+            'unit_ids'   => ['nullable', 'array', 'min:1'],
+            'unit_ids.*' => ['required_with:unit_ids', 'integer', 'min:1', 'distinct'],
+            'reason'     => ['nullable', 'string', 'max:255'],
         ], [
-            'reason.max' => 'Alasan penolakan maksimal 255 karakter.',
+            'unit_ids.array' => 'Daftar ID unit harus berupa array.',
+            'unit_ids.min'   => 'Minimal pilih 1 unit retur jika unit_ids diisi.',
+            'reason.max'     => 'Alasan penolakan maksimal 255 karakter.',
         ]);
 
         try {
@@ -821,6 +833,7 @@ class MotorUnitController extends Controller
                 batchCode: $batchCode,
                 userId: $request->user()?->id,
                 reason: $validated['reason'] ?? null,
+                unitIds: $validated['unit_ids'] ?? null,
             );
 
             return $this->response->success($result, "{$result['count']} unit retur pada batch {$batchCode} ditolak dan dikembalikan ke dealer asal.");
