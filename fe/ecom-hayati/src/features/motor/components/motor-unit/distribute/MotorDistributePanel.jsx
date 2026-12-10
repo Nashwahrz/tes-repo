@@ -60,26 +60,26 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
     try {
       const first = await getMotorStocksPage({
         page: 1,
-        per_page: 100,
+        per_page: 10,
         dealer_id: mainDealer.id,
       });
-      let all = first.rows;
+      setMdStocks(first.rows);
+      setLoadingMdStocks(false);
+
       if (first.meta.lastPage > 1) {
-        const rest = await Promise.all(
-          Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
-            getMotorStocksPage({
-              page: i + 2,
-              per_page: 100,
-              dealer_id: mainDealer.id,
-            }),
-          ),
-        );
-        all = [first, ...rest].flatMap((p) => p.rows);
+        let acc = [...first.rows];
+        for (let p = 2; p <= first.meta.lastPage; p += 1) {
+          const next = await getMotorStocksPage({
+            page: p,
+            per_page: 10,
+            dealer_id: mainDealer.id,
+          });
+          acc = [...acc, ...next.rows];
+          setMdStocks(acc);
+        }
       }
-      setMdStocks(all);
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
       setLoadingMdStocks(false);
     }
   };
@@ -94,7 +94,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
     try {
       const first = await getMotorStocksPage({
         page: 1,
-        per_page: 100,
+        per_page: 10,
         dealer_id: targetDealerId,
       });
       let all = first.rows;
@@ -103,7 +103,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
           Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
             getMotorStocksPage({
               page: i + 2,
-              per_page: 100,
+              per_page: 10,
               dealer_id: targetDealerId,
             }),
           ),
@@ -134,10 +134,10 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
     setError('');
   };
 
-  const handleAddDistribution = () => {
-    setDistributions((prev) => [...prev, createEmptyDistribution()]);
-    setError('');
-  };
+  // const handleAddDistribution = () => {
+  //   setDistributions((prev) => [...prev, createEmptyDistribution()]);
+  //   setError('');
+  // };
 
   const handleRemoveDistribution = (distKey) => {
     setDistributions((prev) =>

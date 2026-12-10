@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   getHistoryDistributeUnit,
+  getReturnBatchDetail,
   confirmDistributionMotorUnits,
-  returnDistributionMotorUnits,
+  confirmMotorUnitReturns,
   errorMessage,
 } from '../../../../../api/authServices';
 import Modal from '../../../../../shared/components/Modal';
@@ -10,24 +11,61 @@ import Loading, { Spin } from '../../../../../shared/components/Loading';
 import Icon from '../../../../../shared/components/Icon';
 import MotorFilterToolbar, { useMotorFilter } from '../../../components/MotorFilterToolbar';
 
-const mapDistUnitRow = (u) => {
-  const unit = u.unit ?? {};
-  const motor = unit.motor ?? {};
+const MODE_CONFIG = {
+  distribution: {
+    title: 'Konfirmasi & Cek Unit Distribusi',
+    fetchUnits: getHistoryDistributeUnit,
+    submitBatch: confirmDistributionMotorUnits,
+    rejectAction: 'RETURN',
+    rejectLabel: 'Return',
+    payloadKey: 'returned_items',
+    accDesc: 'Terima',
+    rejectDesc: 'Return',
+    missingNoteMsg: 'Harap isi alasan return untuk setiap unit yang dipilih Return.',
+    emptyMsg: 'Daftar unit untuk batch ini belum tersedia. Anda tetap dapat langsung mengonfirmasi penerimaan batch.',
+    notePlaceholder: 'Wajib: alasan return...',
+    showReturnReason: false,
+    countLabel: (target, rows) => `${target?.total_units ?? rows.length} unit`,
+  },
+  return: {
+    title: 'Konfirmasi & Cek Unit Retur',
+    fetchUnits: getReturnBatchDetail,
+    submitBatch: confirmMotorUnitReturns,
+    rejectAction: 'REJECT',
+    rejectLabel: 'Tolak',
+    payloadKey: 'rejected_items',
+    accDesc: 'Terima Retur',
+    rejectDesc: 'Tolak',
+    missingNoteMsg: 'Harap isi alasan penolakan untuk setiap unit yang dipilih Tolak.',
+    emptyMsg: 'Tidak ada unit berstatus menunggu konfirmasi retur pada batch ini.',
+    notePlaceholder: 'Wajib: alasan tolak...',
+    showReturnReason: true,
+    countLabel: (target, rows) => `${target?.returned_count ?? rows.length} unit retur`,
+  },
+};
+
+const mapUnitRow = (u) => {
+  const unit = u.unit ?? u;
+  const motor = unit.motor ?? u.motor ?? {};
   return {
     marketName: motor.market_name ?? '',
     color: motor.color_description ?? '',
-    searchText: `${unit.item_code ?? ''} ${motor.market_name ?? ''} ${motor.color_description ?? ''} ${unit.nomor_rangka ?? ''} ${unit.nomor_mesin ?? ''}`,
+    searchText: `${unit.item_code ?? ''} ${motor.market_name ?? ''} ${motor.color_description ?? ''} ${unit.nomor_rangka ?? ''} ${unit.nomor_mesin ?? ''} ${u.return_reason ?? ''}`,
   };
 };
 
+
 export default function MotorDistributionConfirmModal({
   target,
+  mode = 'distribution',
   canConfirm = true,
   canReturn = true,
   onSuccess,
   onClose,
 }) {
+  const cfg = MODE_CONFIG[mode] ?? MODE_CONFIG.distribution;
   const batchCode = target?.batch_code || '';
+  const defaultAction = canConfirm ? 'ACC' : cfg.rejectAction;
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,14 +86,14 @@ export default function MotorDistributionConfirmModal({
     colorOptions,
     filteredRows,
     resetFilters,
-  } = useMotorFilter(rows, mapDistUnitRow);
+  } = useMotorFilter(rows, mapUnitRow);
 
   const loadUnits = async () => {
     if (!batchCode) return;
     setLoading(true);
     setError('');
     try {
-      const res = await getHistoryDistributeUnit(batchCode);
+      const res = await cfg.fetchUnits(batchCode);
       setRows(res.rows);
     } catch (err) {
       setError(errorMessage(err));
@@ -69,13 +107,13 @@ export default function MotorDistributionConfirmModal({
     setBatchNote('');
     resetFilters();
     loadUnits();
-  }, [batchCode]);
+  }, [batchCode, mode]);
 
-  const getUnitId = (u, idx) => u.motor_unit_id ?? u.id ?? idx;
+  const getUnitId = (u, idx) => u.motor_unit_id ?? u.unit?.id ?? u.id ?? idx;
 
   const setUnitDecision = (unitId, patch) => {
     setDecisions((prev) => {
-      const cur = prev[unitId] ?? { id: unitId, action: 'ACC', note: '' };
+      const cur = prev[unitId] ?? { id: unitId, action: defaultAction, note: '' };
       return {
         ...prev,
         [unitId]: { ...cur, id: unitId, ...patch },
@@ -84,62 +122,54 @@ export default function MotorDistributionConfirmModal({
   };
 
   const resetAllAcc = () => {
-    setDecisions((prev) => {
-      const next = {};
-      Object.entries(prev).forEach(([k, val]) => {
-        if (val.note?.trim()) {
-          next[k] = { ...val, action: 'ACC' };
-        }
-      });
-      return next;
-    });
+    setDecisions({});
   };
 
-  const summary = useMemo(() => {
-    const entries = Object.values(decisions);
-    const returnCount = entries.filter((e) => e.action === 'RETURN').length;
-    const notedCount = entries.filter((e) => e.note?.trim()).length;
-    const totalLoaded = rows.length;
-    const accCount = Math.max(0, totalLoaded - returnCount);
-    return { returnCount, notedCount, accCount, totalLoaded };
-  }, [decisions, rows.length]);
+  const resolvedEntries = useMemo(
+    () =>
+      rows.map((u, idx) => {
+        const unitId = getUnitId(u, idx);
+        return decisions[unitId] ?? { id: unitId, action: defaultAction, note: '' };
+      }),
+    [rows, decisions, defaultAction],
+  );
 
-  const submitConfirm = async (forceAccAll = false) => {
+  const summary = useMemo(() => {
+    const rejectList = resolvedEntries.filter((e) => e.action === cfg.rejectAction);
+    const accCount = Math.max(0, rows.length - rejectList.length);
+    return {
+      rejectList,
+      rejectCount: rejectList.length,
+      accCount,
+    };
+  }, [resolvedEntries, rows.length, cfg.rejectAction]);
+
+  const submitConfirm = async () => {
     if (!batchCode) return;
 
-    const entries = Object.values(decisions);
-    if (!forceAccAll) {
-      const missingReturnNote = entries.find((e) => e.action === 'RETURN' && !e.note?.trim());
-      if (missingReturnNote) {
-        setError('Harap isi catatan alasan return untuk setiap unit yang dipilih Return.');
-        return;
-      }
+    const missingNote = summary.rejectList.find((e) => !e.note?.trim());
+    if (missingNote) {
+      setError(cfg.missingNoteMsg);
+      return;
     }
 
     setSubmitting(true);
     setError('');
     try {
-      const returnedEntries = forceAccAll ? [] : entries.filter((e) => e.action === 'RETURN');
-      let lastRes = null;
+      const payload = {
+        ...(batchNote.trim() ? { catatan: batchNote.trim() } : {}),
+        ...(summary.rejectList.length > 0
+          ? {
+              [cfg.payloadKey]: summary.rejectList.map((e) => ({
+                motor_unit_id: e.id,
+                reason: e.note.trim(),
+              })),
+            }
+          : {}),
+      };
 
-      if (returnedEntries.length > 0) {
-        lastRes = await returnDistributionMotorUnits({
-          batch_code: batchCode,
-          motor_unit_ids: returnedEntries.map((e) => e.id),
-          reason: returnedEntries.map((e) => e.note.trim()).join('; '),
-          items: returnedEntries.map((e) => ({
-            motor_unit_id: e.id,
-            reason: e.note.trim(),
-          })),
-        });
-      }
-
-      if (summary.accCount > 0 || returnedEntries.length === 0) {
-        const payload = batchNote.trim() ? { catatan: batchNote.trim() } : {};
-        lastRes = await confirmDistributionMotorUnits(payload, batchCode);
-      }
-
-      onSuccess?.(lastRes);
+      const res = await cfg.submitBatch(payload, batchCode);
+      onSuccess?.(res);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -153,17 +183,14 @@ export default function MotorDistributionConfirmModal({
     <Modal
       onClose={submitting ? undefined : onClose}
       dismissOnBackdrop={!submitting}
-      style={{ maxWidth: 920, width: '95vw' }}
+      style={{ maxWidth: 940, width: '95vw' }}
     >
       <div className="dash-modal-head">
         <div>
-          <h3>Konfirmasi & Cek Unit Distribusi</h3>
-          <div
-            className="acc-muted"
-            style={{ fontSize: 12.5, marginTop: 2 }}
-          >
+          <h3>{cfg.title}</h3>
+          <div className="acc-muted" style={{ fontSize: 12.5, marginTop: 2 }}>
             Batch <strong>{batchCode}</strong>
-            {target.dealer_name ? ` · ${target.dealer_name}` : ''} ({target.total_units ?? 0} unit)
+            {target.dealer_name ? ` · ${target.dealer_name}` : ''} ({cfg.countLabel(target, rows)})
           </div>
         </div>
         {!submitting && (
@@ -175,23 +202,12 @@ export default function MotorDistributionConfirmModal({
             aria-label="Tutup"
             title="Tutup"
           >
-            <Icon
-              name="close"
-              size={16}
-              strokeWidth={2.2}
-            />
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      {error && (
-        <div
-          className="motor-alert-error"
-          style={{ marginTop: 10 }}
-        >
-          {error}
-        </div>
-      )}
+      {error && <div className="motor-alert-error" style={{ marginTop: 10 }}>{error}</div>}
 
       <div
         style={{
@@ -205,9 +221,10 @@ export default function MotorDistributionConfirmModal({
         }}
       >
         <div style={{ fontSize: 13, color: '#334155' }}>
-          Default semua unit berstatus <strong>ACC (Terima)</strong>. Ubah ke <strong>Return</strong> dan isi catatan jika ada unit yang cacat/bermasalah.
+          Default semua unit berstatus <strong>{canConfirm ? cfg.accDesc : cfg.rejectDesc}</strong>.
+          Ubah ke <strong>{cfg.rejectLabel}</strong> dan isi alasan jika ada unit yang bermasalah.
         </div>
-        {summary.returnCount > 0 && (
+        {canConfirm && summary.rejectCount > 0 && (
           <button
             type="button"
             className="dash-btn outline sm"
@@ -222,7 +239,7 @@ export default function MotorDistributionConfirmModal({
       {loading ? (
         <Loading rows={4} />
       ) : rows.length === 0 ? (
-        <p className="dash-empty">Daftar unit untuk batch ini belum tersedia. Anda tetap dapat langsung mengonfirmasi penerimaan batch.</p>
+        <p className="dash-empty">{cfg.emptyMsg}</p>
       ) : (
         <>
           <MotorFilterToolbar
@@ -244,107 +261,98 @@ export default function MotorDistributionConfirmModal({
           {filteredRows.length === 0 ? (
             <p className="dash-empty">Unit motor tidak ditemukan.</p>
           ) : (
-            <div
-              className="dash-table-wrap"
-              style={{ maxHeight: 340, overflowY: 'auto' }}
-            >
+            <div className="dash-table-wrap" style={{ maxHeight: 340, overflowY: 'auto' }}>
               <table className="dash-table">
                 <thead>
                   <tr>
                     <th style={{ width: 44, textAlign: 'center' }}>No</th>
                     <th>Motor & Warna</th>
                     <th>No. Rangka / Mesin</th>
+                    {cfg.showReturnReason && <th>Alasan Retur</th>}
                     <th style={{ width: 175, textAlign: 'center' }}>Keputusan</th>
-                    <th style={{ width: 220 }}>Catatan Unit</th>
+                    {summary.rejectCount > 0 && <th style={{ width: 220 }}>Alasan {cfg.rejectLabel}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRows.map((u, idx) => {
-                const unit = u.unit ?? {};
-                const motor = unit.motor ?? {};
-                const unitId = getUnitId(u, idx);
-                const dec = decisions[unitId] ?? {
-                  id: unitId,
-                  action: canConfirm ? 'ACC' : 'RETURN',
-                  note: '',
-                };
-                const isReturn = dec.action === 'RETURN';
-                const itemCode = unit.item_code || '-';
-                const marketName = motor.market_name || itemCode;
-                const colorDesc = motor.color_description || '';
-                const noRangka = unit.nomor_rangka || '-';
-                const noMesin = unit.nomor_mesin || '-';
+                    const unit = u.unit ?? u;
+                    const motor = unit.motor ?? u.motor ?? {};
+                    const unitId = getUnitId(u, idx);
+                    const dec = decisions[unitId] ?? { id: unitId, action: defaultAction, note: '' };
+                    const isReject = dec.action === cfg.rejectAction;
+                    const itemCode = unit.item_code || u.item_code || '-';
+                    const marketName = motor.market_name || itemCode;
+                    const colorDesc = motor.color_description || '';
+                    const noRangka = unit.nomor_rangka || '-';
+                    const noMesin = unit.nomor_mesin || '-';
 
-                return (
-                  <tr
-                    key={unitId}
-                    style={{
-                      background: isReturn ? '#fef2f2' : undefined,
-                    }}
-                  >
-                    <td
-                      style={{ textAlign: 'center' }}
-                      className="acc-muted"
-                    >
-                      {idx + 1}
-                    </td>
-                    <td>
-                      <div>
-                        <strong>{marketName}</strong>
-                      </div>
-                      <div className="acc-muted motor-subtext">
-                        {itemCode}
-                        {colorDesc ? ` · ${colorDesc}` : ''}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="motor-nowrap">
-                        Rangka: <strong>{noRangka}</strong>
-                      </div>
-                      <div className="acc-muted motor-subtext motor-nowrap">Mesin: {noMesin}</div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
-                        {canConfirm && (
-                          <button
-                            type="button"
-                            data-testid={`btn-unit-acc-${unitId}`}
-                            className={`dash-btn sm ${!isReturn ? 'ok' : 'ok-outline'}`}
-                            disabled={submitting}
-                            onClick={() => setUnitDecision(unitId, { action: 'ACC' })}
-                          >
-                            ACC
-                          </button>
+                    return (
+                      <tr key={u.id ?? unitId ?? idx}>
+                        <td style={{ textAlign: 'center' }} className="acc-muted">{idx + 1}</td>
+                        <td>
+                          <div><strong>{marketName}</strong></div>
+                          <div className="acc-muted motor-subtext">
+                            {itemCode}
+                            {colorDesc ? ` · ${colorDesc}` : ''}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="motor-nowrap">Rangka: <strong>{noRangka}</strong></div>
+                          <div className="acc-muted motor-subtext motor-nowrap">Mesin: {noMesin}</div>
+                        </td>
+                        {cfg.showReturnReason && (
+                          <td>
+                            <div className="dash-cell-clamp">{u.return_reason || u.catatan || '-'}</div>
+                          </td>
                         )}
-                        {canReturn && (
-                          <button
-                            type="button"
-                            data-testid={`btn-unit-return-${unitId}`}
-                            className={`dash-btn sm ${isReturn ? 'danger' : 'danger-outline'}`}
-                            disabled={submitting}
-                            onClick={() => setUnitDecision(unitId, { action: 'RETURN' })}
-                          >
-                            Return
-                          </button>
+                        <td>
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+                            {canConfirm && (
+                              <button
+                                type="button"
+                                data-testid={`btn-unit-acc-${unitId}`}
+                                className={`dash-btn sm ${!isReject ? 'ok' : 'ok-outline'}`}
+                                disabled={submitting}
+                                onClick={() => setUnitDecision(unitId, { action: 'ACC', note: '' })}
+                              >
+                                ACC
+                              </button>
+                            )}
+                            {canReturn && (
+                              <button
+                                type="button"
+                                data-testid={`btn-unit-return-${unitId}`}
+                                className={`dash-btn sm ${isReject ? 'danger' : 'danger-outline'}`}
+                                disabled={submitting}
+                                onClick={() => setUnitDecision(unitId, { action: cfg.rejectAction })}
+                              >
+                                {cfg.rejectLabel}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        {summary.rejectCount > 0 && (
+                          <td>
+                            {isReject ? (
+                              <input
+                                type="text"
+                                data-testid={`input-unit-note-${unitId}`}
+                                className="dash-input"
+                                style={{ marginBottom: 0, padding: '5px 8px', fontSize: 12.5 }}
+                                maxLength={255}
+                                value={dec.note}
+                                disabled={submitting}
+                                placeholder={cfg.notePlaceholder}
+                                onChange={(e) => setUnitDecision(unitId, { note: e.target.value })}
+                              />
+                            ) : (
+                              <span className="acc-muted">-</span>
+                            )}
+                          </td>
                         )}
-                      </div>
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        data-testid={`input-unit-note-${unitId}`}
-                        className="dash-input"
-                        style={{ marginBottom: 0, padding: '5px 8px', fontSize: 12.5 }}
-                        maxLength={255}
-                        value={dec.note}
-                        disabled={submitting}
-                        placeholder={isReturn ? 'Wajib: alasan return...' : 'Catatan unit (opsional)...'}
-                        onChange={(e) => setUnitDecision(unitId, { note: e.target.value })}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -352,10 +360,7 @@ export default function MotorDistributionConfirmModal({
         </>
       )}
 
-      <div
-        className="dash-field"
-        style={{ marginTop: 12, marginBottom: 0 }}
-      >
+      <div className="dash-field" style={{ marginTop: 12, marginBottom: 0 }}>
         <label htmlFor="motor-dist-confirm-note">Catatan Batch (Opsional)</label>
         <textarea
           id="motor-dist-confirm-note"
@@ -367,7 +372,7 @@ export default function MotorDistributionConfirmModal({
           value={batchNote}
           disabled={submitting}
           onChange={(e) => setBatchNote(e.target.value)}
-          placeholder="Catatan penerimaan batch secara keseluruhan (opsional)..."
+          placeholder="Catatan batch secara keseluruhan (opsional)..."
         />
       </div>
 
@@ -383,7 +388,10 @@ export default function MotorDistributionConfirmModal({
         }}
       >
         <div style={{ fontSize: 12.5, color: '#475569' }}>
-          ACC: <strong>{summary.accCount}</strong> · Return: <strong style={{ color: summary.returnCount > 0 ? '#b91c1c' : undefined }}>{summary.returnCount}</strong>
+          ACC: <strong>{summary.accCount}</strong> · {cfg.rejectLabel}:{' '}
+          <strong style={{ color: summary.rejectCount > 0 ? '#b91c1c' : undefined }}>
+            {summary.rejectCount}
+          </strong>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -396,27 +404,21 @@ export default function MotorDistributionConfirmModal({
           >
             Batal
           </button>
-          {summary.returnCount > 0 ? (
-            <button
-              type="button"
-              data-testid="btn-motor-dist-confirm-submit"
-              className="dash-btn ok"
-              disabled={submitting}
-              onClick={() => submitConfirm(false)}
-            >
-              {submitting ? <Spin /> : `Konfirmasi (${summary.accCount} ACC, ${summary.returnCount} Return)`}
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="btn-motor-dist-confirm-submit"
-              className="dash-btn ok"
-              disabled={submitting}
-              onClick={() => submitConfirm(false)}
-            >
-              {submitting ? <Spin /> : 'ACC Semua & Konfirmasi'}
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="btn-motor-dist-confirm-submit"
+            className={`dash-btn ${summary.rejectCount > 0 && summary.accCount === 0 ? 'danger' : 'ok'}`}
+            disabled={submitting || (mode === 'return' && rows.length === 0)}
+            onClick={submitConfirm}
+          >
+            {submitting ? (
+              <Spin />
+            ) : summary.rejectCount > 0 ? (
+              `Konfirmasi (${summary.accCount} ACC, ${summary.rejectCount} ${cfg.rejectLabel})`
+            ) : (
+              'ACC Semua & Konfirmasi'
+            )}
+          </button>
         </div>
       </div>
     </Modal>

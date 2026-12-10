@@ -51,6 +51,8 @@ export default function MotorUnitTab({
     downloadDistributionPdf: true,
     confirmDistribution: true,
     returnDistribution: true,
+    confirmReturns: true,
+    rejectReturns: true,
     historyImportMotor: true,
     logs: true,
   },
@@ -63,6 +65,8 @@ export default function MotorUnitTab({
   const canDownloadDistributionPdf = can.downloadDistributionPdf ?? true;
   const canConfirmDistribution = can.confirmDistribution ?? false;
   const canReturnDistribution = can.returnDistribution ?? false;
+  const canConfirmReturns = can.confirmReturns ?? false;
+  const canRejectReturns = can.rejectReturns ?? false;
   const canHistoryImportMotor = can.historyImportMotor ?? can.importHistory ?? canUnit;
   const canLogs = can.logs ?? canUnit;
 
@@ -105,6 +109,7 @@ export default function MotorUnitTab({
   const [downloadingBatch, setDownloadingBatch] = useState('');
   const [downloadTarget, setDownloadTarget] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
+  const [returnBatchTarget, setReturnBatchTarget] = useState(null);
 
   useEffect(() => {
     if (dealers.length > 0) {
@@ -143,20 +148,13 @@ export default function MotorUnitTab({
     }));
   }, [allMotors, rows]);
 
-  const { marketOptions, colorOptions } = useMotorFilterOptions(
-    optionSource,
-    mapMasterMotor,
-    marketFilter,
-    colorFilter,
-  );
+  const { marketOptions, colorOptions } = useMotorFilterOptions(optionSource, mapMasterMotor, marketFilter, colorFilter);
 
   const handleMarketChange = (nextMarket) => {
     setMarketFilter(nextMarket);
     setPage(1);
     if (nextMarket && colorFilter) {
-      const hasColor = optionSource.some(
-        (m) => (m.market_name || m.item_code) === nextMarket && m.color_description === colorFilter,
-      );
+      const hasColor = optionSource.some((m) => (m.market_name || m.item_code) === nextMarket && m.color_description === colorFilter);
       if (!hasColor) setColorFilter('');
     }
   };
@@ -165,9 +163,7 @@ export default function MotorUnitTab({
     setColorFilter(nextColor);
     setPage(1);
     if (nextColor && marketFilter) {
-      const hasMarket = optionSource.some(
-        (m) => (m.market_name || m.item_code) === marketFilter && m.color_description === nextColor,
-      );
+      const hasMarket = optionSource.some((m) => (m.market_name || m.item_code) === marketFilter && m.color_description === nextColor);
       if (!hasMarket) setMarketFilter('');
     }
   };
@@ -197,61 +193,55 @@ export default function MotorUnitTab({
                   status: statusFilter || undefined,
                   per_page: 10,
                 })
-                : (nextMarket || nextColor || nextTglSort)
-                  ? await (async () => {
-                      const baseParams = {
-                        search: searchTerm.trim() || undefined,
-                        status: statusFilter || undefined,
-                        dealer_id: dealerFilter || undefined,
-                        per_page: 100,
-                      };
-                      const first = await getMotorUnitsPage({ ...baseParams, page: 1 });
-                      let all = first.rows;
-                      if (first.meta.lastPage > 1) {
-                        const rest = await Promise.all(
-                          Array.from({ length: first.meta.lastPage - 1 }, (_, i) =>
-                            getMotorUnitsPage({ ...baseParams, page: i + 2 }),
-                          ),
-                        );
-                        all = [first, ...rest].flatMap((p) => p.rows);
-                      }
-                      const filtered = all.filter((u) => {
-                        if (nextMarket && (u.motor?.market_name || u.item_code || '') !== nextMarket) return false;
-                        if (nextColor && (u.motor?.color_description || '') !== nextColor) return false;
-                        return true;
-                      });
-                      if (nextTglSort) {
-                        filtered.sort((a, b) => {
-                          const da = a.tgl_surat_jalan || '';
-                          const db = b.tgl_surat_jalan || '';
-                          if (!da && !db) return 0;
-                          if (!da) return 1;
-                          if (!db) return -1;
-                          return nextTglSort === 'asc'
-                            ? da.localeCompare(db)
-                            : db.localeCompare(da);
-                        });
-                      }
-                      const perPage = 10;
-                      const lastPage = Math.max(1, Math.ceil(filtered.length / perPage));
-                      const safePage = Math.min(targetPage, lastPage);
-                      return {
-                        rows: filtered.slice((safePage - 1) * perPage, safePage * perPage),
-                        meta: {
-                          page: safePage,
-                          lastPage,
-                          total: filtered.length,
-                          perPage,
-                        },
-                      };
-                    })()
-                  : await getMotorUnitsPage({
-                      page: targetPage,
+              : nextMarket || nextColor || nextTglSort
+                ? await (async () => {
+                    const baseParams = {
                       search: searchTerm.trim() || undefined,
                       status: statusFilter || undefined,
                       dealer_id: dealerFilter || undefined,
-                      per_page: 10,
+                      per_page: 100,
+                    };
+                    const first = await getMotorUnitsPage({ ...baseParams, page: 1 });
+                    let all = first.rows;
+                    if (first.meta.lastPage > 1) {
+                      const rest = await Promise.all(Array.from({ length: first.meta.lastPage - 1 }, (_, i) => getMotorUnitsPage({ ...baseParams, page: i + 2 })));
+                      all = [first, ...rest].flatMap((p) => p.rows);
+                    }
+                    const filtered = all.filter((u) => {
+                      if (nextMarket && (u.motor?.market_name || u.item_code || '') !== nextMarket) return false;
+                      if (nextColor && (u.motor?.color_description || '') !== nextColor) return false;
+                      return true;
                     });
+                    if (nextTglSort) {
+                      filtered.sort((a, b) => {
+                        const da = a.tgl_surat_jalan || '';
+                        const db = b.tgl_surat_jalan || '';
+                        if (!da && !db) return 0;
+                        if (!da) return 1;
+                        if (!db) return -1;
+                        return nextTglSort === 'asc' ? da.localeCompare(db) : db.localeCompare(da);
+                      });
+                    }
+                    const perPage = 10;
+                    const lastPage = Math.max(1, Math.ceil(filtered.length / perPage));
+                    const safePage = Math.min(targetPage, lastPage);
+                    return {
+                      rows: filtered.slice((safePage - 1) * perPage, safePage * perPage),
+                      meta: {
+                        page: safePage,
+                        lastPage,
+                        total: filtered.length,
+                        perPage,
+                      },
+                    };
+                  })()
+                : await getMotorUnitsPage({
+                    page: targetPage,
+                    search: searchTerm.trim() || undefined,
+                    status: statusFilter || undefined,
+                    dealer_id: dealerFilter || undefined,
+                    per_page: 10,
+                  });
       setRows(res.rows);
       setMeta(res.meta);
     } catch (err) {
@@ -635,12 +625,15 @@ export default function MotorUnitTab({
               rows={rows}
               meta={meta}
               canConfirm={canConfirmDistribution || canReturnDistribution}
+              canConfirmReturns={canConfirmReturns}
+              canRejectReturns={canRejectReturns}
               canDownloadPdf={canDownloadDistributionPdf}
               downloadingBatch={downloadingBatch}
               onPage={setPage}
               onDetail={(dist) => setDistDetailRow(dist)}
               onDownloadPdf={(dist) => setDownloadTarget(dist)}
               onConfirm={(dist) => setConfirmTarget(dist)}
+              onConfirmReturn={(dist) => setReturnBatchTarget(dist)}
             />
           ) : viewMode === 'history-import' ? (
             <MotorImportHistoryTable
@@ -712,6 +705,22 @@ export default function MotorUnitTab({
             fetchData(viewMode, page, query, status, dealerId);
           }}
           onClose={() => setConfirmTarget(null)}
+        />
+      )}
+
+      {returnBatchTarget && (
+        <MotorDistributionConfirmModal
+          mode="return"
+          target={returnBatchTarget}
+          canConfirm={canConfirmReturns}
+          canReturn={canRejectReturns}
+          onSuccess={(res) => {
+            const batch = returnBatchTarget.batch_code;
+            setSuccess(res?.message || `Unit retur pada batch ${batch} berhasil diproses.`);
+            setReturnBatchTarget(null);
+            fetchData(viewMode, page, query, status, dealerId, marketFilter, colorFilter, tglSort);
+          }}
+          onClose={() => setReturnBatchTarget(null)}
         />
       )}
 

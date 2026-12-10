@@ -17,6 +17,8 @@ const CATEGORY_META = {
 
 const ITEM_STATUS_CONFIG = {
   RETURNED: { category: 'returned', label: 'Retur', bg: '#fef3f2', color: '#b42318', border: '#fecdca' },
+  RETUR: { category: 'returned', label: 'Retur', bg: '#fef3f2', color: '#b42318', border: '#fecdca' },
+  DAMAGED: { category: 'returned', label: 'Retur / Rusak', bg: '#fef3f2', color: '#b42318', border: '#fecdca' },
   IN_TRANSIT: { category: 'pending', label: 'Menunggu Konfirmasi', bg: '#eff8ff', color: '#175cd3', border: '#b2ddff' },
   CONFIRMED: { category: 'confirmed', label: 'Diterima', bg: '#ecfdf3', color: '#067647', border: '#abefc6' },
   AVAILABLE: { category: 'confirmed', label: 'Diterima', bg: '#ecfdf3', color: '#067647', border: '#abefc6' },
@@ -24,16 +26,22 @@ const ITEM_STATUS_CONFIG = {
 
 function matchesCategory(item, category) {
   if (category === 'all') return true;
-  return ITEM_STATUS_CONFIG[item?.status]?.category === category;
+  const statusKey = String(item?.status || '').toUpperCase();
+  const cfgCategory = ITEM_STATUS_CONFIG[statusKey]?.category;
+  if (category === 'returned') {
+    return cfgCategory === 'returned' || Boolean(item?.return_reason);
+  }
+  return cfgCategory === category;
 }
 
 function getItemStatusBadge(item) {
-  return ITEM_STATUS_CONFIG[item?.status] ?? {
+  const statusKey = String(item?.status || '').toUpperCase();
+  return ITEM_STATUS_CONFIG[statusKey] ?? (item?.return_reason ? ITEM_STATUS_CONFIG.RETURNED : {
     label: item?.status || '-',
     bg: '#f1f5f9',
     color: '#334155',
     border: '#e2e8f0',
-  };
+  });
 }
 
 export default function MotorDistributionDetailModal({ row, onClose }) {

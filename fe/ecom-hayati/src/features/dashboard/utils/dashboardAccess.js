@@ -64,6 +64,8 @@ export function deriveAccess(access) {
     downloadDistributionPdf: can('motor-units.distribute-pdf'),
     confirmDistribution: can('motor-units.konfirmasi-datang'),
     returnDistribution: can('motor-units.retur'),
+    confirmUnitReturns: can('motor-units.konfirmasi-rusak'),
+    rejectUnitReturns: can('motor-units.tolak-rusak'),
     lihatHistoryImportMotor: can('motor-units.shipping-lists'),
     lihatUnitDistribute: can('motor-units.distribute-lihat'),
     lihatUnitLog: can('motor-units.logs'),

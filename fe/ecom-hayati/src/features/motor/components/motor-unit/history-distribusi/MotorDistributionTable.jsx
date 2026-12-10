@@ -29,10 +29,23 @@ function canConfirmRow(d) {
   return !d.confirmed_at && status !== 'SUDAH_SAMPAI' && status !== 'CONFIRMED';
 }
 
+function canProcessReturnRow(d) {
+  const status = String(d?.status || '').trim().toUpperCase();
+  const label = String(d?.status_label || '').trim().toLowerCase();
+  return (
+    label === 'menunggu konfirmasi retur' ||
+    status === 'MENUNGGU_KONFIRMASI_RETUR' ||
+    (status.includes('MENUNGGU') && status.includes('RETUR')) ||
+    (status.includes('PENDING') && status.includes('RETUR'))
+  );
+}
+
 export default function MotorDistributionTable({
   rows,
   meta,
   canConfirm = false,
+  canConfirmReturns = false,
+  canRejectReturns = false,
   canDownloadPdf = true,
   downloadingBatch,
   confirmingBatch,
@@ -40,6 +53,7 @@ export default function MotorDistributionTable({
   onDetail,
   onDownloadPdf,
   onConfirm,
+  onConfirmReturn,
 }) {
   return (
     <>
@@ -63,37 +77,51 @@ export default function MotorDistributionTable({
 
               return (
                 <tr key={d.id ?? d.batch_code ?? index}>
-                  <td style={{ textAlign: 'center' }} className="acc-muted">
+                  <td
+                    style={{ textAlign: 'center' }}
+                    className="acc-muted"
+                  >
                     {((meta.page || 1) - 1) * (meta.perPage || 10) + index + 1}
                   </td>
                   <td>
                     <strong className="dash-cell-name">{d.batch_code || '-'}</strong>
                   </td>
-                  <td>
-                    {isMainDealer({ dealer_name: d.dealer_name }) ? (
-                      <span className="motor-badge is-main-dealer">Main Dealer</span>
-                    ) : (
-                      d.dealer_name || '-'
-                    )}
-                  </td>
+                  <td>{isMainDealer({ dealer_name: d.dealer_name }) ? <span className="motor-badge is-main-dealer">Main Dealer</span> : d.dealer_name || '-'}</td>
                   <td style={{ textAlign: 'center' }}>
                     <span className="motor-qty-pill is-warehouse">{d.total_units ?? 0} unit</span>
                   </td>
                   <td>
-                    <span
-                      className="motor-badge"
-                      style={{
-                        background: st.bg,
-                        color: st.color,
-                        border: `1px solid ${st.border}`,
-                      }}
-                    >
-                      {d.status_label || d.status || '-'}
-                    </span>
+                    <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                      <span
+                        className="motor-badge"
+                        style={{
+                          background: st.bg,
+                          color: st.color,
+                          border: `1px solid ${st.border}`,
+                        }}
+                      >
+                        {d.status_label || d.status || '-'}
+                      </span>
+                      {(Number(d.returned_count) || 0) > 0 && (
+                        <span
+                          className="motor-badge"
+                          style={{
+                            background: '#fef3f2',
+                            color: '#b42318',
+                            border: '1px solid #fecdca',
+                          }}
+                        >
+                          Retur: {d.returned_count}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="motor-nowrap">{fmtWaktu(d.distributed_at)}</td>
                   <td className="col-aksi">
-                    <div className="dash-actions" style={{ justifyContent: 'flex-start' }}>
+                    <div
+                      className="dash-actions"
+                      style={{ justifyContent: 'flex-start' }}
+                    >
                       <IconButton
                         id={`btn-motor-dist-detail-${d.batch_code}`}
                         data-testid="button-detail-distribution"
@@ -127,6 +155,17 @@ export default function MotorDistributionTable({
                           onClick={() => onConfirm?.(d)}
                         />
                       )}
+                      {(canConfirmReturns || canRejectReturns) && canProcessReturnRow(d) && (
+                          <IconButton
+                            id={`btn-motor-dist-return-${d.batch_code}`}
+                            data-testid="button-confirm-distribution-return"
+                            icon="receive"
+                            label="Proses Unit Return"
+                            tone="reject"
+                            compact
+                            onClick={() => onConfirmReturn?.(d)}
+                          />
+                        )}
                     </div>
                   </td>
                 </tr>
