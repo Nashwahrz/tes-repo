@@ -64,11 +64,23 @@ class MotorStock extends Model
      */
     public function syncFromUnits(): self
     {
+        $startOfMonth    = now()->startOfMonth();
+        $endOfMonth      = now()->endOfMonth();
+
         $tersedia        = $this->unitsQuery()->where('status', MotorUnit::STATUS_AVAILABLE)->count();
         $dalamProses     = $this->unitsQuery()->where('status', MotorUnit::STATUS_RESERVED)->count();
         $dalamPerjalanan = $this->unitsQuery()->whereIn('status', [MotorUnit::STATUS_IN_TRANSIT, MotorUnit::STATUS_IN_TRANSIT_RETURN])->count();
         $rusak           = $this->unitsQuery()->where('status', MotorUnit::STATUS_DAMAGED)->count();
-        $terjual         = $this->unitsQuery()->where('status', MotorUnit::STATUS_SOLD)->count();
+        $terjual         = $this->unitsQuery()
+            ->where('status', MotorUnit::STATUS_SOLD)
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('tanggal_terjual', [$startOfMonth, $endOfMonth])
+                    ->orWhere(function ($sub) use ($startOfMonth, $endOfMonth) {
+                        $sub->whereNull('tanggal_terjual')
+                            ->whereBetween('updated_at', [$startOfMonth, $endOfMonth]);
+                    });
+            })
+            ->count();
         $gudang          = $tersedia + $dalamProses;
 
         $this->update([

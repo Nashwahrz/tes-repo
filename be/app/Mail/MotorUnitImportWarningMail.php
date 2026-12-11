@@ -21,25 +21,27 @@ class MotorUnitImportWarningMail extends Mailable
         public int $successCount,
         public int $failedCount,
         public array $errors,
-        public string $movedToFolder
+        public string $movedToFolder,
+        public int $totalRows = 0
     ) {}
 
     public function envelope(): Envelope
     {
-        $prefix = $this->successCount === 0 ? 'GAGAL TOTAL' : 'SEBAGIAN GAGAL';
-
         return new Envelope(
-            subject: "[Hayati][PERINGATAN {$prefix}] Upload Unit Motor - {$this->fileName}",
+            subject: "[Hayati][DITOLAK] Upload Unit Motor - {$this->fileName}",
         );
     }
 
     public function content(): Content
     {
+        $totalRows = $this->totalRows > 0 ? $this->totalRows : ($this->successCount + $this->failedCount);
+
         return new Content(
             view: 'emails.motor_unit_import_warning',
             with: [
                 'fileName'      => $this->fileName,
                 'processedAt'   => $this->processedAt,
+                'totalRows'     => $totalRows,
                 'successCount'  => $this->successCount,
                 'failedCount'   => $this->failedCount,
                 'errors'        => $this->errors,

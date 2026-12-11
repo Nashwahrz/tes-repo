@@ -171,10 +171,11 @@ class MotorUnitService
             }
         }
 
-        $success  = 0;
-        $failed   = 0;
-        $errors   = [];
-        $imported = [];
+        $failed     = 0;
+        $errors     = [];
+        $validRows  = [];
+        $seenRangka = [];
+        $seenMesin  = [];
 
         foreach ($rows as $rowIndex => $row) {
             $rowNumber = $rowIndex + 1;
@@ -203,28 +204,26 @@ class MotorUnitService
                 $rowData['dealer_id'] = $restrictedDealerId;
             }
 
-            $rowErrors = $this->collectRowValidationErrors($rowData, $rules, $messages, $restrictedDealerId);
+            $rowErrors = $this->collectRowValidationErrors(
+                $rowData,
+                $rules,
+                $messages,
+                $restrictedDealerId,
+                $rowNumber,
+                $seenRangka,
+                $seenMesin
+            );
+
             if (! empty($rowErrors)) {
                 $failed++;
                 $errors[] = "Baris {$rowNumber}: " . implode(' ', $rowErrors);
                 continue;
             }
 
-            try {
-                $imported[] = $this->addUnit($rowData, $userId);
-                $success++;
-            } catch (RuntimeException $e) {
-                $failed++;
-                $errors[] = "Baris {$rowNumber}: " . $e->getMessage();
-            }
+            $validRows[$rowNumber] = $rowData;
         }
 
-        return [
-            'success'  => $success,
-            'failed'   => $failed,
-            'errors'   => $errors,
-            'imported' => $imported,
-        ];
+        return $this->commitValidatedImportRows($validRows, $errors, $failed, $userId);
     }
 
     /**
@@ -284,10 +283,11 @@ class MotorUnitService
             'tgl_surat_jalan.date_format' => 'Tanggal surat jalan ":input" tidak valid (format harus ddmmyyyy).',
         ];
 
-        $success  = 0;
-        $failed   = 0;
-        $errors   = [];
-        $imported = [];
+        $failed     = 0;
+        $errors     = [];
+        $validRows  = [];
+        $seenRangka = [];
+        $seenMesin  = [];
 
         foreach ($lines as $index => $line) {
             $lineNumber = $index + 1;
@@ -347,28 +347,26 @@ class MotorUnitService
                 'catatan'         => implode(' | ', $catatanParts),
             ];
 
-            $rowErrors = $this->collectRowValidationErrors($rowData, $rules, $messages, $restrictedDealerId);
+            $rowErrors = $this->collectRowValidationErrors(
+                $rowData,
+                $rules,
+                $messages,
+                $restrictedDealerId,
+                $lineNumber,
+                $seenRangka,
+                $seenMesin
+            );
+
             if (! empty($rowErrors)) {
                 $failed++;
                 $errors[] = "Baris {$lineNumber}: " . implode(' ', $rowErrors);
                 continue;
             }
 
-            try {
-                $imported[] = $this->addUnit($rowData, $userId);
-                $success++;
-            } catch (RuntimeException $e) {
-                $failed++;
-                $errors[] = "Baris {$lineNumber}: " . $e->getMessage();
-            }
+            $validRows[$lineNumber] = $rowData;
         }
 
-        return [
-            'success'  => $success,
-            'failed'   => $failed,
-            'errors'   => $errors,
-            'imported' => $imported,
-        ];
+        return $this->commitValidatedImportRows($validRows, $errors, $failed, $userId);
     }
 
     /**
@@ -1413,15 +1411,82 @@ class MotorUnitService
     }
 
     /**
-     * Kumpulkan seluruh error validasi per baris (aturan input, duplikat rangka/mesin, harga aktif, dan akses dealer).
+     * Simpan seluruh baris valid secara atomik (all-or-nothing): jika ada 1 saja error, tidak ada unit yang masuk.
      *
+     * @param  array<int, array<string, mixed>>  $validRows
+     * @param  array<int, string>  $errors
+     */
+    private function commitValidatedImportRows(array $validRows, array $errors, int $failedCount, ?int $userId): array
+    {
+        $totalRows = count($validRows) + $failedCount;
+
+        if (! empty($errors)) {
+            return [
+                'success'  => 0,
+                'failed'   => $failedCount,
+                'total'    => $totalRows,
+                'errors'   => $errors,
+                'imported' => [],
+            ];
+        }
+
+        if (empty($validRows)) {
+            return [
+                'success'  => 0,
+                'failed'   => 1,
+                'total'    => 0,
+                'errors'   => ['Tidak ada baris data valid yang dapat diproses.'],
+                'imported' => [],
+            ];
+        }
+
+        try {
+            $imported = DB::transaction(function () use ($validRows, $userId): array {
+                $units = [];
+                foreach ($validRows as $rowNumber => $rowData) {
+                    try {
+                        $units[] = $this->addUnit($rowData, $userId);
+                    } catch (RuntimeException $e) {
+                        throw new RuntimeException("Baris {$rowNumber}: " . $e->getMessage(), 0, $e);
+                    }
+                }
+
+                return $units;
+            });
+
+            return [
+                'success'  => count($imported),
+                'failed'   => 0,
+                'total'    => count($imported),
+                'errors'   => [],
+                'imported' => $imported,
+            ];
+        } catch (RuntimeException $e) {
+            return [
+                'success'  => 0,
+                'failed'   => count($validRows),
+                'total'    => count($validRows),
+                'errors'   => [$e->getMessage()],
+                'imported' => [],
+            ];
+        }
+    }
+
+    /**
+     * Kumpulkan seluruh error validasi per baris (aturan input, duplikat rangka/mesin DB & internal file, serta akses dealer).
+     *
+     * @param  array<string, int>  $seenRangka
+     * @param  array<string, int>  $seenMesin
      * @return array<int, string>
      */
     private function collectRowValidationErrors(
         array $rowData,
         array $rules,
         array $messages,
-        ?int $restrictedDealerId = null
+        ?int $restrictedDealerId = null,
+        ?int $lineNumber = null,
+        array &$seenRangka = [],
+        array &$seenMesin = []
     ): array {
         $errors = [];
 
@@ -1431,13 +1496,25 @@ class MotorUnitService
         }
 
         $nomorRangka = strtoupper(trim((string) ($rowData['nomor_rangka'] ?? '')));
-        if ($nomorRangka !== '' && MotorUnit::query()->where('nomor_rangka', $nomorRangka)->exists()) {
-            $errors[] = "Unit dengan nomor rangka {$nomorRangka} sudah terdaftar.";
+        if ($nomorRangka !== '') {
+            if (MotorUnit::query()->where('nomor_rangka', $nomorRangka)->exists()) {
+                $errors[] = "Unit dengan nomor rangka {$nomorRangka} sudah terdaftar.";
+            } elseif (isset($seenRangka[$nomorRangka])) {
+                $errors[] = "Nomor rangka {$nomorRangka} duplikat di dalam file (sama dengan baris {$seenRangka[$nomorRangka]}).";
+            } elseif ($lineNumber !== null) {
+                $seenRangka[$nomorRangka] = $lineNumber;
+            }
         }
 
         $nomorMesin = strtoupper(trim((string) ($rowData['nomor_mesin'] ?? '')));
-        if ($nomorMesin !== '' && MotorUnit::query()->where('nomor_mesin', $nomorMesin)->exists()) {
-            $errors[] = "Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.";
+        if ($nomorMesin !== '') {
+            if (MotorUnit::query()->where('nomor_mesin', $nomorMesin)->exists()) {
+                $errors[] = "Unit dengan nomor mesin {$nomorMesin} sudah terdaftar.";
+            } elseif (isset($seenMesin[$nomorMesin])) {
+                $errors[] = "Nomor mesin {$nomorMesin} duplikat di dalam file (sama dengan baris {$seenMesin[$nomorMesin]}).";
+            } elseif ($lineNumber !== null) {
+                $seenMesin[$nomorMesin] = $lineNumber;
+            }
         }
 
         if ($restrictedDealerId !== null && isset($rowData['dealer_id']) && $rowData['dealer_id'] !== null && (int) $rowData['dealer_id'] !== $restrictedDealerId) {

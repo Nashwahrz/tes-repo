@@ -26,10 +26,16 @@ class MotorStockController extends Controller
             $search   = $request->query('search');
             $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
             $itemCode = $request->query('item_code');
+            $month    = $request->query('month') ?: $request->query('bulan');
 
-            $stocks = $this->repository->index($perPage, $search, $dealerId, $itemCode);
+            $result = $this->repository->indexWithSummary($perPage, $search, $dealerId, $itemCode, $month);
 
-            return $this->response->list($stocks, 'Data stok motor berhasil diambil.');
+            return response()->json([
+                'success' => true,
+                'message' => 'Data stok motor berhasil diambil.',
+                'summary' => $result['summary'],
+                'data'    => $result['stocks'],
+            ], 200);
         } catch (Throwable $e) {
             Log::error('Gagal mengambil data stok motor: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
@@ -38,10 +44,11 @@ class MotorStockController extends Controller
         }
     }
 
-    public function show(int $id): JsonResponse
+    public function show(int $id, Request $request): JsonResponse
     {
         try {
-            $stock = $this->repository->findById($id, withUnits: true);
+            $month = $request->query('month') ?: $request->query('bulan');
+            $stock = $this->repository->findById($id, withUnits: true, month: $month);
 
             if (!$stock) {
                 return $this->response->notFound('Data stok motor tidak ditemukan.');

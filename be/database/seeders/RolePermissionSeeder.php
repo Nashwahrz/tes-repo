@@ -144,7 +144,8 @@ class RolePermissionSeeder extends Seeder
                 'motor-units.konfirmasi',
                 'motor-units.konfirmasi-datang',
                 'motor-units.retur',
-                'motor-units.distribute',
+                // 'motor-units.distribute',
+                'motor-units.distribute-lihat',
             ],
             'ADH' => [
                 'dealers.lihat',

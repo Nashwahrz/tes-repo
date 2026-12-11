@@ -210,6 +210,26 @@ class MotorUnitController extends Controller
             $originalName = $file->getClientOriginalName();
             $extension    = strtolower($file->getClientOriginalExtension());
             $fileSize     = $file->getSize();
+            $fileHash     = hash_file('sha256', $file->getRealPath()) ?: null;
+
+            if ($fileHash !== null) {
+                $existing = \App\Models\ShippingList::query()
+                    ->where('file_hash', $fileHash)
+                    ->whereIn('status', [
+                        \App\Models\ShippingList::STATUS_PROCESSED,
+                        \App\Models\ShippingList::STATUS_PENDING,
+                    ])
+                    ->latest('id')
+                    ->first();
+
+                if ($existing) {
+                    $msg = $existing->status === \App\Models\ShippingList::STATUS_PENDING
+                        ? 'File yang sama sedang dalam antrean pemrosesan.'
+                        : 'File ini sudah pernah berhasil diunggah dan diproses sebelumnya.';
+
+                    return $this->response->error($msg, 422);
+                }
+            }
 
             $inboxDir = storage_path('app/private/motor-units/inbox');
             \Illuminate\Support\Facades\File::ensureDirectoryExists($inboxDir);
@@ -222,6 +242,7 @@ class MotorUnitController extends Controller
                 'original_name'  => $originalName,
                 'file_extension' => $extension,
                 'file_size'      => $fileSize,
+                'file_hash'      => $fileHash,
                 'status'         => \App\Models\ShippingList::STATUS_PENDING,
                 'uploaded_by'    => $request->user()?->id,
             ]);
@@ -347,7 +368,9 @@ class MotorUnitController extends Controller
         $stamp       = now()->format('Ymd_His');
 
         $groupedSummary = $this->buildGroupedSummary($units);
-        $pdfFileName    = "laporan_distribusi_dealer_{$dealerId}_{$stamp}.pdf";
+        $safeDealer     = \Illuminate\Support\Str::slug($dealerName, '_') ?: "dealer_{$dealerId}";
+        $batchSuffix    = !empty($result['batch_code']) ? preg_replace('/[^A-Za-z0-9._-]/', '_', $result['batch_code']) : $stamp;
+        $pdfFileName    = "Laporan_Distribusi_{$safeDealer}_{$batchSuffix}.pdf";
 
         $emailSent  = false;
         $emailError = null;
@@ -453,7 +476,7 @@ class MotorUnitController extends Controller
                 'groupedSummary' => $groupedSummary,
             ])->setPaper('a4', 'landscape')->output();
 
-            $fileName = 'laporan_unit_motor_dealer_' . date('Ymd_His') . '.pdf';
+            $fileName = 'Laporan_Unit_Motor_' . date('Ymd_His') . '.pdf';
 
             return response($pdfContent, 200, [
                 'Content-Type'        => 'application/pdf',
@@ -540,7 +563,7 @@ class MotorUnitController extends Controller
             ])->setPaper('a4', 'landscape')->output();
 
             $safeBatch = preg_replace('/[^A-Za-z0-9._-]/', '_', $batchCode);
-            $fileName  = "laporan_distribusi_{$safeBatch}.pdf";
+            $fileName  = "Laporan_Distribusi_{$safeBatch}.pdf";
 
             return response($pdfContent, 200, [
                 'Content-Type'        => 'application/pdf',
@@ -859,6 +882,7 @@ class MotorUnitController extends Controller
                 $first = $group->first();
                 return [
                     'item_code'      => $first->item_code ?? '-',
+                    'motor_name'     => $first->motor?->market_name ?? $first->motor?->type_description ?? '-',
                     'tahun_produksi' => $first->tahun_produksi ?? '-',
                     'count'          => $group->count(),
                 ];

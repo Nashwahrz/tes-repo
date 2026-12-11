@@ -19,6 +19,7 @@ class ShippingList extends Model
         'original_name',
         'file_extension',
         'file_size',
+        'file_hash',
         'total_rows',
         'success_count',
         'failed_count',

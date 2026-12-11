@@ -2,15 +2,23 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Peringatan Gagal Upload Unit Motor</title>
+    <title>Upload File Unit Motor Ditolak</title>
 </head>
-<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5; margin: 0; padding: 20px; background-color: #f8fafc;">
-    <div style="max-width: 660px; margin: 0 auto; background: #ffffff; border: 1px solid #fecaca; border-radius: 8px; padding: 24px;">
+<body style="font-family: Arial, sans-serif; color: #1e293b; background-color: #f8fafc; padding: 24px;">
+    @php
+        $totalUploaded = ($totalRows ?? 0) > 0 ? $totalRows : ($successCount + $failedCount);
+        $hasValidSubset = $totalUploaded > $failedCount && $failedCount > 0;
+    @endphp
+    <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 24px;">
         <h2 style="margin-top: 0; color: #b91c1c; font-size: 18px;">
-            Peringatan: {{ $successCount === 0 ? 'Seluruh Data Unit Gagal Diupload' : 'Sebagian Data Unit Gagal Diupload' }}
+            Upload File {{ $fileName }} Ditolak
         </h2>
         <p style="margin-bottom: 16px;">
-            Scheduler telah memproses file <strong>{{ $fileName }}</strong> pada <strong>{{ $processedAt }}</strong>, namun ditemukan data unit yang tidak sesuai atau gagal masuk ke database.
+            @if ($hasValidSubset)
+                File <strong>{{ $fileName }}</strong> baru saja dicek pada <strong>{{ $processedAt }}</strong>. Dari total <strong>{{ $totalUploaded }} data unit</strong> yang diupload, ditemukan <strong>{{ $failedCount }} data</strong> yang bermasalah. Karena semua data dalam satu file harus valid, seluruh isi file ini ditolak dan belum ada unit yang masuk ke sistem.
+            @else
+                File <strong>{{ $fileName }}</strong> baru saja dicek pada <strong>{{ $processedAt }}</strong>, dan seluruh <strong>{{ $totalUploaded }} data unit</strong> yang diupload bermasalah. File ini ditolak dan belum ada unit yang masuk ke sistem.
+            @endif
         </p>
 
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
@@ -19,32 +27,34 @@
                 <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">{{ $fileName }}</td>
             </tr>
             <tr>
-                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Berhasil Masuk</td>
-                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #047857; font-weight: bold;">{{ $successCount }} unit</td>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Total Data Diupload</td>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: bold;">{{ $totalUploaded }} unit</td>
             </tr>
             <tr>
-                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Gagal / Ditolak</td>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Data Bermasalah</td>
                 <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #b91c1c; font-weight: bold;">{{ $failedCount }} unit</td>
             </tr>
             <tr>
-                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Folder Tujuan File</td>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Status</td>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #b91c1c; font-weight: bold;">Ditolak (0 unit masuk)</td>
+            </tr>
+            <tr>
+                <td style="padding: 8px 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: bold;">Lokasi File</td>
                 <td style="padding: 8px 12px; border: 1px solid #e2e8f0;">{{ $movedToFolder }}</td>
             </tr>
         </table>
 
         @if (!empty($errors))
-            <div style="margin-bottom: 16px;">
-                <strong style="display: block; margin-bottom: 8px; color: #991b1b;">Detail Penyebab Kegagalan:</strong>
-                <ul style="margin: 0; padding-left: 18px; color: #7f1d1d; font-size: 13px;">
-                    @foreach ($errors as $err)
-                        <li style="margin-bottom: 4px;">{{ $err }}</li>
-                    @endforeach
-                </ul>
-            </div>
+            <h3 style="font-size: 15px; margin-bottom: 8px; color: #0f172a;">Catatan Error:</h3>
+            <ul style="padding-left: 20px; margin-top: 0; color: #7f1d1d; font-size: 13px; line-height: 1.5;">
+                @foreach ($errors as $error)
+                    <li style="margin-bottom: 4px;">{{ $error }}</li>
+                @endforeach
+            </ul>
         @endif
 
-        <p style="margin-bottom: 0; font-size: 13px; color: #475569;">
-            Silakan perbaiki data pada baris yang gagal (atau periksa master motor / master harga / duplikasi nomor rangka &amp; nomor mesin) lalu unggah ulang jika diperlukan.
+        <p style="font-size: 13px; color: #475569; margin-top: 20px; margin-bottom: 0;">
+            Tolong perbaiki data yang bermasalah di atas, lalu upload ulang filenya ya.
         </p>
     </div>
 </body>

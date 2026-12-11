@@ -39,7 +39,7 @@
         .meta-label {
             background-color: #f1f5f9;
             font-weight: bold;
-            width: 20%;
+            width: 18%;
         }
         h2 {
             font-size: 12px;
@@ -73,39 +73,57 @@
     </style>
 </head>
 <body>
+    @php
+        $showDealerColumn = $dealerName === 'Semua Dealer';
+        $showSummary      = !empty($groupedSummary) && (count($units ?? []) > 1 || count($groupedSummary) > 1);
+        $statusLabels     = [
+            'AVAILABLE'         => 'Tersedia',
+            'RESERVED'          => 'Dipesan',
+            'SOLD'              => 'Terjual',
+            'IN_TRANSIT'        => 'Dalam Perjalanan',
+            'IN_TRANSIT_RETURN' => 'Retur (Dalam Perjalanan)',
+            'DAMAGED'           => 'Rusak',
+        ];
+    @endphp
+
     <div class="header">
-        <h1>Laporan Distribusi Tujuan Unit Motor</h1>
+        <h1>Laporan Distribusi Unit Motor</h1>
         <p>PT Hayati Pratama Mandiri</p>
     </div>
 
     <table class="meta-table">
         <tr>
             <td class="meta-label">Dealer Tujuan</td>
-            <td>{{ $dealerName }}</td>
-            <td class="meta-label">Waktu Distribusi</td>
+            <td><strong>{{ $dealerName }}</strong></td>
+            <td class="meta-label">Waktu Proses</td>
             <td>{{ $processedAt }}</td>
         </tr>
         <tr>
             <td class="meta-label">Total Unit</td>
-            <td><strong>{{ $totalUnits }} unit</strong></td>
-            <td class="meta-label">Nomor Batch</td>
-            <td><strong>{{ !empty($batchCode) ? $batchCode : '-' }}</strong></td>
+            <td @if (empty($batchCode)) colspan="3" @endif><strong>{{ $totalUnits }} unit</strong></td>
+            @if (!empty($batchCode))
+                <td class="meta-label">Nomor Batch</td>
+                <td><strong>{{ $batchCode }}</strong></td>
+            @endif
         </tr>
-        <tr>
-            <td class="meta-label">Catatan</td>
-            <td colspan="3">{{ $catatan ?: '-' }}</td>
-        </tr>
+        @if (!empty($catatan))
+            <tr>
+                <td class="meta-label">Catatan</td>
+                <td colspan="3">{{ $catatan }}</td>
+            </tr>
+        @endif
     </table>
 
-    @if (!empty($groupedSummary))
-        <h2>Ringkasan per Kode Tipe &amp; Tahun Produksi</h2>
+    @if ($showSummary)
+        <h2>Ringkasan per Tipe Unit</h2>
         <table class="data-table">
             <thead>
                 <tr>
                     <th style="width: 6%;">No</th>
-                    <th>Kode Item / Tipe</th>
-                    <th>Tahun Produksi</th>
-                    <th>Jumlah Unit</th>
+                    <th>Kode Item</th>
+                    <th>Nama Motor</th>
+                    <th style="width: 14%;">Tahun Produksi</th>
+                    <th style="width: 12%;">Jumlah</th>
                 </tr>
             </thead>
             <tbody>
@@ -113,8 +131,9 @@
                     <tr>
                         <td>{{ $idx + 1 }}</td>
                         <td>{{ $item['item_code'] }}</td>
+                        <td>{{ $item['motor_name'] ?? '-' }}</td>
                         <td>{{ $item['tahun_produksi'] ?? '-' }}</td>
-                        <td>{{ $item['count'] }}</td>
+                        <td>{{ $item['count'] }} unit</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -122,33 +141,39 @@
     @endif
 
     @if (!empty($units))
-        <h2>Daftar Unit Didistribusikan ({{ count($units) }} Unit)</h2>
+        <h2>Daftar Unit</h2>
         <table class="data-table">
             <thead>
                 <tr>
-                    <th style="width: 4%;">No</th>
-                    <th style="width: 6%;">ID</th>
+                    <th style="width: 5%;">No</th>
                     <th>Kode Item</th>
                     <th>Nama Motor</th>
                     <th style="width: 7%;">Tahun</th>
                     <th>Nomor Rangka</th>
                     <th>Nomor Mesin</th>
-                    <th style="width: 10%;">Status</th>
-                    <th>Dealer Tujuan</th>
+                    <th style="width: 14%;">Status</th>
+                    @if ($showDealerColumn)
+                        <th>Dealer Tujuan</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
                 @foreach ($units as $idx => $unit)
+                    @php
+                        $rawStatus   = $unit->status ?? '-';
+                        $statusLabel = $statusLabels[$rawStatus] ?? $rawStatus;
+                    @endphp
                     <tr>
                         <td>{{ $idx + 1 }}</td>
-                        <td>{{ $unit->id }}</td>
                         <td>{{ $unit->item_code ?? '-' }}</td>
                         <td>{{ $unit->motor?->market_name ?? $unit->motor?->type_description ?? '-' }}</td>
                         <td>{{ $unit->tahun_produksi ?? '-' }}</td>
                         <td>{{ $unit->nomor_rangka ?? '-' }}</td>
                         <td>{{ $unit->nomor_mesin ?? '-' }}</td>
-                        <td>{{ $unit->status ?? '-' }}</td>
-                        <td>{{ $unit->dealer?->dealer_name ?? $dealerName }}</td>
+                        <td>{{ $statusLabel }}</td>
+                        @if ($showDealerColumn)
+                            <td>{{ $unit->dealer?->dealer_name ?? '-' }}</td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>
@@ -156,7 +181,7 @@
     @endif
 
     <div class="footer">
-        Dicetak otomatis pada {{ $processedAt }}
+        Dicetak pada {{ $processedAt }}
     </div>
 </body>
 </html>

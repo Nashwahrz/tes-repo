@@ -80,15 +80,14 @@ class ProcessMotorUnitInbox extends Command
 
             $success    = (int) ($result['success'] ?? 0);
             $failed     = (int) ($result['failed'] ?? 0);
+            $totalRows  = (int) ($result['total'] ?? ($success + $failed));
             $errors     = $result['errors'] ?? [];
             $hasFailure = $failed > 0 || !empty($errors);
-            $targetDir  = ($success === 0 && $hasFailure) ? $failedDir : $processedDir;
+            $targetDir  = $hasFailure ? $failedDir : $processedDir;
             $folderName = basename($targetDir);
             $targetPath = $targetDir . DIRECTORY_SEPARATOR . "{$stamp}_{$fileName}";
 
-            $shippingStatus = ($success === 0 && $hasFailure)
-                ? ShippingList::STATUS_FAILED
-                : ($hasFailure ? ShippingList::STATUS_PARTIAL : ShippingList::STATUS_PROCESSED);
+            $shippingStatus = $hasFailure ? ShippingList::STATUS_FAILED : ShippingList::STATUS_PROCESSED;
 
             $shippingList = ShippingList::query()
                 ->where('file_name', $fileName)
@@ -97,7 +96,7 @@ class ProcessMotorUnitInbox extends Command
 
             if ($shippingList) {
                 $shippingList->update([
-                    'total_rows'    => $success + $failed,
+                    'total_rows'    => $totalRows,
                     'success_count' => $success,
                     'failed_count'  => $failed,
                     'status'        => $shippingStatus,
@@ -110,7 +109,8 @@ class ProcessMotorUnitInbox extends Command
                     'original_name'  => $fileName,
                     'file_extension' => $ext,
                     'file_size'      => is_file($filePath) ? filesize($filePath) : null,
-                    'total_rows'     => $success + $failed,
+                    'file_hash'      => is_file($filePath) ? (hash_file('sha256', $filePath) ?: null) : null,
+                    'total_rows'     => $totalRows,
                     'success_count'  => $success,
                     'failed_count'   => $failed,
                     'status'         => $shippingStatus,
@@ -130,6 +130,7 @@ class ProcessMotorUnitInbox extends Command
                         failedCount: $failed,
                         errors: $errors,
                         movedToFolder: $folderName,
+                        totalRows: $totalRows,
                     ));
                     $this->warn("Peringatan gagal upload dikirim ke: " . implode(', ', $recipients));
                 } catch (Throwable $mailException) {
