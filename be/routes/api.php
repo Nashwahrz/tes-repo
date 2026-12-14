@@ -25,6 +25,7 @@ use App\Http\Controllers\MotorImportEmailSettingController;
 use App\Http\Controllers\MotorPriceController;
 use App\Http\Controllers\MotorStockController;
 use App\Http\Controllers\MotorUnitController;
+use App\Http\Controllers\PenjualanController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -275,10 +276,24 @@ use Illuminate\Support\Facades\Route;
             Route::get('/{id}', [MotorUnitController::class, 'show'])->middleware('permission:motor-units.lihat');
             Route::post('/', [MotorUnitController::class, 'store'])->middleware('permission:motor-units.tambah');
             Route::put('/{id}', [MotorUnitController::class, 'update'])->middleware('permission:motor-units.ubah');
-            Route::post('/{id}/lock', [MotorUnitController::class, 'lock'])->middleware('permission:motor-units.ubah');
-            Route::post('/{id}/unlock', [MotorUnitController::class, 'unlock'])->middleware('permission:motor-units.ubah');
+            // Route::post('/{id}/lock', [MotorUnitController::class, 'lock'])->middleware('permission:motor-units.lock');
+            // Route::post('/{id}/unlock', [MotorUnitController::class, 'unlock'])->middleware('permission:motor-units.lock');
             Route::get('/{id}/movements', [MotorUnitController::class, 'movements'])->middleware('permission:motor-units.logs');
             Route::get('/{id}/price', [MotorUnitController::class, 'price'])->middleware('permission:motor-units.lihat');
+        });
+        Route::prefix('penjualan')->middleware('menu.access:penjualan')->group(function () {
+            Route::get('/', [PenjualanController::class, 'index'])->middleware('permission:penjualan.lihat');
+            Route::post('/', [PenjualanController::class, 'store'])->middleware('permission:penjualan.tambah');
+            Route::get('/{id}', [PenjualanController::class, 'show'])->whereNumber('id')->middleware('permission:penjualan.lihat');
+            Route::get('/konsumens', [PenjualanController::class, 'konsumens'])->middleware('permission:konsumens.lihat');
+            Route::post('/konsumens/check-nik', [PenjualanController::class, 'checkNik'])->middleware('permission:konsumens.lihat');
+            Route::get('/konsumens/{id}', [PenjualanController::class, 'showKonsumen'])->whereNumber('id')->middleware('permission:konsumens.lihat');
+            Route::get('/motor-stocks', [MotorStockController::class, 'index'])->middleware('permission:motors.lihat,motor-stocks.lihat');
+            Route::get('/motor-stocks/{id}', [MotorStockController::class, 'show'])->whereNumber('id')->middleware('permission:motors.lihat,motor-stocks.lihat');
+            Route::get('/motor-units', [MotorUnitController::class, 'index'])->middleware('permission:motor-units.lihat');
+            Route::get('/motor-units/{id}/price', [MotorUnitController::class, 'price'])->whereNumber('id')->middleware('permission:motor-units.lihat');
+            Route::post('/motor-units/{id}/lock', [MotorUnitController::class, 'lock'])->whereNumber('id')->middleware('permission:motor-units.lock');
+            Route::post('/motor-units/{id}/unlock', [MotorUnitController::class, 'unlock'])->whereNumber('id')->middleware('permission:motor-units.lock');
         });
         Route::prefix('motor-prices')->group(function () {
             Route::get('/', [MotorPriceController::class, 'index'])->middleware('permission:motors.lihat,motor-prices.lihat');

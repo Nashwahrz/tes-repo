@@ -6,6 +6,7 @@ use App\Enums\StatusKonsumen;
 use App\Enums\TypeTempKonsumen;
 use App\Models\Konsumen;
 use App\Models\KonsumenMe;
+use App\Models\KonsumenStnk;
 use App\Models\TempKonsumen;
 use App\Models\User;
 use Carbon\Carbon;
@@ -46,12 +47,51 @@ class TempKonsumenRepository
             ->get();
     }
 
+    public function extractStnkPayload(array &$data): ?array
+    {
+        $sameAsKtp = array_key_exists('stnk_sama_dengan_ktp', $data)
+            ? filter_var($data['stnk_sama_dengan_ktp'], FILTER_VALIDATE_BOOLEAN)
+            : true;
+
+        $payload = $sameAsKtp ? null : [
+            'nik'               => $data['stnk_nik'] ?? null,
+            'nama'              => $data['stnk_name'] ?? null,
+            'alamat'            => $data['stnk_address'] ?? null,
+            'rt'                => $data['stnk_rt'] ?? null,
+            'rw'                => $data['stnk_rw'] ?? null,
+            'fk_kelurahan'      => $data['stnk_fk_kelurahan'] ?? null,
+            'fk_kecamatan'      => $data['stnk_fk_kecamatan'] ?? null,
+            'fk_kabupaten_kota' => $data['stnk_fk_kabupaten_kota'] ?? null,
+            'fk_provinsi'       => $data['stnk_fk_provinsi'] ?? null,
+            'phone'             => $data['stnk_phone'] ?? null,
+            'relation'          => $data['stnk_relation'] ?? null,
+        ];
+
+        unset(
+            $data['stnk_sama_dengan_ktp'],
+            $data['stnk_nik'],
+            $data['stnk_name'],
+            $data['stnk_address'],
+            $data['stnk_rt'],
+            $data['stnk_rw'],
+            $data['stnk_fk_kelurahan'],
+            $data['stnk_fk_kecamatan'],
+            $data['stnk_fk_kabupaten_kota'],
+            $data['stnk_fk_provinsi'],
+            $data['stnk_phone'],
+            $data['stnk_relation']
+        );
+
+        return $payload;
+    }
+
     public function storeWithMe(array $data, int $userId, bool $hasNewPhoto = false): array
     {
         return DB::transaction(function () use ($data, $userId, $hasNewPhoto) {
+            $stnkPayload = $this->extractStnkPayload($data);
             $nik = $data['nik'];
 
-            $existingKonsumen = Konsumen::where('nik', $nik)->first();
+            $existingKonsumen = Konsumen::with('activeStnk')->where('nik', $nik)->first();
 
             $existingTemp = TempKonsumen::where('fk_me', $userId)
                 ->where('nik', $nik)
@@ -131,28 +171,59 @@ class TempKonsumenRepository
                     $diffSebelumnya['foto_ktp'] = $existingKonsumen->foto_ktp;
                 }
             }
+
+            $isStnkChanged = false;
+            if ($existingKonsumen) {
+                $activeStnk = $existingKonsumen->activeStnk;
+                if ($stnkPayload === null && $activeStnk !== null) {
+                    $isStnkChanged = true;
+                } elseif ($stnkPayload !== null) {
+                    $isStnkChanged = $activeStnk === null;
+                    if (! $isStnkChanged) {
+                        foreach (array_keys($stnkPayload) as $stnkKey) {
+                            if (trim((string) ($activeStnk->{$stnkKey} ?? '')) !== trim((string) ($stnkPayload[$stnkKey] ?? ''))) {
+                                $isStnkChanged = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
             if ($existingKonsumen && !$isDataChanged) {
                 $alreadyInMe = KonsumenMe::where('fk_me', $userId)
                     ->where('fk_konsumen', $existingKonsumen->id)
                     ->exists();
 
-                if ($alreadyInMe) {
+                if ($alreadyInMe && !$isStnkChanged) {
                     throw ValidationException::withMessages([
                         'nik' => ['Konsumen dengan NIK ini sudah ada di daftar konsumen Anda.'],
                     ]);
                 }
 
-                KonsumenMe::create([
-                    'fk_me'       => $userId,
-                    'fk_konsumen' => $existingKonsumen->id,
-                ]);
+                if (! $alreadyInMe) {
+                    KonsumenMe::create([
+                        'fk_me'       => $userId,
+                        'fk_konsumen' => $existingKonsumen->id,
+                    ]);
+                }
+
+                if ($isStnkChanged) {
+                    KonsumenStnk::where('fk_konsumen', $existingKonsumen->id)->update(['is_active' => false]);
+                    if ($stnkPayload !== null) {
+                        KonsumenStnk::create(array_merge($stnkPayload, [
+                            'fk_konsumen' => $existingKonsumen->id,
+                            'is_active'   => true,
+                        ]));
+                    }
+                }
 
                 if ($existingTemp) {
                     $existingTemp->delete();
                 }
 
                 return [
-                    $existingKonsumen->load(['konsumenMes.me']),
+                    $existingKonsumen->fresh(['konsumenMes.me', 'activeStnk']),
                     true,
                     false
                 ];
@@ -166,14 +237,14 @@ class TempKonsumenRepository
             }
 
             $payload = array_merge($data, [
-                'fk_me'             => $userId,
-                'fk_konsumen'       => $idKonsumen,
-                'type'              => $tipe,
-                'status'            => StatusKonsumen::Pending,
-                'note'           => null,
-                'old_data'   => $dataSebelumnya,
-                'verified_by' => null,
-                'verified_at'   => null,
+                'fk_me'        => $userId,
+                'fk_konsumen'  => $idKonsumen,
+                'type'         => $tipe,
+                'status'       => StatusKonsumen::Pending,
+                'note'         => null,
+                'old_data'     => $dataSebelumnya,
+                'verified_by'  => null,
+                'verified_at'  => null,
             ]);
 
             if ($existingTemp) {
@@ -263,16 +334,16 @@ class TempKonsumenRepository
                     'fk_pekerjaan'      => $tempKonsumen->fk_pekerjaan,
                     'nationality'     => $tempKonsumen->nationality,
                     'phone'             => $tempKonsumen->phone,
-                    'email'               => $tempKonsumen->email,
-                    'foto_ktp'            => $tempKonsumen->foto_ktp,
+                    'email'             => $tempKonsumen->email,
+                    'foto_ktp'          => $tempKonsumen->foto_ktp,
                 ];
 
                 if (empty($konsumenData['foto_ktp'])) {
                     unset($konsumenData['foto_ktp']);
                 }
 
-                $isEditOrRevisi = $tempKonsumen->tipe === TypeTempKonsumen::Edit
-                    || $tempKonsumen->tipe === TypeTempKonsumen::Revisi;
+                $isEditOrRevisi = $tempKonsumen->type === TypeTempKonsumen::Edit
+                    || $tempKonsumen->type === TypeTempKonsumen::Revisi;
 
                 if ($konsumen) {
                     if ($isEditOrRevisi) {

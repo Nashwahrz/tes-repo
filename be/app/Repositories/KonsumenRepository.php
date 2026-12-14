@@ -27,17 +27,17 @@ class KonsumenRepository
 
     public function findById(int $id): ?Konsumen
     {
-        return Konsumen::with(['konsumenMes.me'])->find($id);
+        return Konsumen::with(['konsumenMes.me', 'activeStnk'])->find($id);
     }
 
     public function findByNik(string $nik): ?Konsumen
     {
-        return Konsumen::with(['konsumenMes.me'])->where('nik', $nik)->first();
+        return Konsumen::with(['konsumenMes.me', 'activeStnk'])->where('nik', $nik)->first();
     }
 
     public function searchByNik(string $keyword, int $limit = 10): Collection
     {
-        return Konsumen::with(['konsumenMes.me'])
+        return Konsumen::with(['konsumenMes.me', 'activeStnk'])
             ->where(function ($q) use ($keyword) {
                 $q->where('nik', 'ILIKE', "%{$keyword}%")
                   ->orWhere('konsumen_name', 'ILIKE', "%{$keyword}%");
@@ -79,6 +79,28 @@ class KonsumenRepository
     {
         abort_if(! $dealerId, 403);
         return $this->indexCombined(perPage: $perPage, search: $search, userId: $userId, dealerId: $dealerId);
+    }
+
+    public function paginateApproved(
+        int $perPage = 10,
+        ?string $search = null,
+        ?int $userId = null,
+        ?int $dealerId = null
+    ): LengthAwarePaginator {
+        $query = Konsumen::query()
+            ->with(['konsumenMes.me:id,name,email,fk_dealer', 'activeStnk'])
+            ->when($userId, fn ($q) => $q->whereHas('konsumenMes', fn ($mq) => $mq->where('fk_me', $userId)))
+            ->when($dealerId && ! $userId, fn ($q) => $q->whereHas('konsumenMes.me', fn ($mq) => $mq->where('fk_dealer', $dealerId)))
+            ->when($search, function ($q) use ($search) {
+                $term = trim($search);
+                $q->where(function ($sub) use ($term) {
+                    $sub->where('konsumen_name', 'ILIKE', "%{$term}%")
+                        ->orWhere('nik', 'ILIKE', "%{$term}%")
+                        ->orWhere('phone', 'ILIKE', "%{$term}%");
+                });
+            });
+
+        return $query->latest('id')->paginate($perPage)->withQueryString();
     }
 
     public function indexCombined(

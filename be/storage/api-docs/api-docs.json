@@ -8163,7 +8163,7 @@
                                                 },
                                                 "data": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 }
                                             },
                                             "required": [
@@ -9065,7 +9065,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -9975,7 +9975,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -11024,7 +11024,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -11230,7 +11230,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -11362,7 +11362,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -11607,7 +11607,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -12523,7 +12523,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -12804,7 +12804,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -13048,7 +13048,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -13481,7 +13481,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -13645,7 +13645,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -14005,7 +14005,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -14323,7 +14323,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -14949,7 +14949,7 @@
                                                 },
                                                 "rejected_units": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 }
                                             },
                                             "required": [
@@ -15410,176 +15410,6 @@
                 }
             }
         },
-        "/motor-units/{id}/lock": {
-            "post": {
-                "operationId": "motorUnit.lock",
-                "tags": [
-                    "MotorUnit"
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/MotorUnitActionRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "500": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Unit fisik motor berhasil dikunci untuk proses penjualan."
-                                        },
-                                        "data": {
-                                            "$ref": "#/components/schemas/MotorUnit"
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            }
-        },
-        "/motor-units/{id}/unlock": {
-            "post": {
-                "operationId": "motorUnit.unlock",
-                "tags": [
-                    "MotorUnit"
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/MotorUnitActionRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "500": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Kunci unit fisik motor berhasil dilepas dan kembali AVAILABLE."
-                                        },
-                                        "data": {
-                                            "$ref": "#/components/schemas/MotorUnit"
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            }
-        },
         "/motor-units/{id}/movements": {
             "get": {
                 "operationId": "motorUnit.movements",
@@ -15676,7 +15506,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -16553,7 +16383,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -19181,7 +19011,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -19309,7 +19139,7 @@
                                                 },
                                                 "menu_ids": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 },
                                                 "menus": {
                                                     "type": "array",
@@ -19445,7 +19275,7 @@
                                                 },
                                                 "menu_ids": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 },
                                                 "menus": {
                                                     "type": "array",
@@ -19825,7 +19655,7 @@
                                                 },
                                                 "links": {
                                                     "type": "object",
-                                                    "additionalProperties": {}
+                                                    "additionalProperties": []
                                                 },
                                                 "next_page_url": {
                                                     "type": "string"
@@ -19952,7 +19782,7 @@
                                                 },
                                                 "permission_ids": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 },
                                                 "permissions": {
                                                     "type": "array",
@@ -20087,7 +19917,7 @@
                                                 },
                                                 "permission_ids": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": []
                                                 },
                                                 "permissions": {
                                                     "type": "array",
@@ -21773,6 +21603,1335 @@
                     }
                 }
             }
+        },
+        "/penjualan/motor-stocks": {
+            "get": {
+                "operationId": "penjualan.motorStock.index",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Data stok motor berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "type": "string"
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "string"
+                                                },
+                                                "last_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "additionalProperties": []
+                                                },
+                                                "next_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page",
+                                                "last_page_url",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Daftar stok motor"
+            }
+        },
+        "/penjualan/motor-stocks/{id}": {
+            "get": {
+                "operationId": "penjualan.motorStock.show",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Detail stok motor berhasil ditemukan."
+                                        },
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/MotorStock"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Data stok motor tidak ditemukan."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Detail stok & unit motor"
+            }
+        },
+        "/penjualan/motor-units": {
+            "get": {
+                "operationId": "penjualan.motorUnit.index",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "unassigned_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Daftar unit fisik motor berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "type": "string"
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "string"
+                                                },
+                                                "last_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "additionalProperties": []
+                                                },
+                                                "next_page_url": {
+                                                    "type": "string"
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page",
+                                                "last_page_url",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Daftar unit motor"
+            }
+        },
+        "/penjualan/motor-units/{id}/lock": {
+            "post": {
+                "operationId": "penjualan.motorUnit.lock",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MotorUnitActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Unit fisik motor berhasil dikunci untuk proses penjualan."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/MotorUnit"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Kunci unit motor"
+            }
+        },
+        "/penjualan/motor-units/{id}/unlock": {
+            "post": {
+                "operationId": "penjualan.motorUnit.unlock",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MotorUnitActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Kunci unit fisik motor berhasil dilepas dan kembali AVAILABLE."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/MotorUnit"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Lepas kunci unit motor"
+            }
+        },
+        "/penjualan/konsumens/check-nik": {
+            "post": {
+                "operationId": "penjualan.konsumen.checkNik",
+                "tags": [
+                    "Penjualan"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CheckNikRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal mencari data konsumen. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "is_registered": {
+                                            "type": "string"
+                                        },
+                                        "total": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "is_registered": {
+                                                    "type": "string"
+                                                },
+                                                "list": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Konsumen"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "is_registered",
+                                                "list"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "is_registered",
+                                        "total",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "summary": "Cek NIK konsumen"
+            }
+        },
+        "/penjualan/konsumens/{id}": {
+            "get": {
+                "operationId": "penjualan.konsumen.show",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Detail konsumen berhasil ditemukan."
+                                        },
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/TempKonsumen"
+                                                },
+                                                {
+                                                    "$ref": "#/components/schemas/Konsumen"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Data konsumen tidak ditemukan."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Detail konsumen"
+            }
+        },
+        "/penjualan": {
+            "get": {
+                "operationId": "penjualan.index",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Daftar transaksi penjualan",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "penjualan.store",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Simpan transaksi penjualan",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fk_konsumen",
+                                    "fk_motor_unit",
+                                    "jenis_bbn",
+                                    "metode_pembayaran"
+                                ],
+                                "properties": {
+                                    "fk_konsumen": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "fk_motor_unit": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "jenis_bbn": {
+                                        "type": "string",
+                                        "enum": [
+                                            "HITAM",
+                                            "MERAH"
+                                        ],
+                                        "example": "HITAM"
+                                    },
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "CASH"
+                                    },
+                                    "diskon": {
+                                        "type": "number",
+                                        "example": 0
+                                    },
+                                    "uang_muka": {
+                                        "type": "number",
+                                        "example": 0
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_sama_dengan_ktp": {
+                                        "type": "boolean",
+                                        "example": true
+                                    },
+                                    "stnk_nik": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_name": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_address": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_rt": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_rw": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_provinsi": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kabupaten_kota": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kecamatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kelurahan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_phone": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_relation": {
+                                        "type": "string",
+                                        "example": ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}": {
+            "get": {
+                "operationId": "penjualan.show",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Detail transaksi penjualan",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/motor-units/{id}/price": {
+            "get": {
+                "operationId": "penjualan.motorUnit.price",
+                "summary": "Cek harga unit (BBN Hitam/Merah)",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Harga unit fisik motor berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "unit": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "item_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "nomor_rangka": {
+                                                            "type": "string"
+                                                        },
+                                                        "nomor_mesin": {
+                                                            "type": "string"
+                                                        },
+                                                        "detected_tahun_produksi": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "item_code",
+                                                        "nomor_rangka",
+                                                        "nomor_mesin",
+                                                        "detected_tahun_produksi"
+                                                    ]
+                                                },
+                                                "match_source": {
+                                                    "type": "string",
+                                                    "const": "fallback_latest"
+                                                },
+                                                "selected_bbn": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "harga_otr": {
+                                                    "type": "number"
+                                                },
+                                                "selected_price": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MotorPrice"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "available_prices": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/MotorPrice"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "unit",
+                                                "match_source",
+                                                "selected_bbn",
+                                                "harga_otr",
+                                                "selected_price",
+                                                "available_prices"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Jenis BBN harus HITAM atau MERAH."
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Unit fisik motor tidak ditemukan."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/penjualan/konsumens": {
+            "get": {
+                "operationId": "penjualan.konsumen.index",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Terjadi kesalahan pada server. Silakan coba lagi."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Data konsumen berhasil diambil."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "per_page",
+                                                "total",
+                                                "last_page",
+                                                "from",
+                                                "to"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "summary": "Daftar konsumen"
+            }
         }
     },
     "components": {
@@ -22868,7 +24027,7 @@
                     },
                     "links": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": []
                     },
                     "next_page_url": {
                         "type": "string"
@@ -22970,14 +24129,14 @@
                             "array",
                             "null"
                         ],
-                        "items": {}
+                        "items": []
                     },
                     "old_data": {
                         "type": [
                             "array",
                             "null"
                         ],
-                        "items": {}
+                        "items": []
                     },
                     "ip_address": {
                         "type": [
@@ -24268,7 +25427,7 @@
                             "array",
                             "null"
                         ],
-                        "items": {}
+                        "items": []
                     },
                     "verified_by": {
                         "type": [
@@ -24702,5 +25861,10 @@
                 }
             }
         }
-    }
+    },
+    "tags": [
+        {
+            "name": "Penjualan"
+        }
+    ]
 }

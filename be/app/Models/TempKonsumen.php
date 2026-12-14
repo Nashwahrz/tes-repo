@@ -56,14 +56,14 @@ class TempKonsumen extends Model
     protected function casts(): array
     {
         return [
-            'type'            => TypeTempKonsumen::class,
-            'birth_date'       => 'date',
-            'gender'   => JenisKelamin::class,
-            'status'          => StatusKonsumen::class,
-            'latitude'        => 'decimal:7',
-            'longitude'       => 'decimal:7',
-            'old_data' => 'array',
-            'verified_at' => 'datetime',
+            'type'         => TypeTempKonsumen::class,
+            'birth_date'   => 'date',
+            'gender'       => JenisKelamin::class,
+            'status'       => StatusKonsumen::class,
+            'latitude'     => 'decimal:7',
+            'longitude'    => 'decimal:7',
+            'old_data'     => 'array',
+            'verified_at'  => 'datetime',
         ];
     }
 

@@ -23,6 +23,7 @@ class MotorUnit extends Model
         'motor_price',
         'detected_tahun_produksi',
         'recommended_motor_price_id',
+        'bbn_options',
     ];
 
     protected $fillable = [
@@ -163,5 +164,43 @@ class MotorUnit extends Model
         }
 
         return $prices->first()?->id;
+    }
+
+    /**
+     * Daftar opsi BBN beserta harga OTR yang langsung siap ditampilkan dari data unit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getBbnOptionsAttribute(): array
+    {
+        if (! $this->relationLoaded('motorPrices')) {
+            return [];
+        }
+
+        $price = $this->motor_price;
+        if (! $price && $this->recommended_motor_price_id) {
+            $price = $this->motorPrices->firstWhere('id', $this->recommended_motor_price_id);
+        }
+
+        if (! $price) {
+            return [];
+        }
+
+        return [
+            [
+                'jenis_bbn'    => 'HITAM',
+                'label'        => 'BBN Hitam (Pribadi)',
+                'bbn_amount'   => (float) $price->bbn_tnkb_hitam,
+                'harga_kosong' => (float) $price->harga_kosong,
+                'harga_otr'    => (float) $price->otr_hitam,
+            ],
+            [
+                'jenis_bbn'    => 'MERAH',
+                'label'        => 'BBN Merah (Dinas/Instansi)',
+                'bbn_amount'   => (float) $price->bbn_tnkb_merah,
+                'harga_kosong' => (float) $price->harga_kosong,
+                'harga_otr'    => (float) $price->otr_merah,
+            ],
+        ];
     }
 }

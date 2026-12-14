@@ -10,6 +10,7 @@ use App\Models\MotorDistributionItem;
 use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
+use App\Models\Penjualan;
 use App\Models\TempMotor;
 use App\Repositories\MotorStockRepository;
 use App\Repositories\MotorUnitRepository;
@@ -1256,11 +1257,49 @@ class MotorUnitService
                 throw new RuntimeException('Unit fisik motor tidak ditemukan.');
             }
 
+            $actingUser = $userId ? User::with('role')->find($userId) : null;
+            if ($actingUser && $actingUser->role?->role_name !== RoleEnum::SuperAdmin->value && $actingUser->fk_dealer) {
+                if ((int) $unit->dealer_id !== (int) $actingUser->fk_dealer) {
+                    throw new RuntimeException('Anda tidak dapat mengunci unit milik dealer lain.');
+                }
+            }
+
+            if ($unit->status === MotorUnit::STATUS_RESERVED) {
+                $hasActiveSale = Penjualan::query()
+                    ->where('fk_motor_unit', $unit->id)
+                    ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
+                    ->exists();
+                if ($hasActiveSale) {
+                    throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sudah terdaftar pada transaksi penjualan yang masih aktif.");
+                }
+
+                $existingLock = TempMotor::with('dikunciOleh:id,name')->where('master_unit_id', $unit->id)->first();
+                if ($existingLock && $existingLock->dikunci_sampai && $existingLock->dikunci_sampai->isPast()) {
+                    $unit->update(['status' => MotorUnit::STATUS_AVAILABLE]);
+                    $existingLock->delete();
+                    $this->recordMovement(
+                        unit: $unit,
+                        jenisPergerakan: MotorUnitMovement::TYPE_RELEASE,
+                        statusAwal: MotorUnit::STATUS_RESERVED,
+                        statusAkhir: MotorUnit::STATUS_AVAILABLE,
+                        userId: $userId,
+                        catatan: 'Kunci unit kedaluwarsa otomatis dilepas',
+                    );
+                } else {
+                    $lockerName = $existingLock?->dikunciOleh?->name ?? 'pengguna lain';
+                    if ($existingLock && $userId && (int) $existingLock->dikunci_oleh === (int) $userId) {
+                        throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sudah Anda kunci untuk proses penjualan.");
+                    }
+                    throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sedang dikunci oleh {$lockerName}.");
+                }
+            }
+
             if ($unit->status !== MotorUnit::STATUS_AVAILABLE) {
                 throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} tidak dapat dikunci karena sedang berstatus {$unit->status}.");
             }
 
-            $statusAwal = $unit->status;
+            $statusAwal    = $unit->status;
+            $dikunciSampai = $dikunciSampai ?? now()->addMinutes(30);
 
             $unit->update([
                 'status' => MotorUnit::STATUS_RESERVED,
@@ -1307,8 +1346,33 @@ class MotorUnitService
                 throw new RuntimeException('Unit fisik motor tidak ditemukan.');
             }
 
+            $actingUser = $userId ? User::with('role')->find($userId) : null;
+            $roleName   = $actingUser?->role?->role_name;
+            if ($actingUser && $roleName !== RoleEnum::SuperAdmin->value && $actingUser->fk_dealer) {
+                if ((int) $unit->dealer_id !== (int) $actingUser->fk_dealer) {
+                    throw new RuntimeException('Anda tidak dapat melepas kunci unit milik dealer lain.');
+                }
+            }
+
             if ($unit->status !== MotorUnit::STATUS_RESERVED) {
                 throw new RuntimeException("Kunci unit tidak dapat dilepas dari status {$unit->status}.");
+            }
+
+            $hasActiveSale = Penjualan::query()
+                ->where('fk_motor_unit', $unit->id)
+                ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
+                ->exists();
+            if ($hasActiveSale) {
+                throw new RuntimeException("Kunci unit dengan nomor mesin {$unit->nomor_mesin} tidak dapat dilepas karena sudah terdaftar pada transaksi penjualan yang masih aktif.");
+            }
+
+            $existingLock = TempMotor::with('dikunciOleh:id,name')->where('master_unit_id', $unit->id)->first();
+            $isPrivileged = in_array($roleName, [RoleEnum::SuperAdmin->value, RoleEnum::Kacab->value], true);
+            $isExpired    = $existingLock?->dikunci_sampai?->isPast() ?? false;
+
+            if ($existingLock && $existingLock->dikunci_oleh && $userId && (int) $existingLock->dikunci_oleh !== (int) $userId && ! $isPrivileged && ! $isExpired) {
+                $lockerName = $existingLock->dikunciOleh?->name ?? 'pengguna lain';
+                throw new RuntimeException("Anda tidak dapat melepas kunci unit yang sedang dikunci oleh {$lockerName}.");
             }
 
             $statusAwal = $unit->status;

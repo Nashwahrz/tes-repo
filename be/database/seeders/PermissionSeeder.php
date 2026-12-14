@@ -100,6 +100,7 @@ class PermissionSeeder extends Seeder
             'motor-units.lihat',
             'motor-units.tambah',
             'motor-units.ubah',
+            'motor-units.lock',
             'motor-units.hapus',
             'motor-units.logs',
             'motor-units.distribute',
@@ -120,6 +121,8 @@ class PermissionSeeder extends Seeder
             'motor-price-changes.lihat',
             'motor-price-changes.tambah',
             'motor-price-changes.approve',
+            'penjualan.lihat',
+            'penjualan.tambah',
             
         ];
         $rows = array_map(fn ($nama) => [

@@ -279,7 +279,7 @@ class KonsumenController extends Controller
                         $data['foto_ktp'] = $tempKonsumen->foto_ktp;
                     }
                     $data['fk_me']             = $userId;
-                    $data['fk_konsumen']       = $tempKonsumen->id_konsumen;
+                    $data['fk_konsumen']       = $tempKonsumen->fk_konsumen;
                     $data['type']              = TypeTempKonsumen::Edit;
                     $data['status']            = StatusKonsumen::Pending;
                     $data['note']           = null;
