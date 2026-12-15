@@ -536,7 +536,7 @@ class PenjualanService
                 $konsumenStnkId = $stnk->id;
             }
 
-            if ($penjualan->pembeli && (int) $penjualan->pembeli->fk_konsumen !== (int) $konsumen->id) {
+            if ($penjualan->pembeli) {
                 $penjualan->pembeli->update([
                     'fk_konsumen'       => $konsumen->id,
                     'nik'               => $konsumen->nik,
