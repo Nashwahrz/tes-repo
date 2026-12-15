@@ -176,4 +176,165 @@ class PenjualanController extends Controller
             return $this->response->serverError();
         }
     }
+
+    public function approve(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $penjualan = $this->service->approve($id, $request->user(), $validated['catatan'] ?? null);
+
+            return $this->response->success($penjualan, 'Transaksi penjualan berhasil disetujui oleh Kacab.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat menyetujui penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal menyetujui penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function reject(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'alasan_tolak' => ['required', 'string', 'max:1000'],
+        ], [
+            'alasan_tolak.required' => 'Alasan penolakan wajib diisi.',
+        ]);
+
+        try {
+            $penjualan = $this->service->reject($id, $request->user(), $validated['alasan_tolak']);
+
+            return $this->response->success($penjualan, 'Transaksi penjualan berhasil ditolak dan unit dikembalikan ke AVAILABLE.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat menolak penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal menolak penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function complete(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $penjualan = $this->service->complete($id, $request->user(), $validated['catatan'] ?? null);
+
+            return $this->response->success($penjualan, 'Transaksi penjualan berhasil diselesaikan dan unit berstatus SOLD.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat menyelesaikan penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal menyelesaikan penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function cancel(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'alasan_batal' => ['required', 'string', 'max:1000'],
+        ], [
+            'alasan_batal.required' => 'Alasan pembatalan wajib diisi.',
+        ]);
+
+        try {
+            $penjualan = $this->service->cancel($id, $request->user(), $validated['alasan_batal']);
+
+            return $this->response->success($penjualan, 'Transaksi penjualan berhasil dibatalkan dan unit kembali AVAILABLE.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat membatalkan penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal membatalkan penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function takeUnit(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $penjualan = $this->service->takeUnit($id, $request->user(), $validated['catatan'] ?? null);
+
+            return $this->response->success($penjualan, 'Unit berhasil diambil (SOLD) dan nomor faktur telah diterbitkan.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat take unit penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal take unit penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function fakturPdf(Request $request, int $id)
+    {
+        try {
+            $penjualan = $this->service->findById($id, $request->user());
+            if (! $penjualan) {
+                return $this->response->notFound('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            if (empty($penjualan->no_faktur)) {
+                return $this->response->error('Faktur belum terbit. Silakan lakukan take unit terlebih dahulu.', 422);
+            }
+
+            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.penjualan_faktur', [
+                'penjualan' => $penjualan,
+            ])->setPaper('a4', 'portrait')->output();
+
+            $safeFaktur = preg_replace('/[^A-Za-z0-9._-]/', '_', $penjualan->no_faktur);
+            $fileName   = "Faktur_Penjualan_{$safeFaktur}.pdf";
+
+            return response($pdfContent, 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error("Gagal membuat PDF faktur penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal membuat PDF faktur penjualan.');
+        }
+    }
 }

@@ -117,6 +117,10 @@ class RolePermissionSeeder extends Seeder
                 'motor-price-changes.tambah',
                 'penjualan.lihat',
                 'penjualan.tambah',
+                'penjualan.approve',
+                'penjualan.take-unit',
+                // 'penjualan.selesai',
+                'penjualan.batal',
             ],
             'Owner' => [
                 'dealers.lihat',
@@ -150,6 +154,10 @@ class RolePermissionSeeder extends Seeder
                 // 'motor-units.distribute',
                 'motor-units.distribute-lihat',
                 'penjualan.lihat',
+                'penjualan.approve',
+                'penjualan.take-unit',
+                // 'penjualan.selesai',
+                'penjualan.batal',
             ],
             'ADH' => [
                 'dealers.lihat',
@@ -167,6 +175,8 @@ class RolePermissionSeeder extends Seeder
                 'kecamatans.lihat-aktif',
                 'kelurahans.lihat-aktif',
                 'penjualan.lihat',
+                // 'penjualan.approve',
+                'penjualan.batal',
             ],
             'ME' => [
                 'dealers.lihat',
@@ -187,6 +197,8 @@ class RolePermissionSeeder extends Seeder
                 'motor-units.konfirmasi',
                 'penjualan.lihat',
                 'penjualan.tambah',
+                'penjualan.take-unit',
+                'penjualan.batal',
             ],
             'Kasir' => [
                 'dealers.lihat',
@@ -200,6 +212,7 @@ class RolePermissionSeeder extends Seeder
                 'kecamatans.lihat-aktif',
                 'kelurahans.lihat-aktif',
                 'penjualan.lihat',
+                // 'penjualan.selesai',
             ],
         ];
         foreach ($akses as $namaRole => $daftarPermission) {

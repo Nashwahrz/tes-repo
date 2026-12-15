@@ -12,6 +12,7 @@ use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
 use App\Models\Penjualan;
 use App\Models\TempMotor;
+use App\Models\User;
 use App\Repositories\MotorStockRepository;
 use App\Repositories\MotorUnitRepository;
 use Carbon\Carbon;
@@ -1267,7 +1268,7 @@ class MotorUnitService
             if ($unit->status === MotorUnit::STATUS_RESERVED) {
                 $hasActiveSale = Penjualan::query()
                     ->where('fk_motor_unit', $unit->id)
-                    ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
+                    ->whereNotIn('status', [Penjualan::STATUS_DIBATALKAN, Penjualan::STATUS_DITOLAK])
                     ->exists();
                 if ($hasActiveSale) {
                     throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sudah terdaftar pada transaksi penjualan yang masih aktif.");

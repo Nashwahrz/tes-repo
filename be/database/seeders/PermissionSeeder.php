@@ -123,6 +123,10 @@ class PermissionSeeder extends Seeder
             'motor-price-changes.approve',
             'penjualan.lihat',
             'penjualan.tambah',
+            'penjualan.approve',
+            'penjualan.take-unit',
+            'penjualan.selesai',
+            'penjualan.batal',
             
         ];
         $rows = array_map(fn ($nama) => [

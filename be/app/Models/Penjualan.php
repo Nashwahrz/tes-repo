@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Penjualan extends Model
 {
     public const STATUS_MENUNGGU_VERIFIKASI = 'MENUNGGU_VERIFIKASI';
+    public const STATUS_DISETUJUI           = 'DISETUJUI';
     public const STATUS_DIPROSES            = 'DIPROSES';
     public const STATUS_SELESAI             = 'SELESAI';
+    public const STATUS_DITOLAK             = 'DITOLAK';
     public const STATUS_DIBATALKAN          = 'DIBATALKAN';
 
     public const METODE_CASH     = 'CASH';
@@ -17,11 +20,16 @@ class Penjualan extends Model
 
     protected $table = 'penjualans';
 
+    protected $appends = [
+        'stnk_data',
+    ];
+
     protected $fillable = [
         'no_spk',
+        'no_faktur',
         'fk_dealer',
         'fk_me',
-        'fk_konsumen',
+        'fk_pembeli',
         'fk_konsumen_stnk',
         'stnk_sama_dengan_ktp',
         'fk_motor_unit',
@@ -30,11 +38,7 @@ class Penjualan extends Model
         'metode_pembayaran',
         'harga_otr',
         'diskon',
-        'uang_muka',
         'total_bayar',
-        'nama_leasing',
-        'tenor',
-        'angsuran',
         'status',
         'catatan',
         'tanggal_penjualan',
@@ -43,6 +47,9 @@ class Penjualan extends Model
         'dibatalkan_oleh',
         'dibatalkan_pada',
         'alasan_batal',
+        'tanggal_faktur',
+        'diambil_oleh',
+        'diambil_pada',
     ];
 
     protected function casts(): array
@@ -51,13 +58,12 @@ class Penjualan extends Model
             'stnk_sama_dengan_ktp' => 'boolean',
             'harga_otr'            => 'decimal:2',
             'diskon'               => 'decimal:2',
-            'uang_muka'            => 'decimal:2',
             'total_bayar'          => 'decimal:2',
-            'tenor'                => 'integer',
-            'angsuran'             => 'decimal:2',
             'tanggal_penjualan'    => 'datetime',
             'disetujui_pada'       => 'datetime',
             'dibatalkan_pada'      => 'datetime',
+            'tanggal_faktur'       => 'datetime',
+            'diambil_pada'         => 'datetime',
         ];
     }
 
@@ -71,9 +77,9 @@ class Penjualan extends Model
         return $this->belongsTo(User::class, 'fk_me');
     }
 
-    public function konsumen(): BelongsTo
+    public function pembeli(): BelongsTo
     {
-        return $this->belongsTo(Konsumen::class, 'fk_konsumen');
+        return $this->belongsTo(PenjualanPembeli::class, 'fk_pembeli');
     }
 
     public function konsumenStnk(): BelongsTo
@@ -99,5 +105,63 @@ class Penjualan extends Model
     public function dibatalkanOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'dibatalkan_oleh');
+    }
+
+    public function diambilOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diambil_oleh');
+    }
+
+    protected function stnkData(): Attribute
+    {
+        return Attribute::get(function (): ?array {
+            if (! $this->stnk_sama_dengan_ktp) {
+                $stnk = $this->relationLoaded('konsumenStnk')
+                    ? $this->getRelation('konsumenStnk')
+                    : $this->konsumenStnk()->first();
+
+                if ($stnk) {
+                    return [
+                        'sama_dengan_ktp'   => false,
+                        'konsumen_stnk_id'  => $stnk->id,
+                        'nik'               => $stnk->nik,
+                        'nama'              => $stnk->nama,
+                        'alamat'            => $stnk->alamat,
+                        'rt'                => $stnk->rt,
+                        'rw'                => $stnk->rw,
+                        'fk_kelurahan'      => $stnk->fk_kelurahan,
+                        'fk_kecamatan'      => $stnk->fk_kecamatan,
+                        'fk_kabupaten_kota' => $stnk->fk_kabupaten_kota,
+                        'fk_provinsi'       => $stnk->fk_provinsi,
+                        'phone'             => $stnk->phone,
+                        'hubungan'          => $stnk->relation,
+                    ];
+                }
+            }
+
+            $pembeli = $this->relationLoaded('pembeli')
+                ? $this->getRelation('pembeli')
+                : $this->pembeli()->first();
+
+            if (! $pembeli) {
+                return null;
+            }
+
+            return [
+                'sama_dengan_ktp'   => true,
+                'konsumen_stnk_id'  => null,
+                'nik'               => $pembeli->nik,
+                'nama'              => $pembeli->konsumen_name,
+                'alamat'            => $pembeli->ktp_address,
+                'rt'                => $pembeli->rt,
+                'rw'                => $pembeli->rw,
+                'fk_kelurahan'      => $pembeli->fk_kelurahan,
+                'fk_kecamatan'      => $pembeli->fk_kecamatan,
+                'fk_kabupaten_kota' => $pembeli->fk_kabupaten_kota,
+                'fk_provinsi'       => $pembeli->fk_provinsi,
+                'phone'             => $pembeli->phone,
+                'hubungan'          => 'Diri Sendiri',
+            ];
+        });
     }
 }

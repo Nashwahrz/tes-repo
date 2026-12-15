@@ -9,6 +9,7 @@ use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
 use App\Models\Penjualan;
+use App\Models\PenjualanPembeli;
 use App\Models\TempMotor;
 use App\Models\User;
 use App\Repositories\MotorStockRepository;
@@ -20,7 +21,8 @@ use RuntimeException;
 class PenjualanService
 {
     public function __construct(
-        protected MotorStockRepository $stockRepo
+        protected MotorStockRepository $stockRepo,
+        protected MotorUnitService $motorUnitService
     ) {}
 
     public function paginate(int $perPage, User $user, ?string $search = null, ?string $status = null): LengthAwarePaginator
@@ -33,9 +35,10 @@ class PenjualanService
             ->with([
                 'dealer:id,dealer_name',
                 'me:id,name,email',
-                'konsumen:id,nik,konsumen_name,phone',
-                'konsumenStnk:id,fk_konsumen,nik,nama,alamat,phone,relation',
-                'motorUnit:id,item_code,nomor_rangka,nomor_mesin,tahun_produksi,status',
+                'pembeli:id,fk_konsumen,nik,konsumen_name,ktp_address,rt,rw,fk_kelurahan,fk_kecamatan,fk_kabupaten_kota,fk_provinsi,phone',
+                'konsumenStnk:id,fk_konsumen,nik,nama,alamat,rt,rw,fk_kelurahan,fk_kecamatan,fk_kabupaten_kota,fk_provinsi,phone,relation',
+                'motorUnit:id,dealer_id,item_code,nomor_rangka,nomor_mesin,tahun_produksi,status',
+                'motorUnit.dealer:id,dealer_name',
                 'motorUnit.motor:item_code,market_name,type_description,color_description',
             ]);
 
@@ -53,7 +56,7 @@ class PenjualanService
             $term = trim($search);
             $query->where(function ($q) use ($term) {
                 $q->where('no_spk', 'ILIKE', "%{$term}%")
-                    ->orWhereHas('konsumen', function ($kq) use ($term) {
+                    ->orWhereHas('pembeli', function ($kq) use ($term) {
                         $kq->where('konsumen_name', 'ILIKE', "%{$term}%")
                             ->orWhere('nik', 'ILIKE', "%{$term}%");
                     })
@@ -78,10 +81,12 @@ class PenjualanService
             ->with([
                 'dealer',
                 'me:id,name,email',
-                'konsumen.activeStnk',
+                'pembeli',
                 'konsumenStnk',
                 'motorUnit.motor',
                 'motorPrice',
+                'disetujuiOleh:id,name,email',
+                'diambilOleh:id,name,email',
             ]);
 
         if ($roleName === RoleEnum::Me->value) {
@@ -123,7 +128,7 @@ class PenjualanService
 
             $alreadySoldInPenjualan = Penjualan::query()
                 ->where('fk_motor_unit', $unit->id)
-                ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
+                ->whereNotIn('status', [Penjualan::STATUS_DIBATALKAN, Penjualan::STATUS_DITOLAK])
                 ->exists();
 
             if ($alreadySoldInPenjualan) {
@@ -215,8 +220,7 @@ class PenjualanService
                 ? (float) $selectedPrice->otr_hitam
                 : (float) $selectedPrice->otr_merah;
 
-            $diskon   = round((float) ($data['diskon'] ?? 0), 2);
-            $uangMuka = round((float) ($data['uang_muka'] ?? 0), 2);
+            $diskon = round((float) ($data['diskon'] ?? 0), 2);
 
             if ($diskon > $hargaOtr) {
                 throw new RuntimeException('Diskon tidak boleh melebihi harga OTR unit.');
@@ -225,11 +229,37 @@ class PenjualanService
             $metode     = $data['metode_pembayaran'];
             $totalBayar = round(max(0, $hargaOtr - $diskon), 2);
 
+            $pembeli = PenjualanPembeli::create([
+                'fk_konsumen'       => $konsumen->id,
+                'nik'               => $konsumen->nik,
+                'konsumen_name'     => $konsumen->konsumen_name,
+                'fk_temp_lahir'     => $konsumen->fk_temp_lahir,
+                'birth_date'        => $konsumen->birth_date?->format('Y-m-d'),
+                'gender'            => $konsumen->gender instanceof \BackedEnum ? $konsumen->gender->value : $konsumen->gender,
+                'ktp_address'       => $konsumen->ktp_address,
+                'domicile_address'  => $konsumen->domicile_address,
+                'latitude'          => $konsumen->latitude,
+                'longitude'         => $konsumen->longitude,
+                'rt'                => $konsumen->rt,
+                'rw'                => $konsumen->rw,
+                'fk_kelurahan'      => $konsumen->fk_kelurahan,
+                'fk_kecamatan'      => $konsumen->fk_kecamatan,
+                'fk_kabupaten_kota' => $konsumen->fk_kabupaten_kota,
+                'fk_provinsi'       => $konsumen->fk_provinsi,
+                'fk_agama'          => $konsumen->fk_agama,
+                'marital_status'    => $konsumen->marital_status,
+                'fk_pekerjaan'      => $konsumen->fk_pekerjaan,
+                'nationality'       => $konsumen->nationality,
+                'phone'             => $konsumen->phone,
+                'email'             => $konsumen->email,
+                'foto_ktp'          => $konsumen->foto_ktp,
+            ]);
+
             $penjualan = Penjualan::create([
                 'no_spk'               => $this->generateNoSpk(),
                 'fk_dealer'            => $unit->dealer_id,
                 'fk_me'                => $user->id,
-                'fk_konsumen'          => $konsumen->id,
+                'fk_pembeli'           => $pembeli->id,
                 'fk_konsumen_stnk'     => $konsumenStnkId,
                 'stnk_sama_dengan_ktp' => $sameAsKtp,
                 'fk_motor_unit'        => $unit->id,
@@ -238,11 +268,7 @@ class PenjualanService
                 'metode_pembayaran'    => $metode,
                 'harga_otr'            => $hargaOtr,
                 'diskon'               => $diskon,
-                'uang_muka'            => $uangMuka,
                 'total_bayar'          => $totalBayar,
-                'nama_leasing'         => null,
-                'tenor'                => null,
-                'angsuran'             => null,
                 'status'               => Penjualan::STATUS_MENUNGGU_VERIFIKASI,
                 'catatan'              => $data['catatan'] ?? null,
                 'tanggal_penjualan'    => now(),
@@ -251,12 +277,257 @@ class PenjualanService
             return $penjualan->load([
                 'dealer:id,dealer_name',
                 'me:id,name,email',
-                'konsumen.activeStnk',
+                'pembeli',
                 'konsumenStnk',
                 'motorUnit.motor',
                 'motorPrice',
             ]);
         });
+    }
+
+    public function approve(int $id, User $user, ?string $catatan = null): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $catatan): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user);
+
+            if ($penjualan->status !== Penjualan::STATUS_MENUNGGU_VERIFIKASI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat disetujui karena berstatus {$penjualan->status}.");
+            }
+
+            $penjualan->update([
+                'status'         => Penjualan::STATUS_DISETUJUI,
+                'disetujui_oleh' => $user->id,
+                'disetujui_pada' => now(),
+                'catatan'        => $catatan ?? $penjualan->catatan,
+            ]);
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'disetujuiOleh:id,name,email',
+            ]);
+        });
+    }
+
+    public function complete(int $id, User $user, ?string $catatan = null): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $catatan): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user);
+
+            if (! in_array($penjualan->status, [Penjualan::STATUS_MENUNGGU_VERIFIKASI, Penjualan::STATUS_DISETUJUI, Penjualan::STATUS_DIPROSES], true)) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat diselesaikan karena berstatus {$penjualan->status}.");
+            }
+
+            $this->motorUnitService->sellUnit(
+                unitId: (int) $penjualan->fk_motor_unit,
+                userId: $user->id,
+                catatan: $catatan ?? "Penjualan selesai ({$penjualan->no_spk})",
+            );
+
+            $updateData = [
+                'status'  => Penjualan::STATUS_SELESAI,
+                'catatan' => $catatan ?? $penjualan->catatan,
+            ];
+
+            if (! $penjualan->disetujui_oleh) {
+                $updateData['disetujui_oleh'] = $user->id;
+                $updateData['disetujui_pada'] = now();
+            }
+
+            $penjualan->update($updateData);
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'disetujuiOleh:id,name,email',
+            ]);
+        });
+    }
+
+    public function reject(int $id, User $user, string $alasanTolak): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $alasanTolak): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user);
+
+            if ($penjualan->status !== Penjualan::STATUS_MENUNGGU_VERIFIKASI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat ditolak karena berstatus {$penjualan->status}.");
+            }
+
+            $penjualan->update([
+                'status'          => Penjualan::STATUS_DITOLAK,
+                'dibatalkan_oleh' => $user->id,
+                'dibatalkan_pada' => now(),
+                'alasan_batal'    => $alasanTolak,
+            ]);
+
+            $this->releaseUnitForClosedSale($penjualan, $user, "Penjualan {$penjualan->no_spk} ditolak Kacab: {$alasanTolak}");
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'dibatalkanOleh:id,name,email',
+            ]);
+        });
+    }
+
+    public function cancel(int $id, User $user, string $alasanBatal): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $alasanBatal): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user, allowMeOwnerOnly: true);
+
+            if (in_array($penjualan->status, [Penjualan::STATUS_SELESAI, Penjualan::STATUS_DITOLAK, Penjualan::STATUS_DIBATALKAN], true)) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat dibatalkan karena sudah berstatus {$penjualan->status}.");
+            }
+
+            $penjualan->update([
+                'status'          => Penjualan::STATUS_DIBATALKAN,
+                'dibatalkan_oleh' => $user->id,
+                'dibatalkan_pada' => now(),
+                'alasan_batal'    => $alasanBatal,
+            ]);
+
+            $this->releaseUnitForClosedSale($penjualan, $user, "Penjualan {$penjualan->no_spk} dibatalkan: {$alasanBatal}");
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'dibatalkanOleh:id,name,email',
+            ]);
+        });
+    }
+
+    public function takeUnit(int $id, User $user, ?string $catatan = null): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $catatan): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user, allowMeOwnerOnly: true);
+
+            if ($penjualan->status !== Penjualan::STATUS_DISETUJUI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} belum dapat take unit karena berstatus {$penjualan->status} (harus DISETUJUI oleh Kacab terlebih dahulu).");
+            }
+
+            $noFaktur = $penjualan->no_faktur ?: $this->generateNoFaktur();
+
+            $this->motorUnitService->sellUnit(
+                unitId: (int) $penjualan->fk_motor_unit,
+                userId: $user->id,
+                catatan: $catatan ?? "Take unit & terbit faktur ({$noFaktur})",
+            );
+
+            $now = now();
+            $penjualan->update([
+                'no_faktur'      => $noFaktur,
+                'tanggal_faktur' => $now,
+                'diambil_oleh'   => $user->id,
+                'diambil_pada'   => $now,
+                'status'         => Penjualan::STATUS_SELESAI,
+                'catatan'        => $catatan ?? $penjualan->catatan,
+            ]);
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name,address',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'disetujuiOleh:id,name,email',
+                'diambilOleh:id,name,email',
+            ]);
+        });
+    }
+
+    private function releaseUnitForClosedSale(Penjualan $penjualan, User $user, string $catatan): void
+    {
+        if ($penjualan->fk_konsumen_stnk) {
+            KonsumenStnk::where('id', $penjualan->fk_konsumen_stnk)->update(['is_active' => false]);
+        }
+
+        /** @var MotorUnit|null $unit */
+        $unit = MotorUnit::query()->where('id', $penjualan->fk_motor_unit)->lockForUpdate()->first();
+        if ($unit && $unit->status === MotorUnit::STATUS_RESERVED) {
+            $unit->update(['status' => MotorUnit::STATUS_AVAILABLE]);
+            TempMotor::query()->where('master_unit_id', $unit->id)->delete();
+
+            $stock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
+            MotorUnitMovement::create([
+                'motor_unit_id'    => $unit->id,
+                'motor_stock_id'   => $stock->id,
+                'dealer_id'        => $unit->dealer_id,
+                'item_code'        => $unit->item_code,
+                'user_id'          => $user->id,
+                'jenis_pergerakan' => MotorUnitMovement::TYPE_RELEASE,
+                'status_awal'      => MotorUnit::STATUS_RESERVED,
+                'status_akhir'     => MotorUnit::STATUS_AVAILABLE,
+                'catatan'          => $catatan,
+                'created_at'       => now(),
+            ]);
+            $stock->syncFromUnits();
+        }
+    }
+
+    private function assertDealerAccess(Penjualan $penjualan, User $user, bool $allowMeOwnerOnly = false): void
+    {
+        $roleName = $user->relationLoaded('role')
+            ? $user->role?->role_name
+            : $user->role()->value('role_name');
+
+        if ($roleName === RoleEnum::SuperAdmin->value) {
+            return;
+        }
+
+        if ($allowMeOwnerOnly && $roleName === RoleEnum::Me->value && (int) $penjualan->fk_me !== (int) $user->id) {
+            throw new RuntimeException('Anda hanya dapat membatalkan transaksi penjualan milik Anda sendiri.');
+        }
+
+        if ($user->fk_dealer && (int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
+            throw new RuntimeException('Anda tidak memiliki akses ke transaksi penjualan milik dealer lain.');
+        }
     }
 
     private function resolveActivePrice(MotorUnit $unit): ?MotorPrice
@@ -286,6 +557,15 @@ class PenjualanService
         do {
             $code = 'SPK-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4));
         } while (Penjualan::where('no_spk', $code)->exists());
+
+        return $code;
+    }
+
+    private function generateNoFaktur(): string
+    {
+        do {
+            $code = 'FKT-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
+        } while (Penjualan::where('no_faktur', $code)->exists());
 
         return $code;
     }

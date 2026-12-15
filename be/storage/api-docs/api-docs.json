@@ -22519,10 +22519,6 @@
                                         "type": "number",
                                         "example": 0
                                     },
-                                    "uang_muka": {
-                                        "type": "number",
-                                        "example": 0
-                                    },
                                     "catatan": {
                                         "type": "string",
                                         "example": ""
@@ -22931,6 +22927,204 @@
                     }
                 },
                 "summary": "Daftar konsumen"
+            }
+        },
+        "/penjualan/{id}/cancel": {
+            "post": {
+                "operationId": "penjualan.cancel",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Batalkan penjualan (lepas unit)",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "alasan_batal"
+                                ],
+                                "properties": {
+                                    "alasan_batal": {
+                                        "type": "string",
+                                        "example": "Konsumen membatalkan pesanan"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/approve": {
+            "post": {
+                "operationId": "penjualan.approve",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "ACC penjualan oleh Kacab",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/reject": {
+            "post": {
+                "operationId": "penjualan.reject",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Tolak penjualan oleh Kacab",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "alasan_tolak"
+                                ],
+                                "properties": {
+                                    "alasan_tolak": {
+                                        "type": "string",
+                                        "example": "Data STNK tidak sesuai"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/take-unit": {
+            "post": {
+                "operationId": "penjualan.takeUnit",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Take unit (SOLD) & terbitkan faktur",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/faktur-pdf": {
+            "get": {
+                "operationId": "penjualan.fakturPdf",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Cetak PDF faktur penjualan",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     },

@@ -106,7 +106,6 @@ class StorePenjualanRequest extends FormRequest
             'jenis_bbn'              => ['required', 'string', Rule::in(['HITAM', 'MERAH'])],
             'metode_pembayaran'      => ['required', 'string', Rule::in(['CASH', 'TRANSFER'])],
             'diskon'                 => ['nullable', 'numeric', 'min:0'],
-            'uang_muka'              => ['nullable', 'numeric', 'min:0'],
             'catatan'                => ['nullable', 'string', 'max:1000'],
 
             'stnk_sama_dengan_ktp'   => ['nullable', 'boolean'],
