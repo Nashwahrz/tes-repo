@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
 import {
   getAllMotors,
   getMotorUnitsPage,
   getMotorStocksPage,
-  getMotorStockTotals,
   getHistoryDistribusiMotors,
   downloadDistributionPdf,
   getHistoryImportMotors,
@@ -46,6 +46,7 @@ export default function MotorUnitTab({
     export: true,
     distribute: true,
     unit: true,
+    showDealer: true,
     stock: true,
     distributionHistory: true,
     downloadDistributionPdf: true,
@@ -79,10 +80,25 @@ export default function MotorUnitTab({
     ...(canLogs ? [{ key: 'logs', group: 'history', label: 'Log Aktivitas', id: 'btn-motor-unit-mode-logs', testId: 'button-mode-logs' }] : []),
   ];
 
-  const [selectedMode, setSelectedMode] = useState(viewModes[0]?.key ?? 'units');
-  const viewMode = viewModes.some((m) => m.key === selectedMode) ? selectedMode : (viewModes[0]?.key ?? 'units');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modeFromUrl = searchParams.get('mode');
+  const viewMode = viewModes.some((m) => m.key === modeFromUrl)
+    ? modeFromUrl
+    : (viewModes[0]?.key ?? 'units');
+
+  const setViewMode = (nextMode) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('mode', nextMode);
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [dealerOptions, setDealerOptions] = useState(dealers);
   const canFilterDealer = dealerOptions.length > 1;
+  const showDealerColumn = (can.showDealer ?? true) && canFilterDealer;
   const sortedDealerOptions = [...dealerOptions.filter((d) => isMainDealer(d)), ...dealerOptions.filter((d) => !isMainDealer(d))];
 
   const [rows, setRows] = useState([]);
@@ -244,22 +260,13 @@ export default function MotorUnitTab({
                   });
       setRows(res.rows);
       setMeta(res.meta);
+      if (mode === 'stocks') {
+        setStockTotals(res.summary ?? null);
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchStockTotals = async (searchTerm = query, dealerFilter = dealerId) => {
-    try {
-      const totals = await getMotorStockTotals({
-        search: searchTerm.trim() || undefined,
-        dealer_id: dealerFilter || undefined,
-      });
-      setStockTotals(totals);
-    } catch {
-      setStockTotals(null);
     }
   };
 
@@ -268,12 +275,6 @@ export default function MotorUnitTab({
     fetchData(viewMode, page, query, status, dealerId, marketFilter, colorFilter, tglSort);
   }, [viewMode, page, query, status, dealerId, marketFilter, colorFilter, tglSort]);
 
-  useDebouncedEffect(() => {
-    if (viewMode === 'stocks' && canStock) {
-      fetchStockTotals(query, dealerId);
-    }
-  }, [viewMode, canStock, query, dealerId]);
-
   const handleToggleTglSort = () => {
     setTglSort((prev) => (prev === '' ? 'desc' : prev === 'desc' ? 'asc' : ''));
     setPage(1);
@@ -281,7 +282,7 @@ export default function MotorUnitTab({
 
   const switchMode = (nextMode) => {
     if (nextMode === viewMode) return;
-    setSelectedMode(nextMode);
+    setViewMode(nextMode);
     setStatus('');
     setMarketFilter('');
     setColorFilter('');
@@ -291,7 +292,7 @@ export default function MotorUnitTab({
 
   const handleJumpToUnitsFromStock = (stock) => {
     setStockDetailRow(null);
-    setSelectedMode('units');
+    setViewMode('units');
     setQuery(stock.item_code || '');
     setStatus('');
     setMarketFilter('');
@@ -645,6 +646,7 @@ export default function MotorUnitTab({
             <MotorUnitTable
               rows={rows}
               meta={meta}
+              showDealer={showDealerColumn}
               recentIds={recentIds}
               tglSort={tglSort}
               onToggleTglSort={handleToggleTglSort}
@@ -736,7 +738,6 @@ export default function MotorUnitTab({
             setDealerId('');
             setPage(1);
             fetchData(viewMode, 1, '', '', '');
-            if (viewMode === 'stocks') fetchStockTotals('', '');
           }}
           onClose={() => setCreateOpen(false)}
         />
@@ -758,7 +759,6 @@ export default function MotorUnitTab({
             setSuccess(res?.message || 'Master unit motor berhasil diimpor.');
             setPage(1);
             fetchData(viewMode, 1, query, status, dealerId);
-            if (viewMode === 'stocks') fetchStockTotals(query, dealerId);
           }}
           onClose={() => setImportOpen(false)}
         />

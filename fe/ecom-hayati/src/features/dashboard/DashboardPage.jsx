@@ -17,7 +17,7 @@ import { deriveAccess } from './utils/dashboardAccess';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useChangeWatcher, accSig, konsumenSig } from './hooks/useChangeWatcher';
 import { useIdleLogout } from './hooks/useIdleLogout';
-import { SALES_PROTOTYPE, salesFor } from '../sales/utils/salesPrototype';
+import { SALES_PROTOTYPE, salesFor } from '../penjualan/utils/salesPrototype';
 import './styles/dashboard.css';
 import './styles/sidebar.css';
 import '../../shared/styles/toast.css';
@@ -30,8 +30,8 @@ import '../konsumen/styles/konsumen.css';
 import '../accounts/styles/accounts.css';
 import '../dealer/styles/dealer.css';
 import '../home/styles/home.css';
-import '../sales/styles/sales.css';
-import '../sales/styles/sales-chart.css';
+import '../penjualan/styles/sales.css';
+import '../penjualan/styles/sales-chart.css';
 
 const IDLE_LOGOUT_MS = 15 * 60 * 1000; // 15 menit tanpa aktivitas (token BE sendiri 30 menit)
 
@@ -40,7 +40,7 @@ const AccUserPanel = lazy(() => import('../accounts/components/AccUserPanel'));
 const DealerPanel = lazy(() => import('../dealer/components/DealerPanel'));
 const KonsumenPanel = lazy(() => import('../konsumen/components/KonsumenPanel'));
 const LogPanel = lazy(() => import('../logs/components/LogPanel'));
-const PenjualanPanel = lazy(() => import('../sales/components/PenjualanPanel'));
+const PenjualanPanel = lazy(() => import('../penjualan/components/PenjualanPanel'));
 const UrlIpLoginPanel = lazy(() => import('../settings/components/UrlIpLoginPanel'));
 const AppKeyOcrPanel = lazy(() => import('../settings/components/AppKeyOcrPanel'));
 const EmailSmtpPanel = lazy(() => import('../settings/components/EmailSmtpPanel'));
@@ -144,7 +144,7 @@ function DashboardPage() {
   const nav = NAV
     .map((n) => (n.group ? { ...n, items: n.items.filter((m) => menus.includes(m)) } : n))
     .filter((n) => (n.group ? n.items.length > 0 : menus.includes(n.item)))
-    .flatMap((n) => (n.group && n.items.length === 1 ? [{ item: n.items[0] }] : [n]));
+    .flatMap((n) => (n.group && n.group !== 'Daftar Motor' && n.items.length === 1 ? [{ item: n.items[0] }] : [n]));
 
   // Segarkan lencana; perubahan dari user sendiri tidak ditandai
   const refreshKonsumenStats = () => {
@@ -241,7 +241,27 @@ function DashboardPage() {
           {menu === MENU_PENJUALAN && canSales && (
             <div className="dash-card">
               <Suspense fallback={<Loading rows={4} />}>
-                <PenjualanPanel rows={salesRows} scopeNote={scopeNote} />
+                <PenjualanPanel
+                  dealers={dealers}
+                  scopeNote={scopeNote}
+                  can={{
+                    lihat: can('penjualan.lihat'),
+                    tambah: can('penjualan.tambah'),
+                    approve: can('penjualan.approve'),
+                    batal: can('penjualan.batal'),
+                    takeUnit: can('penjualan.take-unit'),
+                  }}
+                  konsumenMode={konsumenMode}
+                  konsumenCan={{
+                    tambah: can('konsumens.tambah'),
+                    ubah: can('konsumens.ubah'),
+                    scan: can('konsumens.scan'),
+                    masterAdd: {
+                      kecamatan: menus.includes(MENU_KECAMATAN) && can('kecamatans.tambah'),
+                      kelurahan: menus.includes(MENU_KELURAHAN) && can('kelurahans.tambah'),
+                    },
+                  }}
+                />
               </Suspense>
             </div>
           )}
@@ -273,7 +293,7 @@ function DashboardPage() {
                   myDealerId={myDealerId}
                   userId={user?.id}
                   onChanged={refreshKonsumenStats}
-                  can={{ tambah: can('konsumens.tambah'), ubah: can('konsumens.ubah'), scan: can('konsumens.scan'), verifikasi: canVerifyKonsumen, lihatSemua: can('konsumens.lihat-semua'), mode: konsumenMode, masterAdd: { kecamatan: menus.includes(MENU_KECAMATAN) && can('kecamatans.tambah'), kelurahan: menus.includes(MENU_KELURAHAN) && can('kelurahans.tambah') } }}
+                  can={{ tambah: can('konsumens.tambah'), ubah: can('konsumens.ubah'), scan: can('konsumens.scan'), verifikasi: canVerifyKonsumen, jualUnit: can('penjualan.tambah'), lihatSemua: can('konsumens.lihat-semua'), mode: konsumenMode, masterAdd: { kecamatan: menus.includes(MENU_KECAMATAN) && can('kecamatans.tambah'), kelurahan: menus.includes(MENU_KELURAHAN) && can('kelurahans.tambah') } }}
                 />
               </Suspense>
             </div>

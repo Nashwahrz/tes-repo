@@ -8,6 +8,7 @@ import MotorUnitStatusBadge from './MotorUnitStatusBadge';
 export default function MotorUnitTable({
   rows,
   meta,
+  showDealer = true,
   recentIds = [],
   tglSort = '',
   onToggleTglSort,
@@ -24,7 +25,7 @@ export default function MotorUnitTable({
               <th style={{ width: 50, textAlign: 'center' }}>No</th>
               <th>Motor</th>
               <th>No. Rangka / Mesin</th>
-              <th>Dealer</th>
+              {showDealer && <th>Dealer</th>}
               <th>Harga Dasar</th>
               <th>
                 <button
@@ -77,15 +78,17 @@ export default function MotorUnitTable({
                     <strong className="dash-cell-name">{u.nomor_rangka}</strong>
                     <div className="acc-muted motor-subtext">Mesin: {u.nomor_mesin}</div>
                   </td>
-                  <td>
-                    {isMainDealer(u.dealer) ? (
-                      <span className="motor-badge is-main-dealer">
-                        Main Dealer
-                      </span>
-                    ) : (
-                      u.dealer.dealer_name
-                    )}
-                  </td>
+                  {showDealer && (
+                    <td>
+                      {isMainDealer(u.dealer) ? (
+                        <span className="motor-badge is-main-dealer">
+                          Main Dealer
+                        </span>
+                      ) : (
+                        u.dealer?.dealer_name || '-'
+                      )}
+                    </td>
+                  )}
                   <td className="motor-nowrap">
                     {priceObj?.harga_kosong != null ? formatRp(priceObj.harga_kosong) : '-'}
                   </td>

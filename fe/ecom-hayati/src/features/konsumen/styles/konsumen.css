@@ -105,3 +105,36 @@
 
 .dash-nik-item:hover, .dash-nik-item:focus-visible { background: #f2f2f2; }
 .dash-link.dash-cell-name { font-size: inherit; text-align: left; }
+
+/* ---------- Pratinjau Gambar Modal (ImagePreviewModal) ---------- */
+
+.img-preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.img-preview-pct {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+.img-preview-viewport {
+  margin-top: 12px;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #0f172a;
+  padding: 12px;
+  text-align: center;
+}
+.img-preview-photo {
+  display: inline-block;
+  height: auto;
+  max-width: none;
+  border-radius: 6px;
+  cursor: zoom-in;
+  transition: width 0.15s ease;
+}
