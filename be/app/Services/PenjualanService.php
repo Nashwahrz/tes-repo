@@ -129,7 +129,7 @@ class PenjualanService
 
             $alreadySoldInPenjualan = Penjualan::query()
                 ->where('fk_motor_unit', $unit->id)
-                ->whereNotIn('status', [Penjualan::STATUS_DIBATALKAN, Penjualan::STATUS_DITOLAK])
+                ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
                 ->exists();
 
             if ($alreadySoldInPenjualan) {
@@ -383,9 +383,9 @@ class PenjualanService
         });
     }
 
-    public function reject(int $id, User $user, string $alasanTolak): Penjualan
+    public function revise(int $id, User $user, string $catatanRevisi): Penjualan
     {
-        return DB::transaction(function () use ($id, $user, $alasanTolak): Penjualan {
+        return DB::transaction(function () use ($id, $user, $catatanRevisi): Penjualan {
             /** @var Penjualan|null $penjualan */
             $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
             if (! $penjualan) {
@@ -395,26 +395,22 @@ class PenjualanService
             $this->assertDealerAccess($penjualan, $user);
 
             if ($penjualan->status !== Penjualan::STATUS_MENUNGGU_VERIFIKASI) {
-                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat ditolak karena berstatus {$penjualan->status}.");
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat direvisi karena berstatus {$penjualan->status}.");
             }
 
             $penjualan->update([
-                'status'          => Penjualan::STATUS_DITOLAK,
-                'dibatalkan_oleh' => $user->id,
-                'dibatalkan_pada' => now(),
-                'alasan_batal'    => $alasanTolak,
+                'status'  => Penjualan::STATUS_DIREVISI,
+                'catatan' => $catatanRevisi,
             ]);
 
             $this->recordLog(
                 penjualan: $penjualan,
-                aksi: LogPenjualan::AKSI_DITOLAK,
+                aksi: LogPenjualan::AKSI_DIREVISI,
                 statusAwal: Penjualan::STATUS_MENUNGGU_VERIFIKASI,
-                statusAkhir: Penjualan::STATUS_DITOLAK,
+                statusAkhir: Penjualan::STATUS_DIREVISI,
                 userId: $user->id,
-                catatan: $alasanTolak,
+                catatan: $catatanRevisi,
             );
-
-            $this->releaseUnitForClosedSale($penjualan, $user, "Penjualan {$penjualan->no_spk} ditolak Kacab: {$alasanTolak}");
 
             return $penjualan->fresh([
                 'dealer:id,dealer_name',
@@ -423,7 +419,194 @@ class PenjualanService
                 'konsumenStnk',
                 'motorUnit.motor',
                 'motorPrice',
-                'dibatalkanOleh:id,name,email',
+            ]);
+        });
+    }
+
+    public function resubmit(int $id, array $data, User $user): Penjualan
+    {
+        return DB::transaction(function () use ($id, $data, $user): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user, allowMeOwnerOnly: true);
+
+            if ($penjualan->status !== Penjualan::STATUS_DIREVISI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} hanya dapat diperbaiki saat berstatus DIREVISI (status saat ini: {$penjualan->status}).");
+            }
+
+            $roleName = $user->relationLoaded('role')
+                ? $user->role?->role_name
+                : $user->role()->value('role_name');
+
+            $newUnitId = (int) $data['fk_motor_unit'];
+            /** @var MotorUnit|null $unit */
+            $unit = MotorUnit::query()
+                ->with(['motorPrices' => fn ($q) => $q->where('status', true)->orderByDesc('tahun_produksi')])
+                ->where('id', $newUnitId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $unit) {
+                throw new RuntimeException('Unit fisik motor tidak ditemukan.');
+            }
+
+            if ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer && (int) $unit->dealer_id !== (int) $user->fk_dealer) {
+                throw new RuntimeException('Anda tidak dapat menjual unit milik dealer lain.');
+            }
+
+            if ($newUnitId !== (int) $penjualan->fk_motor_unit) {
+                $alreadySold = Penjualan::query()
+                    ->where('fk_motor_unit', $unit->id)
+                    ->where('id', '!=', $penjualan->id)
+                    ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
+                    ->exists();
+                if ($alreadySold) {
+                    throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sudah terdaftar pada transaksi penjualan yang masih aktif.");
+                }
+
+                $this->releaseUnitOnly((int) $penjualan->fk_motor_unit, $user, "Unit dilepas karena diganti saat revisi {$penjualan->no_spk}");
+
+                if ($unit->status === MotorUnit::STATUS_RESERVED) {
+                    $existingLock = TempMotor::with('dikunciOleh:id,name')->where('master_unit_id', $unit->id)->first();
+                    $isExpired    = $existingLock?->dikunci_sampai?->isPast() ?? false;
+                    if ($existingLock && (int) $existingLock->dikunci_oleh !== (int) $user->id && ! $isExpired) {
+                        $lockerName = $existingLock->dikunciOleh?->name ?? 'pengguna lain';
+                        throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} sedang dikunci oleh {$lockerName}.");
+                    }
+                    TempMotor::updateOrCreate(
+                        ['master_unit_id' => $unit->id],
+                        ['dikunci_oleh' => $user->id, 'dikunci_sampai' => null, 'catatan' => "Dikunci untuk revisi {$penjualan->no_spk}"]
+                    );
+                } elseif ($unit->status === MotorUnit::STATUS_AVAILABLE) {
+                    $unit->update(['status' => MotorUnit::STATUS_RESERVED]);
+                    TempMotor::updateOrCreate(
+                        ['master_unit_id' => $unit->id],
+                        ['dikunci_oleh' => $user->id, 'dikunci_sampai' => null, 'catatan' => "Dikunci otomatis saat revisi {$penjualan->no_spk}"]
+                    );
+                    $stock = $this->stockRepo->findOrCreate($unit->dealer_id, $unit->item_code);
+                    MotorUnitMovement::create([
+                        'motor_unit_id'    => $unit->id,
+                        'motor_stock_id'   => $stock->id,
+                        'dealer_id'        => $unit->dealer_id,
+                        'item_code'        => $unit->item_code,
+                        'user_id'          => $user->id,
+                        'jenis_pergerakan' => MotorUnitMovement::TYPE_RESERVE,
+                        'status_awal'      => MotorUnit::STATUS_AVAILABLE,
+                        'status_akhir'     => MotorUnit::STATUS_RESERVED,
+                        'catatan'          => "Unit dikunci saat revisi {$penjualan->no_spk}",
+                        'created_at'       => now(),
+                    ]);
+                    $stock->syncFromUnits();
+                } else {
+                    throw new RuntimeException("Unit dengan nomor mesin {$unit->nomor_mesin} tidak dapat dipilih karena berstatus {$unit->status}.");
+                }
+            }
+
+            /** @var Konsumen $konsumen */
+            $konsumen = Konsumen::findOrFail((int) $data['fk_konsumen']);
+
+            if ($penjualan->fk_konsumen_stnk) {
+                KonsumenStnk::where('id', $penjualan->fk_konsumen_stnk)->update(['is_active' => false]);
+            }
+
+            $sameAsKtp      = (bool) ($data['stnk_sama_dengan_ktp'] ?? true);
+            $konsumenStnkId = null;
+
+            if (! $sameAsKtp) {
+                KonsumenStnk::where('fk_konsumen', $konsumen->id)->update(['is_active' => false]);
+                $stnk = KonsumenStnk::create([
+                    'fk_konsumen'       => $konsumen->id,
+                    'nik'               => $data['stnk_nik'],
+                    'nama'              => $data['stnk_name'],
+                    'alamat'            => $data['stnk_address'],
+                    'rt'                => $data['stnk_rt'] ?? null,
+                    'rw'                => $data['stnk_rw'] ?? null,
+                    'fk_kelurahan'      => $data['stnk_fk_kelurahan'] ?? null,
+                    'fk_kecamatan'      => $data['stnk_fk_kecamatan'] ?? null,
+                    'fk_kabupaten_kota' => $data['stnk_fk_kabupaten_kota'] ?? null,
+                    'fk_provinsi'       => $data['stnk_fk_provinsi'] ?? null,
+                    'phone'             => $data['stnk_phone'] ?? null,
+                    'relation'          => $data['stnk_relation'] ?? null,
+                    'is_active'         => true,
+                ]);
+                $konsumenStnkId = $stnk->id;
+            }
+
+            if ($penjualan->pembeli && (int) $penjualan->pembeli->fk_konsumen !== (int) $konsumen->id) {
+                $penjualan->pembeli->update([
+                    'fk_konsumen'       => $konsumen->id,
+                    'nik'               => $konsumen->nik,
+                    'konsumen_name'     => $konsumen->konsumen_name,
+                    'fk_temp_lahir'     => $konsumen->fk_temp_lahir,
+                    'birth_date'        => $konsumen->birth_date?->format('Y-m-d'),
+                    'gender'            => $konsumen->gender instanceof \BackedEnum ? $konsumen->gender->value : $konsumen->gender,
+                    'ktp_address'       => $konsumen->ktp_address,
+                    'domicile_address'  => $konsumen->domicile_address,
+                    'latitude'          => $konsumen->latitude,
+                    'longitude'         => $konsumen->longitude,
+                    'rt'                => $konsumen->rt,
+                    'rw'                => $konsumen->rw,
+                    'fk_kelurahan'      => $konsumen->fk_kelurahan,
+                    'fk_kecamatan'      => $konsumen->fk_kecamatan,
+                    'fk_kabupaten_kota' => $konsumen->fk_kabupaten_kota,
+                    'fk_provinsi'       => $konsumen->fk_provinsi,
+                    'fk_agama'          => $konsumen->fk_agama,
+                    'marital_status'    => $konsumen->marital_status,
+                    'fk_pekerjaan'      => $konsumen->fk_pekerjaan,
+                    'nationality'       => $konsumen->nationality,
+                    'phone'             => $konsumen->phone,
+                    'email'             => $konsumen->email,
+                    'foto_ktp'          => $konsumen->foto_ktp,
+                ]);
+            }
+
+            $selectedPrice = $this->resolveActivePrice($unit);
+            if (! $selectedPrice) {
+                throw new RuntimeException("Harga aktif untuk motor {$unit->item_code} belum tersedia.");
+            }
+
+            $jenisBbn   = $data['jenis_bbn'];
+            $hargaOtr   = $jenisBbn === 'HITAM' ? (float) $selectedPrice->otr_hitam : (float) $selectedPrice->otr_merah;
+            $diskon     = round((float) ($data['diskon'] ?? 0), 2);
+            if ($diskon > $hargaOtr) {
+                throw new RuntimeException('Diskon tidak boleh melebihi harga OTR unit.');
+            }
+            $totalBayar = round(max(0, $hargaOtr - $diskon), 2);
+
+            $penjualan->update([
+                'fk_konsumen_stnk'     => $konsumenStnkId,
+                'stnk_sama_dengan_ktp' => $sameAsKtp,
+                'fk_motor_unit'        => $unit->id,
+                'fk_motor_price'       => $selectedPrice->id,
+                'jenis_bbn'            => $jenisBbn,
+                'metode_pembayaran'    => $data['metode_pembayaran'],
+                'harga_otr'            => $hargaOtr,
+                'diskon'               => $diskon,
+                'total_bayar'          => $totalBayar,
+                'status'               => Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                'catatan'              => $data['catatan'] ?? null,
+            ]);
+
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_DIAJUKAN_ULANG,
+                statusAwal: Penjualan::STATUS_DIREVISI,
+                statusAkhir: Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                userId: $user->id,
+                catatan: $data['catatan'] ?? 'Data penjualan diperbaiki oleh ME dan diajukan ulang',
+            );
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
             ]);
         });
     }
@@ -439,7 +622,7 @@ class PenjualanService
 
             $this->assertDealerAccess($penjualan, $user, allowMeOwnerOnly: true);
 
-            if (in_array($penjualan->status, [Penjualan::STATUS_SELESAI, Penjualan::STATUS_DITOLAK, Penjualan::STATUS_DIBATALKAN], true)) {
+            if (in_array($penjualan->status, [Penjualan::STATUS_SELESAI, Penjualan::STATUS_DIBATALKAN], true)) {
                 throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat dibatalkan karena sudah berstatus {$penjualan->status}.");
             }
 
@@ -596,8 +779,13 @@ class PenjualanService
             KonsumenStnk::where('id', $penjualan->fk_konsumen_stnk)->update(['is_active' => false]);
         }
 
+        $this->releaseUnitOnly((int) $penjualan->fk_motor_unit, $user, $catatan);
+    }
+
+    private function releaseUnitOnly(int $unitId, User $user, string $catatan): void
+    {
         /** @var MotorUnit|null $unit */
-        $unit = MotorUnit::query()->where('id', $penjualan->fk_motor_unit)->lockForUpdate()->first();
+        $unit = MotorUnit::query()->where('id', $unitId)->lockForUpdate()->first();
         if ($unit && $unit->status === MotorUnit::STATUS_RESERVED) {
             $unit->update(['status' => MotorUnit::STATUS_AVAILABLE]);
             TempMotor::query()->where('master_unit_id', $unit->id)->delete();

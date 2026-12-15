@@ -22605,6 +22605,126 @@
                         "description": ""
                     }
                 }
+            },
+            "put": {
+                "operationId": "penjualan.update",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Perbaiki & ajukan ulang penjualan (DIREVISI)",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fk_konsumen",
+                                    "fk_motor_unit",
+                                    "jenis_bbn",
+                                    "metode_pembayaran"
+                                ],
+                                "properties": {
+                                    "fk_konsumen": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "fk_motor_unit": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "jenis_bbn": {
+                                        "type": "string",
+                                        "enum": [
+                                            "HITAM",
+                                            "MERAH"
+                                        ],
+                                        "example": "HITAM"
+                                    },
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "CASH"
+                                    },
+                                    "diskon": {
+                                        "type": "number",
+                                        "example": 0
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_sama_dengan_ktp": {
+                                        "type": "boolean",
+                                        "example": true
+                                    },
+                                    "stnk_nik": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_name": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_address": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_rt": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_rw": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_provinsi": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kabupaten_kota": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kecamatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_fk_kelurahan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_phone": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "stnk_relation": {
+                                        "type": "string",
+                                        "example": ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
             }
         },
         "/penjualan/motor-units/{id}/price": {
@@ -23012,49 +23132,6 @@
                 }
             }
         },
-        "/penjualan/{id}/reject": {
-            "post": {
-                "operationId": "penjualan.reject",
-                "tags": [
-                    "Penjualan"
-                ],
-                "summary": "Tolak penjualan oleh Kacab",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "required": [
-                                    "alasan_tolak"
-                                ],
-                                "properties": {
-                                    "alasan_tolak": {
-                                        "type": "string",
-                                        "example": "Data STNK tidak sesuai"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": ""
-                    }
-                }
-            }
-        },
         "/penjualan/{id}/take-unit": {
             "post": {
                 "operationId": "penjualan.takeUnit",
@@ -23209,6 +23286,49 @@
                         }
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/revise": {
+            "post": {
+                "operationId": "penjualan.revise",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Minta revisi penjualan oleh Kacab",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "catatan"
+                                ],
+                                "properties": {
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": "Perbaiki nama STNK sesuai KTP"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": ""

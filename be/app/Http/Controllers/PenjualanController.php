@@ -202,27 +202,48 @@ class PenjualanController extends Controller
         }
     }
 
-    public function reject(Request $request, int $id): JsonResponse
+    public function revise(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
-            'alasan_tolak' => ['required', 'string', 'max:1000'],
+            'catatan' => ['required', 'string', 'max:1000'],
         ], [
-            'alasan_tolak.required' => 'Alasan penolakan wajib diisi.',
+            'catatan.required' => 'Catatan revisi wajib diisi.',
         ]);
 
         try {
-            $penjualan = $this->service->reject($id, $request->user(), $validated['alasan_tolak']);
+            $penjualan = $this->service->revise($id, $request->user(), $validated['catatan']);
 
-            return $this->response->success($penjualan, 'Transaksi penjualan berhasil ditolak dan unit dikembalikan ke AVAILABLE.');
+            return $this->response->success($penjualan, 'Transaksi penjualan dikembalikan ke ME untuk direvisi.');
         } catch (QueryException $e) {
-            Log::error("Database error saat menolak penjualan ID {$id}: " . $e->getMessage(), [
+            Log::error("Database error saat merevisi penjualan ID {$id}: " . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError();
         } catch (RuntimeException $e) {
             return $this->response->error($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Log::error("Gagal menolak penjualan ID {$id}: " . $e->getMessage(), [
+            Log::error("Gagal merevisi penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function update(StorePenjualanRequest $request, int $id): JsonResponse
+    {
+        try {
+            $penjualan = $this->service->resubmit($id, $request->validated(), $request->user());
+
+            return $this->response->success($penjualan, 'Data penjualan berhasil diperbaiki dan diajukan ulang ke Kacab.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat memperbarui penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal memperbarui penjualan ID {$id}: " . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError();

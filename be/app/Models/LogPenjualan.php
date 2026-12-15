@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LogPenjualan extends Model
 {
-    public const AKSI_DIBUAT     = 'DIBUAT';
-    public const AKSI_DISETUJUI  = 'DISETUJUI';
-    public const AKSI_DITOLAK    = 'DITOLAK';
-    public const AKSI_TAKE_UNIT  = 'TAKE_UNIT';
-    public const AKSI_DIBATALKAN = 'DIBATALKAN';
+    public const AKSI_DIBUAT         = 'DIBUAT';
+    public const AKSI_DISETUJUI      = 'DISETUJUI';
+    public const AKSI_DIREVISI       = 'DIREVISI';
+    public const AKSI_DIAJUKAN_ULANG = 'DIAJUKAN_ULANG';
+    public const AKSI_TAKE_UNIT      = 'TAKE_UNIT';
+    public const AKSI_DIBATALKAN     = 'DIBATALKAN';
 
     public const UPDATED_AT = null;
 

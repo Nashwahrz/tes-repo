@@ -124,6 +124,7 @@ class PermissionSeeder extends Seeder
             'penjualan.lihat',
             'penjualan.logs',
             'penjualan.tambah',
+            'penjualan.ubah',
             'penjualan.approve',
             'penjualan.take-unit',
             'penjualan.selesai',

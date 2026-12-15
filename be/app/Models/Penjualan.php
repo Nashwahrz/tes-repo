@@ -13,7 +13,7 @@ class Penjualan extends Model
     public const STATUS_DISETUJUI           = 'DISETUJUI';
     public const STATUS_DIPROSES            = 'DIPROSES';
     public const STATUS_SELESAI             = 'SELESAI';
-    public const STATUS_DITOLAK             = 'DITOLAK';
+    public const STATUS_DIREVISI            = 'DIREVISI';
     public const STATUS_DIBATALKAN          = 'DIBATALKAN';
 
     public const METODE_CASH     = 'CASH';
