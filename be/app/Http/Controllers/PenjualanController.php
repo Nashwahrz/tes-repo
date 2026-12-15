@@ -337,4 +337,49 @@ class PenjualanController extends Controller
             return $this->response->serverError('Gagal membuat PDF faktur penjualan.');
         }
     }
+
+    public function logs(Request $request): JsonResponse
+    {
+        try {
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage = $this->paginateController->getPerPage($request);
+            $search  = $request->query('search');
+            $aksi    = $request->query('aksi');
+
+            $logs = $this->service->paginateLogs($perPage, $request->user(), null, $search, $aksi);
+
+            return $this->response->list($logs, 'Log aktivitas penjualan berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error('Gagal mengambil log aktivitas penjualan: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function penjualanLogs(Request $request, int $id): JsonResponse
+    {
+        try {
+            $penjualan = $this->service->findById($id, $request->user());
+            if (! $penjualan) {
+                return $this->response->notFound('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $request->integer('page', 1);
+            $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
+            $perPage = $this->paginateController->getPerPage($request);
+            $search  = $request->query('search');
+            $aksi    = $request->query('aksi');
+
+            $logs = $this->service->paginateLogs($perPage, $request->user(), $id, $search, $aksi);
+
+            return $this->response->list($logs, 'Log aktivitas transaksi penjualan berhasil diambil.');
+        } catch (Throwable $e) {
+            Log::error("Gagal mengambil log penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
 }

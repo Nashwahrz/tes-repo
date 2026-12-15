@@ -122,6 +122,7 @@ class PermissionSeeder extends Seeder
             'motor-price-changes.tambah',
             'motor-price-changes.approve',
             'penjualan.lihat',
+            'penjualan.logs',
             'penjualan.tambah',
             'penjualan.approve',
             'penjualan.take-unit',

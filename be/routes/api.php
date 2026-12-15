@@ -283,8 +283,10 @@ use Illuminate\Support\Facades\Route;
         });
         Route::prefix('penjualan')->middleware('menu.access:penjualan')->group(function () {
             Route::get('/', [PenjualanController::class, 'index'])->middleware('permission:penjualan.lihat');
+            Route::get('/logs', [PenjualanController::class, 'logs'])->middleware('permission:penjualan.logs');
             Route::post('/', [PenjualanController::class, 'store'])->middleware('permission:penjualan.tambah');
             Route::get('/{id}', [PenjualanController::class, 'show'])->whereNumber('id')->middleware('permission:penjualan.lihat');
+            Route::get('/{id}/logs', [PenjualanController::class, 'penjualanLogs'])->whereNumber('id')->middleware('permission:penjualan.logs');
             Route::post('/{id}/approve', [PenjualanController::class, 'approve'])->whereNumber('id')->middleware('permission:penjualan.approve');
             Route::post('/{id}/reject', [PenjualanController::class, 'reject'])->whereNumber('id')->middleware('permission:penjualan.approve');
             Route::post('/{id}/take-unit', [PenjualanController::class, 'takeUnit'])->whereNumber('id')->middleware('permission:penjualan.take-unit');

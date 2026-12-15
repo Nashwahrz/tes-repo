@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\RoleEnum;
 use App\Models\Konsumen;
 use App\Models\KonsumenStnk;
+use App\Models\LogPenjualan;
 use App\Models\MotorPrice;
 use App\Models\MotorUnit;
 use App\Models\MotorUnitMovement;
@@ -274,6 +275,15 @@ class PenjualanService
                 'tanggal_penjualan'    => now(),
             ]);
 
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_DIBUAT,
+                statusAwal: null,
+                statusAkhir: Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                userId: $user->id,
+                catatan: $data['catatan'] ?? 'Transaksi penjualan dibuat oleh ME',
+            );
+
             return $penjualan->load([
                 'dealer:id,dealer_name',
                 'me:id,name,email',
@@ -306,6 +316,15 @@ class PenjualanService
                 'disetujui_pada' => now(),
                 'catatan'        => $catatan ?? $penjualan->catatan,
             ]);
+
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_DISETUJUI,
+                statusAwal: Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                statusAkhir: Penjualan::STATUS_DISETUJUI,
+                userId: $user->id,
+                catatan: $catatan ?? 'Disetujui oleh Kacab',
+            );
 
             return $penjualan->fresh([
                 'dealer:id,dealer_name',
@@ -386,6 +405,15 @@ class PenjualanService
                 'alasan_batal'    => $alasanTolak,
             ]);
 
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_DITOLAK,
+                statusAwal: Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                statusAkhir: Penjualan::STATUS_DITOLAK,
+                userId: $user->id,
+                catatan: $alasanTolak,
+            );
+
             $this->releaseUnitForClosedSale($penjualan, $user, "Penjualan {$penjualan->no_spk} ditolak Kacab: {$alasanTolak}");
 
             return $penjualan->fresh([
@@ -415,12 +443,22 @@ class PenjualanService
                 throw new RuntimeException("Transaksi {$penjualan->no_spk} tidak dapat dibatalkan karena sudah berstatus {$penjualan->status}.");
             }
 
+            $statusAwal = $penjualan->status;
             $penjualan->update([
                 'status'          => Penjualan::STATUS_DIBATALKAN,
                 'dibatalkan_oleh' => $user->id,
                 'dibatalkan_pada' => now(),
                 'alasan_batal'    => $alasanBatal,
             ]);
+
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_DIBATALKAN,
+                statusAwal: $statusAwal,
+                statusAkhir: Penjualan::STATUS_DIBATALKAN,
+                userId: $user->id,
+                catatan: $alasanBatal,
+            );
 
             $this->releaseUnitForClosedSale($penjualan, $user, "Penjualan {$penjualan->no_spk} dibatalkan: {$alasanBatal}");
 
@@ -469,6 +507,15 @@ class PenjualanService
                 'catatan'        => $catatan ?? $penjualan->catatan,
             ]);
 
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_TAKE_UNIT,
+                statusAwal: Penjualan::STATUS_DISETUJUI,
+                statusAkhir: Penjualan::STATUS_SELESAI,
+                userId: $user->id,
+                catatan: $catatan ?? "Take unit & terbit faktur ({$noFaktur})",
+            );
+
             return $penjualan->fresh([
                 'dealer:id,dealer_name,address',
                 'me:id,name,email',
@@ -480,6 +527,67 @@ class PenjualanService
                 'diambilOleh:id,name,email',
             ]);
         });
+    }
+
+    public function paginateLogs(int $perPage, User $user, ?int $penjualanId = null, ?string $search = null, ?string $aksi = null): LengthAwarePaginator
+    {
+        $roleName = $user->relationLoaded('role')
+            ? $user->role?->role_name
+            : $user->role()->value('role_name');
+
+        $query = LogPenjualan::query()
+            ->with([
+                'user:id,name,email',
+                'dealer:id,dealer_name',
+                'penjualan:id,no_spk,no_faktur,status',
+            ]);
+
+        if ($penjualanId !== null) {
+            $query->where('fk_penjualan', $penjualanId);
+        }
+
+        if ($roleName === RoleEnum::Me->value) {
+            $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
+        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
+            $query->where('fk_dealer', $user->fk_dealer);
+        }
+
+        if ($aksi !== null && trim($aksi) !== '') {
+            $query->where('aksi', strtoupper(trim($aksi)));
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $term = trim($search);
+            $query->where(function ($q) use ($term) {
+                $q->where('no_spk', 'ILIKE', "%{$term}%")
+                    ->orWhere('no_faktur', 'ILIKE', "%{$term}%")
+                    ->orWhere('catatan', 'ILIKE', "%{$term}%");
+            });
+        }
+
+        return $query->latest('id')->paginate($perPage)->withQueryString();
+    }
+
+    private function recordLog(
+        Penjualan $penjualan,
+        string $aksi,
+        ?string $statusAwal,
+        string $statusAkhir,
+        ?int $userId,
+        ?string $catatan
+    ): void {
+        LogPenjualan::create([
+            'fk_penjualan' => $penjualan->id,
+            'fk_dealer'    => $penjualan->fk_dealer,
+            'no_spk'       => $penjualan->no_spk,
+            'no_faktur'    => $penjualan->no_faktur,
+            'aksi'         => $aksi,
+            'status_awal'  => $statusAwal,
+            'status_akhir' => $statusAkhir,
+            'user_id'      => $userId,
+            'catatan'      => $catatan,
+            'created_at'   => now(),
+        ]);
     }
 
     private function releaseUnitForClosedSale(Penjualan $penjualan, User $user, string $catatan): void

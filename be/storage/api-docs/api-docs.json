@@ -23126,6 +23126,95 @@
                     }
                 }
             }
+        },
+        "/penjualan/logs": {
+            "get": {
+                "operationId": "penjualan.logs",
+                "tags": [
+                    "LogPenjualan"
+                ],
+                "summary": "Log aktivitas penjualan",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "aksi",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/logs": {
+            "get": {
+                "operationId": "penjualan.itemLogs",
+                "tags": [
+                    "LogPenjualan"
+                ],
+                "summary": "Log aktivitas per transaksi penjualan",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "aksi",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -26055,10 +26144,5 @@
                 }
             }
         }
-    },
-    "tags": [
-        {
-            "name": "Penjualan"
-        }
-    ]
+    }
 }

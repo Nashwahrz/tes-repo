@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Penjualan extends Model
 {
@@ -110,6 +111,11 @@ class Penjualan extends Model
     public function diambilOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'diambil_oleh');
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(LogPenjualan::class, 'fk_penjualan')->latest('id');
     }
 
     protected function stnkData(): Attribute
