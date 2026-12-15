@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import MotorCatalogTab from '../tabs/MotorCatalogTab';
 import MotorUnitTab from '../tabs/MotorUnitTab';
 import MotorPriceTab from '../tabs/MotorPriceTab';
@@ -8,7 +8,7 @@ import '../styles/motor.css';
 const TABS = {
   'daftar-motor': { label: 'Daftar Motor' },
   'harga-motor': { label: 'Harga Motor' },
-  'perubahan-harga': { label: 'Riwayat Perubahan Harga' },
+  'riwayat-perubahan-harga': { label: 'Riwayat Perubahan Harga' },
   'motor-unit': { label: 'Motor Unit' },
 };
 
@@ -22,6 +22,7 @@ export default function MotorPanel({
     lihatPerubahanHarga: true,
     lihatUnit: true,
     lihatUnitList: true,
+    lihatDealerUnit: true,
     lihatStock: true,
     lihatDistributionHistory: true,
     downloadDistributionPdf: true,
@@ -53,13 +54,22 @@ export default function MotorPanel({
   const createUnit = can.createUnit ?? true;
   const lihatPerubahanHarga = can.lihatPerubahanHarga ?? true;
 
-  const tabs = [...(lihatMotor ? ['daftar-motor'] : []), ...(lihatPrice ? ['harga-motor'] : []), ...(lihatPerubahanHarga ? ['perubahan-harga'] : []), ...(lihatUnit ? ['motor-unit'] : [])];
+  const tabs = [...(lihatMotor ? ['daftar-motor'] : []), ...(lihatPrice ? ['harga-motor'] : []), ...(lihatPerubahanHarga ? ['riwayat-perubahan-harga'] : []), ...(lihatUnit ? ['motor-unit'] : [])];
 
-  const [tab, setTab] = useState(tabs[0] ?? 'daftar-motor');
-  const activeTab = tabs.includes(tab) ? tab : tabs[0];
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabFromUrl = searchParams.get('tab');
+  const activeTab = tabs.includes(tabFromUrl) ? tabFromUrl : tabs[0];
 
   const switchTab = (nextTab) => {
-    setTab(nextTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        if (nextTab !== 'motor-unit') next.delete('mode');
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   return (
@@ -75,7 +85,7 @@ export default function MotorPanel({
               onClick={() => switchTab(k)}
             >
               {TABS[k].label}
-              {k === 'perubahan-harga' && pendingPriceChangeCount > 0 && (
+              {k === 'riwayat-perubahan-harga' && pendingPriceChangeCount > 0 && (
                 <span
                   className="motor-tab-badge"
                   title={`${pendingPriceChangeCount} pengajuan menunggu persetujuan`}
@@ -101,7 +111,7 @@ export default function MotorPanel({
           onPriceChangeSubmitted={onPriceChangeUpdated}
         />
       )}
-      {activeTab === 'perubahan-harga' && (
+      {activeTab === 'riwayat-perubahan-harga' && (
         <MotorPriceChangeTab
           can={{
             view: lihatPerubahanHarga,
@@ -118,8 +128,9 @@ export default function MotorPanel({
             import: can.importUnit ?? can.import,
             export: can.exportUnit ?? lihatUnit,
             create: createUnit,
-            distribute: can.distributeUnit ?? true,
+            distribute: can.distributeUnit ?? false,
             unit: can.lihatUnitList ?? true,
+            showDealer: can.lihatDealerUnit ?? false,
             stock: can.lihatStock ?? true,
             distributionHistory: can.lihatDistributionHistory ?? true,
             downloadDistributionPdf: can.downloadDistributionPdf ?? true,

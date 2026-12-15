@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../../shared/components/Icon';
+import '../styles/motor.css';
 
 export function useMotorFilterOptions(rows = [], mapRow, marketFilter = '', colorFilter = '') {
   const mapped = useMemo(
