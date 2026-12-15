@@ -818,7 +818,7 @@ class PenjualanService
         }
 
         if ($allowMeOwnerOnly && $roleName === RoleEnum::Me->value && (int) $penjualan->fk_me !== (int) $user->id) {
-            throw new RuntimeException('Anda hanya dapat membatalkan transaksi penjualan milik Anda sendiri.');
+            throw new RuntimeException('Anda hanya dapat memproses transaksi penjualan milik Anda sendiri.');
         }
 
         if ($user->fk_dealer && (int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
