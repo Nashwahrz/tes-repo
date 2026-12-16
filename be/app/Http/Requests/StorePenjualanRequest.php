@@ -27,7 +27,6 @@ class StorePenjualanRequest extends FormRequest
         $merged = [
             'stnk_sama_dengan_ktp' => $sameAsKtp,
             'jenis_bbn'            => strtoupper(trim((string) $this->input('jenis_bbn', 'HITAM'))),
-            'metode_pembayaran'    => strtoupper(trim((string) $this->input('metode_pembayaran', 'CASH'))),
         ];
 
         if ($sameAsKtp) {
@@ -104,7 +103,6 @@ class StorePenjualanRequest extends FormRequest
             'fk_konsumen'            => ['required', 'integer', 'exists:konsumens,id'],
             'fk_motor_unit'          => ['required', 'integer', 'exists:motor_units,id'],
             'jenis_bbn'              => ['required', 'string', Rule::in(['HITAM', 'MERAH'])],
-            'metode_pembayaran'      => ['required', 'string', Rule::in(['CASH', 'TRANSFER'])],
             'diskon'                 => ['nullable', 'numeric', 'min:0'],
             'catatan'                => ['nullable', 'string', 'max:1000'],
 
@@ -140,7 +138,6 @@ class StorePenjualanRequest extends FormRequest
             'fk_motor_unit.required'        => 'Unit motor wajib dipilih.',
             'fk_motor_unit.exists'          => 'Unit motor tidak ditemukan.',
             'jenis_bbn.in'                  => 'Jenis BBN harus HITAM atau MERAH.',
-            'metode_pembayaran.in'          => 'Metode pembayaran harus CASH atau TRANSFER.',
             'required_if'                   => ':attribute wajib diisi.',
             'stnk_nik.digits'               => 'NIK STNK harus terdiri dari 16 digit angka.',
             'stnk_fk_provinsi.exists'       => 'Provinsi STNK tidak valid.',

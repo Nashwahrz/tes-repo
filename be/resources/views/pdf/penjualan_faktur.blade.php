@@ -121,7 +121,7 @@
         </tr>
         <tr>
             <td class="k">No. SPK</td><td>: {{ $penjualan->no_spk }}</td>
-            <td class="k">Pembayaran</td><td>: {{ $penjualan->metode_pembayaran }}</td>
+            <td class="k">Pembayaran</td><td>: {{ $penjualan->pembayaran ? 'LUNAS (' . $penjualan->pembayaran->metode_pembayaran . ')' : 'Tunai (Kasir)' }}</td>
         </tr>
     </table>
 

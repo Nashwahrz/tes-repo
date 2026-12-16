@@ -41,6 +41,7 @@ class PenjualanService
                 'motorUnit:id,dealer_id,item_code,nomor_rangka,nomor_mesin,tahun_produksi,status',
                 'motorUnit.dealer:id,dealer_name',
                 'motorUnit.motor:item_code,market_name,type_description,color_description',
+                'pembayaran:id,fk_penjualan,no_kwitansi,metode_pembayaran,total_tagihan,jumlah_bayar,kembalian,tanggal_bayar',
             ]);
 
         if ($roleName === RoleEnum::Me->value) {
@@ -57,6 +58,7 @@ class PenjualanService
             $term = trim($search);
             $query->where(function ($q) use ($term) {
                 $q->where('no_spk', 'ILIKE', "%{$term}%")
+                    ->orWhere('no_faktur', 'ILIKE', "%{$term}%")
                     ->orWhereHas('pembeli', function ($kq) use ($term) {
                         $kq->where('konsumen_name', 'ILIKE', "%{$term}%")
                             ->orWhere('nik', 'ILIKE', "%{$term}%");
@@ -88,6 +90,7 @@ class PenjualanService
                 'motorPrice',
                 'disetujuiOleh:id,name,email',
                 'diambilOleh:id,name,email',
+                'pembayaran.kasir:id,name,email',
             ]);
 
         if ($roleName === RoleEnum::Me->value) {
@@ -227,7 +230,6 @@ class PenjualanService
                 throw new RuntimeException('Diskon tidak boleh melebihi harga OTR unit.');
             }
 
-            $metode     = $data['metode_pembayaran'];
             $totalBayar = round(max(0, $hargaOtr - $diskon), 2);
 
             $pembeli = PenjualanPembeli::create([
@@ -266,7 +268,6 @@ class PenjualanService
                 'fk_motor_unit'        => $unit->id,
                 'fk_motor_price'       => $selectedPrice->id,
                 'jenis_bbn'            => $jenisBbn,
-                'metode_pembayaran'    => $metode,
                 'harga_otr'            => $hargaOtr,
                 'diskon'               => $diskon,
                 'total_bayar'          => $totalBayar,
@@ -583,7 +584,6 @@ class PenjualanService
                 'fk_motor_unit'        => $unit->id,
                 'fk_motor_price'       => $selectedPrice->id,
                 'jenis_bbn'            => $jenisBbn,
-                'metode_pembayaran'    => $data['metode_pembayaran'],
                 'harga_otr'            => $hargaOtr,
                 'diskon'               => $diskon,
                 'total_bayar'          => $totalBayar,
@@ -674,19 +674,13 @@ class PenjualanService
 
             $noFaktur = $penjualan->no_faktur ?: $this->generateNoFaktur();
 
-            $this->motorUnitService->sellUnit(
-                unitId: (int) $penjualan->fk_motor_unit,
-                userId: $user->id,
-                catatan: $catatan ?? "Take unit & terbit faktur ({$noFaktur})",
-            );
-
             $now = now();
             $penjualan->update([
                 'no_faktur'      => $noFaktur,
                 'tanggal_faktur' => $now,
                 'diambil_oleh'   => $user->id,
                 'diambil_pada'   => $now,
-                'status'         => Penjualan::STATUS_SELESAI,
+                'status'         => Penjualan::STATUS_MENUNGGU_PEMBAYARAN,
                 'catatan'        => $catatan ?? $penjualan->catatan,
             ]);
 
@@ -694,9 +688,9 @@ class PenjualanService
                 penjualan: $penjualan,
                 aksi: LogPenjualan::AKSI_TAKE_UNIT,
                 statusAwal: Penjualan::STATUS_DISETUJUI,
-                statusAkhir: Penjualan::STATUS_SELESAI,
+                statusAkhir: Penjualan::STATUS_MENUNGGU_PEMBAYARAN,
                 userId: $user->id,
-                catatan: $catatan ?? "Take unit & terbit faktur ({$noFaktur})",
+                catatan: $catatan ?? "Take unit & terbit faktur ({$noFaktur}) - menunggu pembayaran kasir",
             );
 
             return $penjualan->fresh([
@@ -708,6 +702,7 @@ class PenjualanService
                 'motorPrice',
                 'disetujuiOleh:id,name,email',
                 'diambilOleh:id,name,email',
+                'pembayaran.kasir:id,name,email',
             ]);
         });
     }

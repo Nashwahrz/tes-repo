@@ -121,8 +121,11 @@ class RolePermissionSeeder extends Seeder
                 'penjualan.ubah',
                 'penjualan.approve',
                 'penjualan.take-unit',
+                'penjualan.bayar',
                 // 'penjualan.selesai',
                 'penjualan.batal',
+                'kwitansi.lihat',
+                'kwitansi.generate',
             ],
             'Owner' => [
                 'dealers.lihat',
@@ -159,8 +162,11 @@ class RolePermissionSeeder extends Seeder
                 'penjualan.logs',
                 'penjualan.approve',
                 'penjualan.take-unit',
+                'penjualan.bayar',
                 // 'penjualan.selesai',
                 'penjualan.batal',
+                'kwitansi.lihat',
+                'kwitansi.generate',
             ],
             'ADH' => [
                 'dealers.lihat',
@@ -219,6 +225,8 @@ class RolePermissionSeeder extends Seeder
                 'kelurahans.lihat-aktif',
                 'penjualan.lihat',
                 'penjualan.logs',
+                'penjualan.bayar',
+                'kwitansi.lihat',
                 // 'penjualan.selesai',
             ],
         ];

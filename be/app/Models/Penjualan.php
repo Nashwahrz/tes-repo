@@ -6,12 +6,14 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Penjualan extends Model
 {
     public const STATUS_MENUNGGU_VERIFIKASI = 'MENUNGGU_VERIFIKASI';
     public const STATUS_DISETUJUI           = 'DISETUJUI';
     public const STATUS_DIPROSES            = 'DIPROSES';
+    public const STATUS_MENUNGGU_PEMBAYARAN = 'MENUNGGU_PEMBAYARAN';
     public const STATUS_SELESAI             = 'SELESAI';
     public const STATUS_DIREVISI            = 'DIREVISI';
     public const STATUS_DIBATALKAN          = 'DIBATALKAN';
@@ -36,7 +38,6 @@ class Penjualan extends Model
         'fk_motor_unit',
         'fk_motor_price',
         'jenis_bbn',
-        'metode_pembayaran',
         'harga_otr',
         'diskon',
         'total_bayar',
@@ -116,6 +117,11 @@ class Penjualan extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(LogPenjualan::class, 'fk_penjualan')->latest('id');
+    }
+
+    public function pembayaran(): HasOne
+    {
+        return $this->hasOne(Pembayaran::class, 'fk_penjualan');
     }
 
     protected function stnkData(): Attribute

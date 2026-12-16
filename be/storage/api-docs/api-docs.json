@@ -22487,8 +22487,7 @@
                                 "required": [
                                     "fk_konsumen",
                                     "fk_motor_unit",
-                                    "jenis_bbn",
-                                    "metode_pembayaran"
+                                    "jenis_bbn"
                                 ],
                                 "properties": {
                                     "fk_konsumen": {
@@ -22506,14 +22505,6 @@
                                             "MERAH"
                                         ],
                                         "example": "HITAM"
-                                    },
-                                    "metode_pembayaran": {
-                                        "type": "string",
-                                        "enum": [
-                                            "CASH",
-                                            "TRANSFER"
-                                        ],
-                                        "example": "CASH"
                                     },
                                     "diskon": {
                                         "type": "number",
@@ -22621,8 +22612,7 @@
                                 "required": [
                                     "fk_konsumen",
                                     "fk_motor_unit",
-                                    "jenis_bbn",
-                                    "metode_pembayaran"
+                                    "jenis_bbn"
                                 ],
                                 "properties": {
                                     "fk_konsumen": {
@@ -22640,14 +22630,6 @@
                                             "MERAH"
                                         ],
                                         "example": "HITAM"
-                                    },
-                                    "metode_pembayaran": {
-                                        "type": "string",
-                                        "enum": [
-                                            "CASH",
-                                            "TRANSFER"
-                                        ],
-                                        "example": "CASH"
                                     },
                                     "diskon": {
                                         "type": "number",
@@ -23332,6 +23314,380 @@
                 "responses": {
                     "200": {
                         "description": ""
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/bayar": {
+            "post": {
+                "operationId": "penjualan.bayar",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Proses pembayaran kasir setelah take unit & terbit faktur",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "metode_pembayaran",
+                                    "jumlah_bayar"
+                                ],
+                                "properties": {
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "CASH"
+                                    },
+                                    "jumlah_bayar": {
+                                        "type": "number",
+                                        "example": 25000000
+                                    },
+                                    "bukti_transfer": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": "Pembayaran lunas di kasir"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Pembayaran berhasil diproses"
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/kwitansi-pdf": {
+            "get": {
+                "operationId": "penjualan.kwitansiPdf",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Cetak kwitansi pembayaran PDF berdasarkan ID penjualan",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "File PDF Kwitansi"
+                    }
+                }
+            }
+        },
+        "/pembayaran": {
+            "get": {
+                "operationId": "pembayaran.index",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Daftar pembayaran kasir",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "metode_pembayaran",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "CASH",
+                                "TRANSFER"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "pembayaran.storeByFaktur",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Proses pembayaran kasir berdasarkan nomor faktur",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "no_faktur",
+                                    "metode_pembayaran",
+                                    "jumlah_bayar"
+                                ],
+                                "properties": {
+                                    "no_faktur": {
+                                        "type": "string",
+                                        "example": "FKT-20261216-XXXX"
+                                    },
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "CASH"
+                                    },
+                                    "jumlah_bayar": {
+                                        "type": "number",
+                                        "example": 25000000
+                                    },
+                                    "bukti_transfer": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": "Pembayaran lunas di kasir"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Pembayaran berhasil diproses"
+                    }
+                }
+            }
+        },
+        "/pembayaran/{id}": {
+            "get": {
+                "operationId": "pembayaran.show",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Detail pembayaran kasir",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/pembayaran/{id}/kwitansi-pdf": {
+            "get": {
+                "operationId": "pembayaran.kwitansiPdf",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Cetak kwitansi pembayaran PDF berdasarkan ID pembayaran",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "File PDF Kwitansi"
+                    }
+                }
+            }
+        },
+        "/kwitansi-numbers": {
+            "get": {
+                "operationId": "kwitansiNumbers.index",
+                "tags": [
+                    "Master Kwitansi"
+                ],
+                "summary": "Daftar master nomor kwitansi per dealer",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "TERSEDIA",
+                                "TERPAKAI"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/kwitansi-numbers/summary": {
+            "get": {
+                "operationId": "kwitansiNumbers.summary",
+                "tags": [
+                    "Master Kwitansi"
+                ],
+                "summary": "Ringkasan stok nomor kwitansi per dealer",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/kwitansi-numbers/generate": {
+            "post": {
+                "operationId": "kwitansiNumbers.generate",
+                "tags": [
+                    "Master Kwitansi"
+                ],
+                "summary": "Generate range nomor kwitansi untuk dealer (khusus Super Admin)",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fk_dealer",
+                                    "jumlah"
+                                ],
+                                "properties": {
+                                    "fk_dealer": {
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "jumlah": {
+                                        "type": "integer",
+                                        "example": 10
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/pembayaran/cek-faktur": {
+            "get": {
+                "operationId": "pembayaran.cekFaktur",
+                "tags": [
+                    "Pembayaran Kasir"
+                ],
+                "summary": "Cek tagihan penjualan berdasarkan nomor faktur",
+                "parameters": [
+                    {
+                        "name": "no_faktur",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "FKT-20261216-XXXX"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Data tagihan faktur"
                     }
                 }
             }
