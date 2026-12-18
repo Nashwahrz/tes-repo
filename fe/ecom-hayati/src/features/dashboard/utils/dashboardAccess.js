@@ -32,7 +32,7 @@ export function deriveAccess(access) {
 
   const canDealer = hasMenu('dealers') && can('dealers.lihat');
   const canUsers = hasMenu('users') && can('users.lihat');
-  const canSales = hasMenu('penjualan');
+  const canSales = hasMenu('penjualan') && can('penjualan.lihat');
   const canKonsumen = hasMenu('konsumens') && (can('konsumens.lihat') || can('konsumens.lihat-dealer') || can('konsumens.lihat-semua'));
   // Menu Pengguna & Akses cukup users.lihat; tombol setujui/tolak/atur hanya muncul bila users.aktivasi dicentang
   const canAcc = canUsers;
@@ -59,6 +59,7 @@ export function deriveAccess(access) {
     lihatMotor: can('motors.lihat'),
     lihatUnit: can('motor-units.lihat') || can('motors.lihat') || can('motor-stocks.lihat') || can('motor-units.distribute') || can('motor-units.shipping-lists') || can('motor-units.logs'),
     lihatUnitList: can('motor-units.lihat'),
+    lihatDealerUnit: can('dealers.lihat'),
     lihatStock: can('motors.lihat') || can('motor-stocks.lihat'),
     lihatDistributionHistory: can('motor-units.distribute-lihat'),
     downloadDistributionPdf: can('motor-units.distribute-pdf'),

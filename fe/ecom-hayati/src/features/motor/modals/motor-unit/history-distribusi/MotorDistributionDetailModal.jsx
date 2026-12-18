@@ -125,7 +125,7 @@ export default function MotorDistributionDetailModal({ row, onClose }) {
     ['Unit Diterima', renderCountWithInfo(row.confirmed_count, 'confirmed', 'Unit Diterima'), false],
     ['Menunggu Konfirmasi', renderCountWithInfo(row.pending_confirm_count, 'pending', 'Menunggu Konfirmasi'), false],
     ['Unit Retur', renderCountWithInfo(row.returned_count, 'returned', 'Unit Retur'), false],
-    ['Didistribusikan Oleh', row.distributed_by || '-', false],
+    // ['Didistribusikan Oleh', row.distributed_by || '-', false],
     ['Waktu Distribusi', row.distributed_at ? fmtWaktu(row.distributed_at) : '-', false],
     ['Dikonfirmasi Oleh', row.confirmed_by_name || '-', false],
     ['Waktu Konfirmasi', row.confirmed_at ? fmtWaktu(row.confirmed_at) : '-', false],

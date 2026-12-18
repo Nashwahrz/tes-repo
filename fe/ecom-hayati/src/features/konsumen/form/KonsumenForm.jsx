@@ -269,7 +269,7 @@ function KonsumenForm({ editing, takeFrom, can, onClose, onSaved, onError }) {
     <>
       <form ref={pageRef} className="konsumen-page konsumen-form-page" onSubmit={handleSubmit} noValidate>
         <div className="dash-card-head">
-          <h3>{editing ? 'Ubah Konsumen' : 'Tambah Konsumen'}</h3>
+          <h3>{editing || takeFrom ? 'Ubah Data Konsumen' : 'Tambah Konsumen'}</h3>
           <button id="btn-konsumen-form-close" data-testid="btn-konsumen-form-close" type="button" className="dash-btn outline" onClick={onClose} disabled={saving}>← Kembali ke daftar</button>
         </div>
 

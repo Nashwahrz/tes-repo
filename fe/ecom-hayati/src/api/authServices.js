@@ -9,6 +9,7 @@ export * from './motors';
 export * from './motorUnits';
 export * from './motorStocks';
 export * from './motorPrices';
+export * from './penjualan';
 export * from './whitelist';
 export * from './emailSmtp';
 export * from './urlIpLogin';

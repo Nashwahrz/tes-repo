@@ -20,6 +20,7 @@ const VERIFY_TEXT = {
 };
 const VERIFY_DONE = { diterima: 'diterima', revisi: 'dikembalikan untuk direvisi', ditolak: 'ditolak' };
 const KonsumenForm = lazy(() => import('../form/KonsumenForm.jsx'));
+const KonsumenTakeSaleFlow = lazy(() => import('../../penjualan/components/KonsumenTakeSaleFlow.jsx'));
 
 
 // onChanged: dipanggil setelah data berubah (tambah/ubah/verifikasi) agar lencana di sidebar ikut diperbarui
@@ -51,6 +52,7 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
   const [error, setError] = useState('');
 
   const [formTarget, setFormTarget] = useState(null); // { editing, takeFrom } saat form terbuka; editing = konsumen yang diubah (null = menambah baru); takeFrom = konsumen terdaftar yang diambil datanya
+  const [saleTarget, setSaleTarget] = useState(null); // konsumen yang dipilih untuk transaksi jual unit
   const [saving, setSaving] = useState(false);
   const [toVerify, setToVerify] = useState(null); // { konsumen, status: 'diterima' | 'revisi' | 'ditolak' }
   const [catatan, setCatatan] = useState('');
@@ -222,7 +224,22 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
       <Toast kind="success" message={success} onClose={() => setSuccess('')} />
       <Toast kind="error" message={error} onClose={() => setError('')} />
 
-      {formTarget ? (
+      {saleTarget ? (
+        <Suspense fallback={<Loading rows={6} />}>
+          <KonsumenTakeSaleFlow
+            takeFrom={saleTarget}
+            can={can}
+            onClose={() => setSaleTarget(null)}
+            onSaved={(message) => {
+              setSuccess(message);
+              setSaleTarget(null);
+              reload();
+              onChanged?.();
+            }}
+            onError={setError}
+          />
+        </Suspense>
+      ) : formTarget ? (
         <Suspense fallback={<Loading rows={6} />}>
           <KonsumenForm
             editing={formTarget.editing}
@@ -364,13 +381,49 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
                     </td>
                   )}
                   <td className="col-aksi">
-                    <div className="dash-actions">
-                      <IconButton id={`btn-konsumen-detail-${k.id}`} icon="view" label="Detail" onClick={() => setDetail(k)} />
+                    <div className="dash-actions" style={{ justifyContent: 'flex-start' }}>
+                      <IconButton
+                        id={`btn-konsumen-detail-${k.id}`}
+                        icon="view"
+                        label="Detail"
+                        tone="amber"
+                        compact
+                        onClick={() => setDetail(k)}
+                      />
                       {can.ubah && k.status === 'revisi' && k.fk_me === userId && (
-                        <IconButton id={`btn-konsumen-edit-${k.id}`} icon="edit" label="Perbaiki" onClick={() => openForm(k)} />
+                        <IconButton
+                          id={`btn-konsumen-edit-${k.id}`}
+                          icon="edit"
+                          label="Perbaiki"
+                          tone="reject"
+                          compact
+                          onClick={() => openForm(k)}
+                        />
                       )}
                       {can.tambah && k.status === 'diterima' && k.id_temp == null && (
-                        <IconButton id={`btn-konsumen-take-${k.id}`} icon="plus" label="Ambil Data" onClick={() => openForm(null, k)} />
+                        <IconButton
+                          id={`btn-konsumen-take-${k.id}`}
+                          icon="edit"
+                          label="Ubah Data"
+                          tone="info"
+                          compact
+                          onClick={() => openForm(null, k)}
+                        />
+                      )}
+                      {can.jualUnit && k.status === 'diterima' && k.id_temp == null && (
+                        <IconButton
+                          id={`btn-konsumen-sell-${k.id}`}
+                          data-testid={`btn-konsumen-sell-${k.id}`}
+                          icon="motorcycle"
+                          label="Jual Unit"
+                          tone="success"
+                          compact
+                          onClick={() => {
+                            setSuccess('');
+                            setError('');
+                            setSaleTarget(k);
+                          }}
+                        />
                       )}
                     </div>
                   </td>

@@ -26,7 +26,8 @@ export const MENU_ICONS = {
 // dan grup yang hanya punya satu menu tampil sebagai menu biasa.
 export const NAV = [
   { item: MENU_HOME },
-  { group: 'Operasional', icon: 'store', items: [MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN] },
+  { group: 'Operasional', icon: 'store', items: [MENU_MOTOR, MENU_DEALER] },
+  { group: 'Penjualan', icon: 'store', items: [MENU_KONSUMEN, MENU_PENJUALAN] },
   { group: 'Administrasi', icon: 'shield', items: [MENU_ACC, MENU_ROLE, MENU_LOG] },
   { group: 'Pengaturan', icon: 'gear', items: [MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT] },
   { group: 'Data Master', icon: 'box', items: [MENU_AGAMA, MENU_PEKERJAAN, MENU_PROVINSI, MENU_KABUPATEN, MENU_KECAMATAN, MENU_KELURAHAN] },

@@ -37,6 +37,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const [loadingMdStocks, setLoadingMdStocks] = useState(true);
 
   const [dealerStocksMap, setDealerStocksMap] = useState({});
+  const [dealerSummaryMap, setDealerSummaryMap] = useState({});
   const [loadingDealerMap, setLoadingDealerMap] = useState({});
   const [stockModalDealerId, setStockModalDealerId] = useState('');
 
@@ -111,6 +112,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
         all = [first, ...rest].flatMap((p) => p.rows);
       }
       setDealerStocksMap((prev) => ({ ...prev, [targetDealerId]: all }));
+      setDealerSummaryMap((prev) => ({ ...prev, [targetDealerId]: first.summary ?? null }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -339,7 +341,11 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                       {loadingDealerStocks ? (
                         <Loading rows={2} />
                       ) : (
-                        <MotorStockSummary rows={dealerStocks} style={{ marginBottom: 0 }} />
+                        <MotorStockSummary
+                          totals={dealerSummaryMap[dist.dealer_id] ?? null}
+                          rows={dealerStocks}
+                          style={{ marginBottom: 0 }}
+                        />
                       )}
                     </div>
 

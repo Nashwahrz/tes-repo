@@ -2,6 +2,7 @@ import Modal from './Modal';
 
 export default function DetailModal({
   title = 'Detail Data',
+  banner = null,
   items = [],
   children,
   onClose,
@@ -25,6 +26,8 @@ export default function DetailModal({
           </svg>
         </button>
       </div>
+
+      {banner}
 
       {items.length > 0 && (
         <dl className="dash-detail" style={{ marginTop: 14 }}>

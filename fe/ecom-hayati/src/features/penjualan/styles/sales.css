@@ -1,0 +1,250 @@
+.dash-proto {
+  padding: 1px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 999px;
+}
+
+.dash-stats-compact .dash-stat {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 0;
+  padding: 14px 18px;
+  box-shadow: none;
+}
+
+.dash-stats-compact .dash-stat small {
+  margin: 0;
+  font-size: 12px;
+}
+
+.dash-stats-compact .dash-stat-val {
+  white-space: nowrap;
+}
+
+.dash-stats-compact .dash-stat-val strong {
+  font-size: 24px;
+}
+
+.penjualan-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.penjualan-actions-cell {
+  justify-content: flex-start;
+}
+
+.penjualan-cancel-field {
+  margin-top: 10px;
+}
+
+.penjualan-stnk-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.penjualan-cancel-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.penjualan-cancel-title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.penjualan-cancel-time {
+  font-size: 11.5px;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
+.konsumen-sale-steps {
+  margin-bottom: 16px;
+}
+.konsumen-sale-alert {
+  margin-bottom: 12px;
+}
+.konsumen-sale-banner {
+  margin-bottom: 14px;
+}
+.konsumen-sale-detail {
+  margin-bottom: 16px;
+}
+
+.konsumen-sale-ktp-wrap {
+  margin-bottom: 14px;
+}
+.konsumen-sale-ktp-img {
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+}
+.konsumen-sale-ktp-img:hover {
+  transform: scale(1.01);
+}
+.konsumen-sale-ktp-hint {
+  display: block;
+  margin-top: 4px;
+}
+
+.konsumen-sale-toggle-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  margin-bottom: 14px;
+}
+.konsumen-sale-subhint {
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.konsumen-sale-unit-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.konsumen-sale-unit-info {
+  min-width: 0;
+}
+.konsumen-sale-unit-code {
+  margin-left: 6px;
+  font-size: 12.5px;
+}
+.konsumen-sale-unit-sub {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.konsumen-sale-price-box {
+  padding: 10px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.konsumen-sale-price-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.konsumen-sale-price-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.konsumen-sale-otr-val {
+  color: #1d4ed8;
+  font-size: 15px;
+}
+.konsumen-sale-after-disc {
+  font-size: 12.5px;
+  color: #067647;
+}
+
+.penjualan-geo-wrap {
+  position: relative;
+}
+.penjualan-geo-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.penjualan-geo-trigger:disabled {
+  cursor: not-allowed;
+}
+.penjualan-geo-trigger.is-placeholder {
+  color: #94a3b8;
+}
+.penjualan-geo-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.penjualan-geo-trigger-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.penjualan-geo-clear {
+  color: #64748b;
+  display: inline-flex;
+}
+.penjualan-geo-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  padding: 8px;
+}
+.penjualan-geo-search {
+  margin-bottom: 6px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.penjualan-geo-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.penjualan-geo-empty {
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+.penjualan-geo-option {
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-weight: 400;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.penjualan-geo-option.is-active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}

@@ -1,10 +1,10 @@
 import Icon from '../../../shared/components/Icon';
 import Loading from '../../../shared/components/Loading';
-import SalesChart from '../../sales/components/SalesChart';
+import SalesChart from '../../penjualan/components/SalesChart';
 import ServerClock from '../../dashboard/components/ServerClock';
 import SessionTimer from '../../dashboard/components/SessionTimer';
-import { rupiah } from '../../sales/utils/salesAnalytics';
-import { totalSales } from '../../sales/utils/salesPrototype';
+import { rupiah } from '../../penjualan/utils/salesAnalytics';
+import { totalSales } from '../../penjualan/utils/salesPrototype';
 import { MENU_ICONS } from '../../dashboard/utils/navConfig';
 import { MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_ACC, MENU_HOME, MENU_PATHS } from '../../dashboard/utils/menuPaths';
 
