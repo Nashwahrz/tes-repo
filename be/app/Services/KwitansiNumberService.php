@@ -34,6 +34,8 @@ class KwitansiNumberService
         if ($roleName !== RoleEnum::SuperAdmin->value) {
             if ($user->fk_dealer) {
                 $query->where('fk_dealer', $user->fk_dealer);
+            } else {
+                $query->whereRaw('1 = 0');
             }
         } elseif ($dealerId !== null) {
             $query->where('fk_dealer', $dealerId);
@@ -62,7 +64,13 @@ class KwitansiNumberService
             : $user->fk_dealer;
 
         $dealersQuery = Dealer::withoutGlobalScopes()->select('id', 'dealer_name', 'dealer_code')->orderBy('id');
-        if ($targetDealerId !== null) {
+        if ($roleName !== RoleEnum::SuperAdmin->value) {
+            if ($targetDealerId !== null) {
+                $dealersQuery->where('id', $targetDealerId);
+            } else {
+                $dealersQuery->whereRaw('1 = 0');
+            }
+        } elseif ($targetDealerId !== null) {
             $dealersQuery->where('id', $targetDealerId);
         }
 

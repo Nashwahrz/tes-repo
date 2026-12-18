@@ -98,6 +98,7 @@ class RoleMenuSeeder extends Seeder
             'Owner' => [
                 'dashboard',
                 'daftar-motor',
+                'laporan-penjualan',
                 'motors',
                 'motor-prices',
             ],

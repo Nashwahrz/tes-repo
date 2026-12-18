@@ -125,10 +125,11 @@ class PenjualanController extends Controller
             $request->integer('page', 1);
             $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
             $perPage = $this->paginateController->getPerPage($request);
-            $search  = $request->query('search');
-            $status  = $request->query('status');
+            $search    = $request->query('search');
+            $status    = $request->query('status');
+            $statusAdh = $request->query('status_adh');
 
-            $items = $this->service->paginate($perPage, $request->user(), $search, $status);
+            $items = $this->service->paginate($perPage, $request->user(), $search, $status, $statusAdh);
 
             return $this->response->list($items, 'Daftar transaksi penjualan berhasil diambil.');
         } catch (Throwable $e) {
@@ -244,6 +245,31 @@ class PenjualanController extends Controller
             return $this->response->error($e->getMessage(), 422);
         } catch (Throwable $e) {
             Log::error("Gagal memperbarui penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        }
+    }
+
+    public function verifikasiAdh(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan_adh' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $penjualan = $this->service->verifikasiAdh($id, $request->user(), $validated['catatan_adh'] ?? null);
+
+            return $this->response->success($penjualan, 'Penjualan berhasil diverifikasi oleh ADH.');
+        } catch (QueryException $e) {
+            Log::error("Database error saat verifikasi ADH penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError();
+        } catch (RuntimeException $e) {
+            return $this->response->error($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Log::error("Gagal verifikasi ADH penjualan ID {$id}: " . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
             return $this->response->serverError();

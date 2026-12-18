@@ -19,6 +19,9 @@ class StorePembayaranRequest extends FormRequest
         if ($this->filled('no_faktur')) {
             $merged['no_faktur'] = strtoupper(trim((string) $this->input('no_faktur')));
         }
+        if (strtoupper(trim((string) $this->input('metode_pembayaran'))) === Penjualan::METODE_CASH) {
+            $merged['bukti_transfer'] = null;
+        }
         if (! empty($merged)) {
             $this->merge($merged);
         }
@@ -27,8 +30,8 @@ class StorePembayaranRequest extends FormRequest
     public function rules(): array
     {
         $buktiRule = $this->hasFile('bukti_transfer')
-            ? ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120']
-            : ['nullable', 'string', 'max:500'];
+            ? ['nullable', 'required_if:metode_pembayaran,TRANSFER', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120']
+            : ['nullable', 'required_if:metode_pembayaran,TRANSFER', 'string', 'max:500'];
 
         $rules = [
             'metode_pembayaran' => ['required', 'string', Rule::in([Penjualan::METODE_CASH, Penjualan::METODE_TRANSFER])],
@@ -53,6 +56,7 @@ class StorePembayaranRequest extends FormRequest
             'jumlah_bayar.required'      => 'Jumlah bayar wajib diisi.',
             'jumlah_bayar.numeric'       => 'Jumlah bayar harus berupa angka.',
             'jumlah_bayar.min'           => 'Jumlah bayar tidak boleh kurang dari 0.',
+            'bukti_transfer.required_if' => 'Bukti transfer wajib diunggah jika metode pembayaran TRANSFER.',
             'bukti_transfer.mimes'       => 'Bukti transfer harus berformat JPG, JPEG, PNG, atau PDF.',
             'bukti_transfer.max'         => 'Ukuran bukti transfer maksimal 5 MB.',
         ];

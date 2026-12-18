@@ -26,7 +26,7 @@ class PenjualanService
         protected MotorUnitService $motorUnitService
     ) {}
 
-    public function paginate(int $perPage, User $user, ?string $search = null, ?string $status = null): LengthAwarePaginator
+    public function paginate(int $perPage, User $user, ?string $search = null, ?string $status = null, ?string $statusAdh = null): LengthAwarePaginator
     {
         $roleName = $user->relationLoaded('role')
             ? $user->role?->role_name
@@ -42,16 +42,25 @@ class PenjualanService
                 'motorUnit.dealer:id,dealer_name',
                 'motorUnit.motor:item_code,market_name,type_description,color_description',
                 'pembayaran:id,fk_penjualan,no_kwitansi,metode_pembayaran,total_tagihan,jumlah_bayar,kembalian,tanggal_bayar',
+                'diverifikasiAdhOleh:id,name,email',
             ]);
 
         if ($roleName === RoleEnum::Me->value) {
             $query->where('fk_me', $user->id);
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
+        } elseif ($roleName !== RoleEnum::SuperAdmin->value) {
+            if ($user->fk_dealer) {
+                $query->where('fk_dealer', $user->fk_dealer);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         if ($status !== null && trim($status) !== '') {
             $query->where('status', strtoupper(trim($status)));
+        }
+
+        if ($statusAdh !== null && trim($statusAdh) !== '') {
+            $query->where('status_adh', strtoupper(trim($statusAdh)));
         }
 
         if ($search !== null && trim($search) !== '') {
@@ -90,13 +99,18 @@ class PenjualanService
                 'motorPrice',
                 'disetujuiOleh:id,name,email',
                 'diambilOleh:id,name,email',
+                'diverifikasiAdhOleh:id,name,email',
                 'pembayaran.kasir:id,name,email',
             ]);
 
         if ($roleName === RoleEnum::Me->value) {
             $query->where('fk_me', $user->id);
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
+        } elseif ($roleName !== RoleEnum::SuperAdmin->value) {
+            if ($user->fk_dealer) {
+                $query->where('fk_dealer', $user->fk_dealer);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         return $query->find($id);
@@ -253,6 +267,7 @@ class PenjualanService
                 'diskon'               => $diskon,
                 'total_bayar'          => $totalBayar,
                 'status'               => Penjualan::STATUS_MENUNGGU_VERIFIKASI,
+                'status_adh'           => Penjualan::STATUS_ADH_BELUM_DIVERIFIKASI,
                 'catatan'              => $data['catatan'] ?? null,
                 'tanggal_penjualan'    => now(),
             ]);
@@ -381,8 +396,8 @@ class PenjualanService
             }
 
             $penjualan->update([
-                'status'  => Penjualan::STATUS_DIREVISI,
-                'catatan' => $catatanRevisi,
+                'status'         => Penjualan::STATUS_DIREVISI,
+                'catatan_revisi' => $catatanRevisi,
             ]);
 
             $this->recordLog(
@@ -579,7 +594,8 @@ class PenjualanService
                 'diskon'               => $diskon,
                 'total_bayar'          => $totalBayar,
                 'status'               => Penjualan::STATUS_MENUNGGU_VERIFIKASI,
-                'catatan'              => $data['catatan'] ?? null,
+                'status_adh'           => Penjualan::STATUS_ADH_BELUM_DIVERIFIKASI,
+                'catatan'              => $data['catatan'] ?? $penjualan->catatan,
             ]);
 
             $this->recordLog(
@@ -698,6 +714,66 @@ class PenjualanService
         });
     }
 
+    public function verifikasiAdh(int $id, User $user, ?string $catatanAdh = null): Penjualan
+    {
+        return DB::transaction(function () use ($id, $user, $catatanAdh): Penjualan {
+            /** @var Penjualan|null $penjualan */
+            $penjualan = Penjualan::query()->where('id', $id)->lockForUpdate()->first();
+            if (! $penjualan) {
+                throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            $this->assertDealerAccess($penjualan, $user);
+
+            if ($penjualan->status !== Penjualan::STATUS_SELESAI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} belum dapat diverifikasi ADH karena berstatus {$penjualan->status} (harus SELESAI / lunas di kasir terlebih dahulu).");
+            }
+
+            if (empty($penjualan->no_faktur)) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} belum memiliki nomor faktur.");
+            }
+
+            $pembayaran = $penjualan->pembayaran()->first();
+            if (! $pembayaran || empty($pembayaran->no_kwitansi)) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} belum memiliki data pembayaran / nomor kwitansi dari kasir.");
+            }
+
+            if ($penjualan->status_adh === Penjualan::STATUS_ADH_TERVERIFIKASI) {
+                throw new RuntimeException("Transaksi {$penjualan->no_spk} sudah berstatus TERVERIFIKASI_ADH.");
+            }
+
+            $now = now();
+            $penjualan->update([
+                'status_adh'            => Penjualan::STATUS_ADH_TERVERIFIKASI,
+                'diverifikasi_adh_oleh' => $user->id,
+                'diverifikasi_adh_pada' => $now,
+                'catatan_adh'           => $catatanAdh,
+            ]);
+
+            $this->recordLog(
+                penjualan: $penjualan,
+                aksi: LogPenjualan::AKSI_VERIFIKASI_ADH,
+                statusAwal: Penjualan::STATUS_SELESAI,
+                statusAkhir: Penjualan::STATUS_SELESAI,
+                userId: $user->id,
+                catatan: $catatanAdh ?? 'Verifikasi administrasi akhir oleh ADH (TERVERIFIKASI_ADH)',
+            );
+
+            return $penjualan->fresh([
+                'dealer:id,dealer_name,address',
+                'me:id,name,email',
+                'pembeli',
+                'konsumenStnk',
+                'motorUnit.motor',
+                'motorPrice',
+                'disetujuiOleh:id,name,email',
+                'diambilOleh:id,name,email',
+                'diverifikasiAdhOleh:id,name,email',
+                'pembayaran.kasir:id,name,email',
+            ]);
+        });
+    }
+
     public function paginateLogs(int $perPage, User $user, ?int $penjualanId = null, ?string $search = null, ?string $aksi = null): LengthAwarePaginator
     {
         $roleName = $user->relationLoaded('role')
@@ -717,8 +793,12 @@ class PenjualanService
 
         if ($roleName === RoleEnum::Me->value) {
             $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
+        } elseif ($roleName !== RoleEnum::SuperAdmin->value) {
+            if ($user->fk_dealer) {
+                $query->where('fk_dealer', $user->fk_dealer);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         if ($aksi !== null && trim($aksi) !== '') {
@@ -846,7 +926,11 @@ class PenjualanService
             throw new RuntimeException('Anda hanya dapat memproses transaksi penjualan milik Anda sendiri.');
         }
 
-        if ($user->fk_dealer && (int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
+        if (! $user->fk_dealer) {
+            throw new RuntimeException('Akun Anda belum terhubung dengan dealer manapun.');
+        }
+
+        if ((int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
             throw new RuntimeException('Anda tidak memiliki akses ke transaksi penjualan milik dealer lain.');
         }
     }

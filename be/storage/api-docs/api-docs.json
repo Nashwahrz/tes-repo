@@ -22464,6 +22464,17 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "status_adh",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "BELUM_DIVERIFIKASI_ADH",
+                                "TERVERIFIKASI_ADH"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -23386,6 +23397,38 @@
                 "requestBody": {
                     "required": true,
                     "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "metode_pembayaran",
+                                    "jumlah_bayar"
+                                ],
+                                "properties": {
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "TRANSFER"
+                                    },
+                                    "jumlah_bayar": {
+                                        "type": "number",
+                                        "example": 23850000
+                                    },
+                                    "bukti_transfer": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "description": "Wajib jika TRANSFER (JPG/JPEG/PNG/PDF, max 5MB)"
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": "Pembayaran transfer lunas"
+                                    }
+                                }
+                            }
+                        },
                         "application/json": {
                             "schema": {
                                 "type": "object",
@@ -23400,11 +23443,11 @@
                                             "CASH",
                                             "TRANSFER"
                                         ],
-                                        "example": "CASH"
+                                        "example": "TRANSFER"
                                     },
                                     "jumlah_bayar": {
                                         "type": "number",
-                                        "example": 25000000
+                                        "example": 23850000
                                     },
                                     "bukti_transfer": {
                                         "type": "string",
@@ -23412,7 +23455,7 @@
                                     },
                                     "catatan": {
                                         "type": "string",
-                                        "example": "Pembayaran lunas di kasir"
+                                        "example": "Pembayaran transfer lunas"
                                     }
                                 }
                             }
@@ -23506,6 +23549,43 @@
                 "requestBody": {
                     "required": true,
                     "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "no_faktur",
+                                    "metode_pembayaran",
+                                    "jumlah_bayar"
+                                ],
+                                "properties": {
+                                    "no_faktur": {
+                                        "type": "string",
+                                        "example": "FKT-20261216-XXXX"
+                                    },
+                                    "metode_pembayaran": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CASH",
+                                            "TRANSFER"
+                                        ],
+                                        "example": "TRANSFER"
+                                    },
+                                    "jumlah_bayar": {
+                                        "type": "number",
+                                        "example": 23850000
+                                    },
+                                    "bukti_transfer": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "description": "Wajib jika TRANSFER (JPG/JPEG/PNG/PDF, max 5MB)"
+                                    },
+                                    "catatan": {
+                                        "type": "string",
+                                        "example": "Pembayaran transfer lunas"
+                                    }
+                                }
+                            }
+                        },
                         "application/json": {
                             "schema": {
                                 "type": "object",
@@ -23525,11 +23605,11 @@
                                             "CASH",
                                             "TRANSFER"
                                         ],
-                                        "example": "CASH"
+                                        "example": "TRANSFER"
                                     },
                                     "jumlah_bayar": {
                                         "type": "number",
-                                        "example": 25000000
+                                        "example": 23850000
                                     },
                                     "bukti_transfer": {
                                         "type": "string",
@@ -23537,7 +23617,7 @@
                                     },
                                     "catatan": {
                                         "type": "string",
-                                        "example": "Pembayaran lunas di kasir"
+                                        "example": "Pembayaran transfer lunas"
                                     }
                                 }
                             }
@@ -23736,6 +23816,336 @@
                 "responses": {
                     "200": {
                         "description": "Data tagihan faktur"
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/verifikasi-adh": {
+            "post": {
+                "operationId": "penjualan.verifikasiAdh",
+                "tags": [
+                    "Penjualan"
+                ],
+                "summary": "Verifikasi akhir penjualan oleh ADH (TERVERIFIKASI_ADH)",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "catatan_adh": {
+                                        "type": "string",
+                                        "example": "Berkas SPK, faktur, dan kwitansi sudah lengkap dan sesuai."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Penjualan berhasil diverifikasi oleh ADH"
+                    }
+                }
+            }
+        },
+        "/laporan-penjualan": {
+            "get": {
+                "operationId": "laporanPenjualan.index",
+                "tags": [
+                    "Laporan Penjualan"
+                ],
+                "summary": "Ringkasan & daftar laporan penjualan",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fk_me",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "MENUNGGU_VERIFIKASI",
+                                "DIREVISI",
+                                "DISETUJUI",
+                                "MENUNGGU_PEMBAYARAN",
+                                "SELESAI",
+                                "DIBATALKAN"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status_adh",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "BELUM_DIVERIFIKASI_ADH",
+                                "TERVERIFIKASI_ADH"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "metode_pembayaran",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "CASH",
+                                "TRANSFER"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Laporan penjualan berhasil diambil"
+                    }
+                }
+            }
+        },
+        "/laporan-penjualan/export-pdf": {
+            "get": {
+                "operationId": "laporanPenjualan.exportPdf",
+                "tags": [
+                    "Laporan Penjualan"
+                ],
+                "summary": "Export laporan penjualan ke PDF (A4 landscape)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fk_me",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "MENUNGGU_VERIFIKASI",
+                                "DIREVISI",
+                                "DISETUJUI",
+                                "MENUNGGU_PEMBAYARAN",
+                                "SELESAI",
+                                "DIBATALKAN"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status_adh",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "BELUM_DIVERIFIKASI_ADH",
+                                "TERVERIFIKASI_ADH"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "metode_pembayaran",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "CASH",
+                                "TRANSFER"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "File PDF laporan penjualan"
+                    }
+                }
+            }
+        },
+        "/laporan-penjualan/export-excel": {
+            "get": {
+                "operationId": "laporanPenjualan.exportExcel",
+                "tags": [
+                    "Laporan Penjualan"
+                ],
+                "summary": "Export laporan penjualan ke Excel (.xlsx)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fk_me",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "MENUNGGU_VERIFIKASI",
+                                "DIREVISI",
+                                "DISETUJUI",
+                                "MENUNGGU_PEMBAYARAN",
+                                "SELESAI",
+                                "DIBATALKAN"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status_adh",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "BELUM_DIVERIFIKASI_ADH",
+                                "TERVERIFIKASI_ADH"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "metode_pembayaran",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "CASH",
+                                "TRANSFER"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "File Excel laporan penjualan"
                     }
                 }
             }

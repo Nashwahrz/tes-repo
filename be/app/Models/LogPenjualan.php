@@ -13,6 +13,7 @@ class LogPenjualan extends Model
     public const AKSI_DIAJUKAN_ULANG = 'DIAJUKAN_ULANG';
     public const AKSI_TAKE_UNIT      = 'TAKE_UNIT';
     public const AKSI_DIBAYAR        = 'DIBAYAR';
+    public const AKSI_VERIFIKASI_ADH = 'VERIFIKASI_ADH';
     public const AKSI_DIBATALKAN     = 'DIBATALKAN';
 
     public const UPDATED_AT = null;

@@ -12,6 +12,7 @@ use App\Http\Controllers\KecamatanController;
 use App\Http\Controllers\KelurahanController;
 use App\Http\Controllers\KonsumenController;
 use App\Http\Controllers\KwitansiNumberController;
+use App\Http\Controllers\LaporanPenjualanController;
 use App\Http\Controllers\LogBlockedUserController;
 use App\Http\Controllers\LogUserController;
 use App\Http\Controllers\OtpController;
@@ -293,9 +294,10 @@ use Illuminate\Support\Facades\Route;
             Route::post('/{id}/approve', [PenjualanController::class, 'approve'])->whereNumber('id')->middleware('permission:penjualan.approve');
             Route::post('/{id}/revise', [PenjualanController::class, 'revise'])->whereNumber('id')->middleware('permission:penjualan.approve');
             Route::post('/{id}/take-unit', [PenjualanController::class, 'takeUnit'])->whereNumber('id')->middleware('permission:penjualan.take-unit');
-            Route::post('/{id}/bayar', [PembayaranController::class, 'store'])->whereNumber('id')->middleware('permission:penjualan.bayar');
+            Route::post('/{id}/bayar', [PembayaranController::class, 'store'])->whereNumber('id')->middleware('permission:pembayaran.bayar');
+            Route::post('/{id}/verifikasi-adh', [PenjualanController::class, 'verifikasiAdh'])->whereNumber('id')->middleware('permission:penjualan.verifikasi-adh');
             Route::get('/{id}/faktur-pdf', [PenjualanController::class, 'fakturPdf'])->whereNumber('id')->middleware('permission:penjualan.lihat');
-            Route::get('/{id}/kwitansi-pdf', [PembayaranController::class, 'kwitansiByPenjualanPdf'])->whereNumber('id')->middleware('permission:penjualan.lihat');
+            Route::get('/{id}/kwitansi-pdf', [PembayaranController::class, 'kwitansiByPenjualanPdf'])->whereNumber('id')->middleware('permission:pembayaran.cetak-kwitansi,penjualan.lihat');
             // Route::post('/{id}/complete', [PenjualanController::class, 'complete'])->whereNumber('id')->middleware('permission:penjualan.selesai');
             Route::post('/{id}/cancel', [PenjualanController::class, 'cancel'])->whereNumber('id')->middleware('permission:penjualan.batal');
             Route::get('/konsumens', [PenjualanController::class, 'konsumens'])->middleware('permission:konsumens.lihat');
@@ -309,16 +311,21 @@ use Illuminate\Support\Facades\Route;
             Route::post('/motor-units/{id}/unlock', [MotorUnitController::class, 'unlock'])->whereNumber('id')->middleware('permission:motor-units.lock');
         });
         Route::prefix('pembayaran')->middleware('menu.access:penjualan')->group(function () {
-            Route::get('/', [PembayaranController::class, 'index'])->middleware('permission:penjualan.lihat');
-            Route::get('/cek-faktur', [PembayaranController::class, 'cekFaktur'])->middleware('permission:penjualan.lihat');
-            Route::post('/', [PembayaranController::class, 'storeByFaktur'])->middleware('permission:penjualan.bayar');
-            Route::get('/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->middleware('permission:penjualan.lihat');
-            Route::get('/{id}/kwitansi-pdf', [PembayaranController::class, 'kwitansiPdf'])->whereNumber('id')->middleware('permission:penjualan.lihat');
+            Route::get('/', [PembayaranController::class, 'index'])->middleware('permission:pembayaran.lihat');
+            Route::get('/cek-faktur', [PembayaranController::class, 'cekFaktur'])->middleware('permission:pembayaran.cek-faktur');
+            Route::post('/', [PembayaranController::class, 'storeByFaktur'])->middleware('permission:pembayaran.bayar');
+            Route::get('/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->middleware('permission:pembayaran.lihat');
+            Route::get('/{id}/kwitansi-pdf', [PembayaranController::class, 'kwitansiPdf'])->whereNumber('id')->middleware('permission:pembayaran.cetak-kwitansi');
         });
         Route::prefix('kwitansi-numbers')->middleware('menu.access:penjualan')->group(function () {
             Route::get('/', [KwitansiNumberController::class, 'index'])->middleware('permission:kwitansi.lihat');
             Route::get('/summary', [KwitansiNumberController::class, 'summary'])->middleware('permission:kwitansi.lihat');
             Route::post('/generate', [KwitansiNumberController::class, 'generate'])->middleware('permission:kwitansi.generate');
+        });
+        Route::prefix('laporan-penjualan')->middleware('menu.access:laporan-penjualan')->group(function () {
+            Route::get('/', [LaporanPenjualanController::class, 'index'])->middleware('permission:laporan-penjualan.lihat');
+            Route::get('/export-pdf', [LaporanPenjualanController::class, 'exportPdf'])->middleware('permission:laporan-penjualan.export');
+            Route::get('/export-excel', [LaporanPenjualanController::class, 'exportExcel'])->middleware('permission:laporan-penjualan.export');
         });
         Route::prefix('motor-prices')->group(function () {
             Route::get('/', [MotorPriceController::class, 'index'])->middleware('permission:motors.lihat,motor-prices.lihat');

@@ -127,11 +127,17 @@ class PermissionSeeder extends Seeder
             'penjualan.ubah',
             'penjualan.approve',
             'penjualan.take-unit',
-            'penjualan.bayar',
+            'penjualan.verifikasi-adh',
             'penjualan.selesai',
             'penjualan.batal',
+            'pembayaran.lihat',
+            'pembayaran.cek-faktur',
+            'pembayaran.bayar',
+            'pembayaran.cetak-kwitansi',
             'kwitansi.lihat',
             'kwitansi.generate',
+            'laporan-penjualan.lihat',
+            'laporan-penjualan.export',
             
         ];
         $rows = array_map(fn ($nama) => [

@@ -37,11 +37,7 @@ class PembayaranService
                 'penjualan.motorUnit.motor:item_code,market_name,type_description,color_description',
             ]);
 
-        if ($roleName === RoleEnum::Me->value) {
-            $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
-        }
+        $this->applyRoleScope($query, $roleName, $user);
 
         if ($metode !== null && trim($metode) !== '') {
             $query->where('metode_pembayaran', strtoupper(trim($metode)));
@@ -81,11 +77,7 @@ class PembayaranService
                 'penjualan.diambilOleh:id,name,email',
             ]);
 
-        if ($roleName === RoleEnum::Me->value) {
-            $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
-        }
+        $this->applyRoleScope($query, $roleName, $user);
 
         return $query->find($id);
     }
@@ -107,11 +99,7 @@ class PembayaranService
                 'penjualan.diambilOleh:id,name,email',
             ]);
 
-        if ($roleName === RoleEnum::Me->value) {
-            $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
-        } elseif ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer) {
-            $query->where('fk_dealer', $user->fk_dealer);
-        }
+        $this->applyRoleScope($query, $roleName, $user);
 
         return $query->first();
     }
@@ -140,10 +128,7 @@ class PembayaranService
             throw new RuntimeException("Faktur dengan nomor {$cleanFaktur} tidak ditemukan.");
         }
 
-        $roleName = $this->resolveRoleName($user);
-        if ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer && (int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
-            throw new RuntimeException('Anda tidak memiliki akses ke faktur milik dealer lain.');
-        }
+        $this->assertDealerAccess($penjualan, $user, 'Anda tidak memiliki akses ke faktur milik dealer lain.');
 
         return [
             'fk_penjualan'   => $penjualan->id,
@@ -191,10 +176,7 @@ class PembayaranService
                 throw new RuntimeException('Data transaksi penjualan tidak ditemukan.');
             }
 
-            $roleName = $this->resolveRoleName($user);
-            if ($roleName !== RoleEnum::SuperAdmin->value && $user->fk_dealer && (int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
-                throw new RuntimeException('Anda tidak memiliki akses ke transaksi penjualan milik dealer lain.');
-            }
+            $this->assertDealerAccess($penjualan, $user, 'Anda tidak memiliki akses ke transaksi penjualan milik dealer lain.');
 
             if ($penjualan->status !== Penjualan::STATUS_MENUNGGU_PEMBAYARAN) {
                 throw new RuntimeException("Transaksi {$penjualan->no_spk} belum dapat dibayar karena berstatus {$penjualan->status} (harus MENUNGGU_PEMBAYARAN setelah take unit & terbit faktur).");
@@ -288,6 +270,38 @@ class PembayaranService
                 'penjualan.me:id,name,email',
             ]);
         });
+    }
+
+    private function applyRoleScope($query, ?string $roleName, User $user): void
+    {
+        if ($roleName === RoleEnum::Me->value) {
+            $query->whereHas('penjualan', fn ($pq) => $pq->where('fk_me', $user->id));
+            return;
+        }
+
+        if ($roleName !== RoleEnum::SuperAdmin->value) {
+            if ($user->fk_dealer) {
+                $query->where('fk_dealer', $user->fk_dealer);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+    }
+
+    private function assertDealerAccess(Penjualan $penjualan, User $user, string $message): void
+    {
+        $roleName = $this->resolveRoleName($user);
+        if ($roleName === RoleEnum::SuperAdmin->value) {
+            return;
+        }
+
+        if (! $user->fk_dealer) {
+            throw new RuntimeException('Akun Anda belum terhubung dengan dealer manapun.');
+        }
+
+        if ((int) $penjualan->fk_dealer !== (int) $user->fk_dealer) {
+            throw new RuntimeException($message);
+        }
     }
 
     private function resolveRoleName(User $user): ?string

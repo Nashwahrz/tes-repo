@@ -17,6 +17,9 @@ class Penjualan extends Model
     public const STATUS_DIREVISI            = 'DIREVISI';
     public const STATUS_DIBATALKAN          = 'DIBATALKAN';
 
+    public const STATUS_ADH_BELUM_DIVERIFIKASI = 'BELUM_DIVERIFIKASI_ADH';
+    public const STATUS_ADH_TERVERIFIKASI      = 'TERVERIFIKASI_ADH';
+
     public const METODE_CASH     = 'CASH';
     public const METODE_TRANSFER = 'TRANSFER';
 
@@ -37,7 +40,9 @@ class Penjualan extends Model
         'diskon',
         'total_bayar',
         'status',
+        'status_adh',
         'catatan',
+        'catatan_revisi',
         'tanggal_penjualan',
         'disetujui_oleh',
         'disetujui_pada',
@@ -47,6 +52,9 @@ class Penjualan extends Model
         'tanggal_faktur',
         'diambil_oleh',
         'diambil_pada',
+        'diverifikasi_adh_oleh',
+        'diverifikasi_adh_pada',
+        'catatan_adh',
     ];
 
     protected function casts(): array
@@ -59,8 +67,9 @@ class Penjualan extends Model
             'tanggal_penjualan'    => 'datetime',
             'disetujui_pada'       => 'datetime',
             'dibatalkan_pada'      => 'datetime',
-            'tanggal_faktur'       => 'datetime',
-            'diambil_pada'         => 'datetime',
+            'tanggal_faktur'        => 'datetime',
+            'diambil_pada'          => 'datetime',
+            'diverifikasi_adh_pada' => 'datetime',
         ];
     }
 
@@ -102,6 +111,11 @@ class Penjualan extends Model
     public function dibatalkanOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'dibatalkan_oleh');
+    }
+
+    public function diverifikasiAdhOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diverifikasi_adh_oleh');
     }
 
     public function diambilOleh(): BelongsTo
