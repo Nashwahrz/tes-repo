@@ -22686,6 +22686,54 @@
                                     "stnk_relation": {
                                         "type": "string",
                                         "example": ""
+                                    },
+                                    "pembeli_nik": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_konsumen_name": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_ktp_address": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_domicile_address": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_rt": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_rw": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_fk_provinsi": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_fk_kabupaten_kota": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_fk_kecamatan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_fk_kelurahan": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_phone": {
+                                        "type": "string",
+                                        "example": ""
+                                    },
+                                    "pembeli_email": {
+                                        "type": "string",
+                                        "example": ""
                                     }
                                 }
                             }

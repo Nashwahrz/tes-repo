@@ -30,8 +30,9 @@ class PembayaranService
             ->with([
                 'dealer:id,dealer_name',
                 'kasir:id,name,email',
-                'penjualan:id,no_spk,no_faktur,fk_pembeli,fk_motor_unit,total_bayar,status,tanggal_faktur',
-                'penjualan.pembeli:id,nik,konsumen_name,phone',
+                'penjualan:id,no_spk,no_faktur,fk_pembeli,fk_konsumen_stnk,stnk_sama_dengan_ktp,fk_motor_unit,total_bayar,status,tanggal_faktur',
+                'penjualan.pembeli',
+                'penjualan.konsumenStnk',
                 'penjualan.motorUnit:id,item_code,nomor_rangka,nomor_mesin,tahun_produksi',
                 'penjualan.motorUnit.motor:item_code,market_name,type_description,color_description',
             ]);
@@ -155,9 +156,10 @@ class PembayaranService
             'diskon'         => $penjualan->diskon,
             'total_tagihan'  => $penjualan->total_bayar,
             'dealer'         => $penjualan->dealer,
-            'pembeli'        => $penjualan->pembeli,
-            'stnk_data'      => $penjualan->stnk_data,
-            'motor_unit'     => $penjualan->motorUnit,
+            'pembeli'              => $penjualan->pembeli,
+            'stnk_sama_dengan_ktp' => $penjualan->stnk_sama_dengan_ktp,
+            'konsumen_stnk'        => $penjualan->konsumenStnk,
+            'motor_unit'           => $penjualan->motorUnit,
             'pembayaran'     => $penjualan->pembayaran,
         ];
     }

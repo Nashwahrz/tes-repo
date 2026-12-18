@@ -36,8 +36,8 @@ class PenjualanService
             ->with([
                 'dealer:id,dealer_name',
                 'me:id,name,email',
-                'pembeli:id,fk_konsumen,nik,konsumen_name,ktp_address,rt,rw,fk_kelurahan,fk_kecamatan,fk_kabupaten_kota,fk_provinsi,phone',
-                'konsumenStnk:id,fk_konsumen,nik,nama,alamat,rt,rw,fk_kelurahan,fk_kecamatan,fk_kabupaten_kota,fk_provinsi,phone,relation',
+                'pembeli',
+                'konsumenStnk',
                 'motorUnit:id,dealer_id,item_code,nomor_rangka,nomor_mesin,tahun_produksi,status',
                 'motorUnit.dealer:id,dealer_name',
                 'motorUnit.motor:item_code,market_name,type_description,color_description',
@@ -192,27 +192,8 @@ class PenjualanService
             $konsumen = Konsumen::findOrFail((int) $data['fk_konsumen']);
 
             $sameAsKtp      = (bool) ($data['stnk_sama_dengan_ktp'] ?? true);
-            $konsumenStnkId = null;
-
-            if (! $sameAsKtp) {
-                KonsumenStnk::where('fk_konsumen', $konsumen->id)->update(['is_active' => false]);
-                $stnk = KonsumenStnk::create([
-                    'fk_konsumen'       => $konsumen->id,
-                    'nik'               => $data['stnk_nik'],
-                    'nama'              => $data['stnk_name'],
-                    'alamat'            => $data['stnk_address'],
-                    'rt'                => $data['stnk_rt'] ?? null,
-                    'rw'                => $data['stnk_rw'] ?? null,
-                    'fk_kelurahan'      => $data['stnk_fk_kelurahan'] ?? null,
-                    'fk_kecamatan'      => $data['stnk_fk_kecamatan'] ?? null,
-                    'fk_kabupaten_kota' => $data['stnk_fk_kabupaten_kota'] ?? null,
-                    'fk_provinsi'       => $data['stnk_fk_provinsi'] ?? null,
-                    'phone'             => $data['stnk_phone'] ?? null,
-                    'relation'          => $data['stnk_relation'] ?? null,
-                    'is_active'         => true,
-                ]);
-                $konsumenStnkId = $stnk->id;
-            }
+            $stnk           = $this->createKonsumenStnk($konsumen->id, $konsumen, $data, $sameAsKtp);
+            $konsumenStnkId = $stnk->id;
 
             $selectedPrice = $this->resolveActivePrice($unit);
             if (! $selectedPrice) {
@@ -514,56 +495,66 @@ class PenjualanService
                 KonsumenStnk::where('id', $penjualan->fk_konsumen_stnk)->update(['is_active' => false]);
             }
 
-            $sameAsKtp      = (bool) ($data['stnk_sama_dengan_ktp'] ?? true);
-            $konsumenStnkId = null;
-
-            if (! $sameAsKtp) {
-                KonsumenStnk::where('fk_konsumen', $konsumen->id)->update(['is_active' => false]);
-                $stnk = KonsumenStnk::create([
-                    'fk_konsumen'       => $konsumen->id,
-                    'nik'               => $data['stnk_nik'],
-                    'nama'              => $data['stnk_name'],
-                    'alamat'            => $data['stnk_address'],
-                    'rt'                => $data['stnk_rt'] ?? null,
-                    'rw'                => $data['stnk_rw'] ?? null,
-                    'fk_kelurahan'      => $data['stnk_fk_kelurahan'] ?? null,
-                    'fk_kecamatan'      => $data['stnk_fk_kecamatan'] ?? null,
-                    'fk_kabupaten_kota' => $data['stnk_fk_kabupaten_kota'] ?? null,
-                    'fk_provinsi'       => $data['stnk_fk_provinsi'] ?? null,
-                    'phone'             => $data['stnk_phone'] ?? null,
-                    'relation'          => $data['stnk_relation'] ?? null,
-                    'is_active'         => true,
-                ]);
-                $konsumenStnkId = $stnk->id;
-            }
-
             if ($penjualan->pembeli) {
-                $penjualan->pembeli->update([
-                    'fk_konsumen'       => $konsumen->id,
-                    'nik'               => $konsumen->nik,
-                    'konsumen_name'     => $konsumen->konsumen_name,
-                    'fk_temp_lahir'     => $konsumen->fk_temp_lahir,
-                    'birth_date'        => $konsumen->birth_date?->format('Y-m-d'),
-                    'gender'            => $konsumen->gender instanceof \BackedEnum ? $konsumen->gender->value : $konsumen->gender,
-                    'ktp_address'       => $konsumen->ktp_address,
-                    'domicile_address'  => $konsumen->domicile_address,
-                    'latitude'          => $konsumen->latitude,
-                    'longitude'         => $konsumen->longitude,
-                    'rt'                => $konsumen->rt,
-                    'rw'                => $konsumen->rw,
-                    'fk_kelurahan'      => $konsumen->fk_kelurahan,
-                    'fk_kecamatan'      => $konsumen->fk_kecamatan,
-                    'fk_kabupaten_kota' => $konsumen->fk_kabupaten_kota,
-                    'fk_provinsi'       => $konsumen->fk_provinsi,
-                    'fk_agama'          => $konsumen->fk_agama,
-                    'marital_status'    => $konsumen->marital_status,
-                    'fk_pekerjaan'      => $konsumen->fk_pekerjaan,
-                    'nationality'       => $konsumen->nationality,
-                    'phone'             => $konsumen->phone,
-                    'email'             => $konsumen->email,
-                    'foto_ktp'          => $konsumen->foto_ktp,
-                ]);
+                $pembeliUpdates = [];
+                if ((int) $penjualan->pembeli->fk_konsumen !== (int) $konsumen->id) {
+                    $pembeliUpdates = [
+                        'fk_konsumen'       => $konsumen->id,
+                        'nik'               => $konsumen->nik,
+                        'konsumen_name'     => $konsumen->konsumen_name,
+                        'fk_temp_lahir'     => $konsumen->fk_temp_lahir,
+                        'birth_date'        => $konsumen->birth_date?->format('Y-m-d'),
+                        'gender'            => $konsumen->gender instanceof \BackedEnum ? $konsumen->gender->value : $konsumen->gender,
+                        'ktp_address'       => $konsumen->ktp_address,
+                        'domicile_address'  => $konsumen->domicile_address,
+                        'latitude'          => $konsumen->latitude,
+                        'longitude'         => $konsumen->longitude,
+                        'rt'                => $konsumen->rt,
+                        'rw'                => $konsumen->rw,
+                        'fk_kelurahan'      => $konsumen->fk_kelurahan,
+                        'fk_kecamatan'      => $konsumen->fk_kecamatan,
+                        'fk_kabupaten_kota' => $konsumen->fk_kabupaten_kota,
+                        'fk_provinsi'       => $konsumen->fk_provinsi,
+                        'fk_agama'          => $konsumen->fk_agama,
+                        'marital_status'    => $konsumen->marital_status,
+                        'fk_pekerjaan'      => $konsumen->fk_pekerjaan,
+                        'nationality'       => $konsumen->nationality,
+                        'phone'             => $konsumen->phone,
+                        'email'             => $konsumen->email,
+                        'foto_ktp'          => $konsumen->foto_ktp,
+                    ];
+                }
+
+                $editablePembeliMap = [
+                    'pembeli_nik'               => 'nik',
+                    'pembeli_konsumen_name'     => 'konsumen_name',
+                    'pembeli_ktp_address'       => 'ktp_address',
+                    'pembeli_domicile_address'  => 'domicile_address',
+                    'pembeli_rt'                => 'rt',
+                    'pembeli_rw'                => 'rw',
+                    'pembeli_fk_provinsi'       => 'fk_provinsi',
+                    'pembeli_fk_kabupaten_kota' => 'fk_kabupaten_kota',
+                    'pembeli_fk_kecamatan'      => 'fk_kecamatan',
+                    'pembeli_fk_kelurahan'      => 'fk_kelurahan',
+                    'pembeli_phone'             => 'phone',
+                    'pembeli_email'             => 'email',
+                ];
+                foreach ($editablePembeliMap as $inputKey => $col) {
+                    if (array_key_exists($inputKey, $data) && $data[$inputKey] !== null && $data[$inputKey] !== '') {
+                        $pembeliUpdates[$col] = $data[$inputKey];
+                    }
+                }
+
+                if (! empty($pembeliUpdates)) {
+                    $penjualan->pembeli->update($pembeliUpdates);
+                    $penjualan->pembeli->refresh();
+                }
             }
+
+            $sameAsKtp      = (bool) ($data['stnk_sama_dengan_ktp'] ?? true);
+            $stnkSource     = $penjualan->pembeli ?? $konsumen;
+            $stnk           = $this->createKonsumenStnk($konsumen->id, $stnkSource, $data, $sameAsKtp);
+            $konsumenStnkId = $stnk->id;
 
             $selectedPrice = $this->resolveActivePrice($unit);
             if (! $selectedPrice) {
@@ -775,6 +766,45 @@ class PenjualanService
         }
 
         $this->releaseUnitOnly((int) $penjualan->fk_motor_unit, $user, $catatan);
+    }
+
+    private function createKonsumenStnk(int $fkKonsumen, Konsumen|PenjualanPembeli $source, array $data, bool $sameAsKtp): KonsumenStnk
+    {
+        KonsumenStnk::where('fk_konsumen', $fkKonsumen)->update(['is_active' => false]);
+
+        if ($sameAsKtp) {
+            return KonsumenStnk::create([
+                'fk_konsumen'       => $fkKonsumen,
+                'nik'               => $source->nik,
+                'nama'              => $source->konsumen_name,
+                'alamat'            => $source->ktp_address,
+                'rt'                => $source->rt,
+                'rw'                => $source->rw,
+                'fk_kelurahan'      => $source->fk_kelurahan,
+                'fk_kecamatan'      => $source->fk_kecamatan,
+                'fk_kabupaten_kota' => $source->fk_kabupaten_kota,
+                'fk_provinsi'       => $source->fk_provinsi,
+                'phone'             => $source->phone,
+                'relation'          => 'Diri Sendiri',
+                'is_active'         => true,
+            ]);
+        }
+
+        return KonsumenStnk::create([
+            'fk_konsumen'       => $fkKonsumen,
+            'nik'               => $data['stnk_nik'],
+            'nama'              => $data['stnk_name'],
+            'alamat'            => $data['stnk_address'],
+            'rt'                => $data['stnk_rt'] ?? null,
+            'rw'                => $data['stnk_rw'] ?? null,
+            'fk_kelurahan'      => $data['stnk_fk_kelurahan'] ?? null,
+            'fk_kecamatan'      => $data['stnk_fk_kecamatan'] ?? null,
+            'fk_kabupaten_kota' => $data['stnk_fk_kabupaten_kota'] ?? null,
+            'fk_provinsi'       => $data['stnk_fk_provinsi'] ?? null,
+            'phone'             => $data['stnk_phone'] ?? null,
+            'relation'          => $data['stnk_relation'] ?? null,
+            'is_active'         => true,
+        ]);
     }
 
     private function releaseUnitOnly(int $unitId, User $user, string $catatan): void

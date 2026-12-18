@@ -127,6 +127,28 @@ class StorePenjualanRequest extends FormRequest
                     ->where('status', true)],
             'stnk_phone'             => ['nullable', 'string', 'max:20'],
             'stnk_relation'          => ['nullable', 'string', 'max:50'],
+
+            'pembeli_nik'               => ['nullable', 'string', 'digits:16'],
+            'pembeli_konsumen_name'     => ['nullable', 'string', 'max:255'],
+            'pembeli_ktp_address'       => ['nullable', 'string', 'max:255'],
+            'pembeli_domicile_address'  => ['nullable', 'string', 'max:255'],
+            'pembeli_rt'                => ['nullable', 'string', 'max:3'],
+            'pembeli_rw'                => ['nullable', 'string', 'max:3'],
+            'pembeli_fk_provinsi'       => ['nullable', 'string', Rule::exists(Provinsi::class, 'provinsi_code')->where('status', true)],
+            'pembeli_fk_kabupaten_kota' => ['nullable', 'string',
+                Rule::exists(KabupatenKota::class, 'kabupaten_kota_code')
+                    ->when($this->filled('pembeli_fk_provinsi'), fn ($q) => $q->where('fk_provinsi', $this->input('pembeli_fk_provinsi')))
+                    ->where('status', true)],
+            'pembeli_fk_kecamatan'      => ['nullable', 'string',
+                Rule::exists(Kecamatan::class, 'kecamatan_code')
+                    ->when($this->filled('pembeli_fk_kabupaten_kota'), fn ($q) => $q->where('fk_kabupaten_kota', $this->input('pembeli_fk_kabupaten_kota')))
+                    ->where('status', true)],
+            'pembeli_fk_kelurahan'      => ['nullable', 'string',
+                Rule::exists(Kelurahan::class, 'kelurahan_code')
+                    ->when($this->filled('pembeli_fk_kecamatan'), fn ($q) => $q->where('fk_kecamatan', $this->input('pembeli_fk_kecamatan')))
+                    ->where('status', true)],
+            'pembeli_phone'             => ['nullable', 'string', 'max:20'],
+            'pembeli_email'             => ['nullable', 'email', 'max:255'],
         ];
     }
 
@@ -144,6 +166,8 @@ class StorePenjualanRequest extends FormRequest
             'stnk_fk_kabupaten_kota.exists' => 'Kabupaten/kota STNK tidak valid atau tidak sesuai provinsi STNK.',
             'stnk_fk_kecamatan.exists'      => 'Kecamatan STNK tidak valid atau tidak sesuai kabupaten/kota STNK.',
             'stnk_fk_kelurahan.exists'      => 'Kelurahan STNK tidak valid atau tidak sesuai kecamatan STNK.',
+            'pembeli_nik.digits'            => 'NIK pembeli harus terdiri dari 16 digit angka.',
+            'pembeli_email.email'           => 'Format email pembeli tidak valid.',
         ];
     }
 

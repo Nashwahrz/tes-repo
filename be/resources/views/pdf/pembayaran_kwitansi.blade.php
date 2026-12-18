@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <title>Kwitansi Pembayaran - {{ $pembayaran->no_kwitansi }}</title>
     <style>
-        @page { margin: 30px 36px; }
+        @page { margin: 28px 34px; }
         body {
             font-family: Helvetica, Arial, sans-serif;
-            font-size: 10.5px;
-            color: #000000;
+            font-size: 10px;
+            color: #111111;
             margin: 0;
             padding: 0;
         }
@@ -16,66 +16,100 @@
         td, th { vertical-align: top; }
 
         .header td { vertical-align: middle; padding: 0; }
-        .header .logo { width: 64px; }
-        .header .logo img { width: 56px; }
-        .header .company { padding-left: 10px; line-height: 1.4; }
-        .header .company .name { font-size: 14px; font-weight: bold; }
-        .header .company .addr { font-size: 9.5px; }
-        .header .title { text-align: right; font-size: 20px; font-weight: bold; }
-        .rule { border-top: 2px solid #000000; margin: 9px 0 10px 0; }
-
-        .meta td { padding: 2px 0; font-size: 10.5px; }
-        .meta .k { width: 115px; }
-
-        .box {
-            border: 1px solid #000000;
-            padding: 8px 10px;
-            margin-top: 10px;
-        }
-        .box-title {
+        .header .logo { width: 60px; }
+        .header .logo img { width: 52px; }
+        .header .company { padding-left: 10px; line-height: 1.35; }
+        .header .company .name { font-size: 13.5px; font-weight: bold; }
+        .header .company .addr { font-size: 9px; color: #333333; }
+        .header .title {
+            text-align: right;
+            font-size: 17px;
             font-weight: bold;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+        .rule { border-top: 2px solid #000000; margin: 8px 0 10px 0; }
+
+        .meta td { padding: 2px 0; font-size: 10px; vertical-align: middle; }
+        .meta .k { width: 92px; color: #333333; }
+        .meta .k2 { width: 88px; color: #333333; }
+        .badge-lunas {
+            border: 1px solid #000000;
+            padding: 1px 6px;
+            font-weight: bold;
+            font-size: 9.5px;
+            letter-spacing: 0.8px;
+        }
+
+        .section-head {
+            font-weight: bold;
+            font-size: 10.5px;
             border-bottom: 1px solid #000000;
             padding-bottom: 3px;
-            margin-bottom: 6px;
+            margin: 12px 0 6px 0;
         }
-        .kv td { padding: 2px 0; font-size: 10.5px; }
-        .kv .k { width: 135px; }
+        .kv td { padding: 2px 0; font-size: 10px; vertical-align: top; }
+        .kv .k { width: 115px; color: #333333; }
 
         .items { margin-top: 12px; }
         .items th {
             border: 1px solid #000000;
-            background-color: #e5e5e5;
-            padding: 5px 6px;
-            font-size: 10px;
+            background-color: #ebebeb;
+            padding: 6px 8px;
+            font-size: 9.5px;
             text-align: center;
         }
         .items td {
             border: 1px solid #000000;
-            padding: 6px;
-            font-size: 10.5px;
+            padding: 7px 8px;
+            font-size: 10px;
         }
         .tc { text-align: center; }
         .tr { text-align: right; }
 
-        .totals td { border: 1px solid #000000; padding: 5px 8px; font-size: 10.5px; }
-        .totals .lbl { background-color: #e5e5e5; text-align: right; width: 55%; }
-        .totals .grand td { font-weight: bold; font-size: 11.5px; }
-
-        .badge-lunas {
-            display: inline-block;
-            border: 2px solid #000000;
-            padding: 3px 10px;
+        .summary td {
+            border: 1px solid #000000;
+            padding: 5px 8px;
+            font-size: 10px;
+        }
+        .summary .terbilang-cell {
+            background-color: #fafafa;
+            vertical-align: middle;
+            font-size: 9.5px;
+            line-height: 1.45;
+        }
+        .summary .lbl {
+            background-color: #ebebeb;
+            text-align: right;
+            width: 155px;
+        }
+        .summary .val {
+            text-align: right;
+            width: 120px;
+            white-space: nowrap;
+        }
+        .summary .grand td.lbl,
+        .summary .grand td.val {
             font-weight: bold;
-            font-size: 12px;
-            letter-spacing: 1px;
+            font-size: 10.5px;
         }
 
-        .sign { margin-top: 26px; }
-        .sign td { text-align: center; width: 50%; font-size: 10.5px; }
-        .sign .space { height: 58px; }
-        .sign .line { border-top: 1px solid #000000; display: inline-block; min-width: 140px; padding-top: 2px; }
+        .sign { margin-top: 28px; }
+        .sign td { text-align: center; width: 50%; font-size: 10px; }
+        .sign .space { height: 54px; }
+        .sign .line {
+            border-top: 1px solid #000000;
+            display: inline-block;
+            min-width: 145px;
+            padding-top: 3px;
+        }
 
-        .footer { margin-top: 16px; font-size: 9px; text-align: center; }
+        .footer {
+            margin-top: 16px;
+            font-size: 8.5px;
+            color: #444444;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -86,10 +120,25 @@
         $motor      = $unit?->motor;
         $dealer     = $pembayaran->dealer ?? $penjualan?->dealer;
         $namaMotor  = $motor?->market_name ?? $motor?->type_description ?? '-';
-        $tglBayar   = ($pembayaran->tanggal_bayar ?? now())->copy()->locale('id')->translatedFormat('d F Y H:i');
+        $tglBayar   = ($pembayaran->tanggal_bayar ?? now())->copy()->locale('id')->translatedFormat('d F Y, H:i');
 
         $logoPath   = public_path('images/logo.png');
-        $logoBase64 = file_exists($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : null;
+        $logoBase64 = is_file($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : null;
+
+        $terbilang = function (int $n) use (&$terbilang): string {
+            $s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+            if ($n < 12) return $s[$n];
+            if ($n < 20) return $terbilang($n - 10) . ' belas';
+            if ($n < 100) return $terbilang(intdiv($n, 10)) . ' puluh' . ($n % 10 ? ' ' . $terbilang($n % 10) : '');
+            if ($n < 200) return 'seratus' . ($n - 100 ? ' ' . $terbilang($n - 100) : '');
+            if ($n < 1000) return $terbilang(intdiv($n, 100)) . ' ratus' . ($n % 100 ? ' ' . $terbilang($n % 100) : '');
+            if ($n < 2000) return 'seribu' . ($n - 1000 ? ' ' . $terbilang($n - 1000) : '');
+            if ($n < 1000000) return $terbilang(intdiv($n, 1000)) . ' ribu' . ($n % 1000 ? ' ' . $terbilang($n % 1000) : '');
+            if ($n < 1000000000) return $terbilang(intdiv($n, 1000000)) . ' juta' . ($n % 1000000 ? ' ' . $terbilang($n % 1000000) : '');
+            return $terbilang(intdiv($n, 1000000000)) . ' miliar' . ($n % 1000000000 ? ' ' . $terbilang($n % 1000000000) : '');
+        };
+        $totalInt = (int) round((float) $pembayaran->total_tagihan);
+        $terbilangText = $totalInt > 0 ? ucfirst(trim($terbilang($totalInt))) . ' rupiah' : 'Nol rupiah';
     @endphp
 
     <table class="header">
@@ -112,81 +161,82 @@
     <table class="meta">
         <tr>
             <td class="k">No. Kwitansi</td>
-            <td>: <strong>{{ $pembayaran->no_kwitansi }}</strong></td>
-            <td class="tr" rowspan="3" style="vertical-align: middle;">
-                <span class="badge-lunas">LUNAS</span>
-            </td>
-        </tr>
-        <tr>
-            <td class="k">No. Faktur / SPK</td>
-            <td>: {{ $penjualan?->no_faktur ?? '-' }} / {{ $penjualan?->no_spk ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td class="k">Tanggal Bayar</td>
+            <td style="width: 42%;">: <strong>{{ $pembayaran->no_kwitansi }}</strong></td>
+            <td class="k2">Tanggal Bayar</td>
             <td>: {{ $tglBayar }}</td>
+        </tr>
+        <tr>
+            <td class="k">No. Faktur</td>
+            <td>: {{ $penjualan?->no_faktur ?? '-' }}</td>
+            <td class="k2">Metode Bayar</td>
+            <td>: <strong>{{ $pembayaran->metode_pembayaran }}</strong></td>
+        </tr>
+        <tr>
+            <td class="k">No. SPK</td>
+            <td>: {{ $penjualan?->no_spk ?? '-' }}</td>
+            <td class="k2">Status</td>
+            <td>: <span class="badge-lunas">LUNAS</span></td>
         </tr>
     </table>
 
-    <div class="box">
-        <div class="box-title">Informasi Pembeli & Unit</div>
-        <table class="kv">
-            <tr>
-                <td class="k">Telah Terima Dari</td>
-                <td>: <strong>{{ $pembeli?->konsumen_name ?? '-' }}</strong> (NIK: {{ $pembeli?->nik ?? '-' }})</td>
-            </tr>
-            <tr>
-                <td class="k">Unit Sepeda Motor</td>
-                <td>: {{ $namaMotor }} ({{ $motor?->color_description ?? '-' }}, {{ $unit?->tahun_produksi ?? '-' }})</td>
-            </tr>
-            <tr>
-                <td class="k">No. Rangka / Mesin</td>
-                <td>: {{ $unit?->nomor_rangka ?? '-' }} / {{ $unit?->nomor_mesin ?? '-' }}</td>
-            </tr>
-            <tr>
-                <td class="k">Metode Pembayaran</td>
-                <td>: <strong>{{ $pembayaran->metode_pembayaran }}</strong></td>
-            </tr>
-            @if ($pembayaran->catatan)
-            <tr>
-                <td class="k">Catatan</td>
-                <td>: {{ $pembayaran->catatan }}</td>
-            </tr>
-            @endif
-        </table>
-    </div>
+    <div class="section-head">Informasi Pembeli &amp; Unit</div>
+    <table class="kv">
+        <tr>
+            <td class="k">Telah Terima Dari</td>
+            <td>: <strong>{{ $pembeli?->konsumen_name ?? '-' }}</strong> (NIK: {{ $pembeli?->nik ?? '-' }})</td>
+        </tr>
+        <tr>
+            <td class="k">Unit Sepeda Motor</td>
+            <td>: {{ $namaMotor }} ({{ $motor?->color_description ?? '-' }}, Tahun {{ $unit?->tahun_produksi ?? '-' }})</td>
+        </tr>
+        <tr>
+            <td class="k">No. Rangka / Mesin</td>
+            <td>: {{ $unit?->nomor_rangka ?? '-' }} / {{ $unit?->nomor_mesin ?? '-' }}</td>
+        </tr>
+        @if ($pembayaran->catatan)
+        <tr>
+            <td class="k">Catatan</td>
+            <td>: {{ $pembayaran->catatan }}</td>
+        </tr>
+        @endif
+    </table>
 
     <table class="items">
         <thead>
             <tr>
                 <th style="width: 36px;">No</th>
                 <th>Keterangan Pembayaran</th>
-                <th style="width: 150px;">Nominal</th>
+                <th style="width: 120px;">Nominal</th>
             </tr>
         </thead>
         <tbody>
             <tr>
                 <td class="tc">1</td>
                 <td>
-                    Pelunasan Pembelian Tunai 1 Unit {{ $namaMotor }}<br>
-                    <span style="font-size: 9.5px;">BBN {{ $penjualan?->jenis_bbn ?? '-' }} &middot; Faktur {{ $penjualan?->no_faktur ?? '-' }}</span>
+                    <strong>Pelunasan Pembelian Tunai 1 Unit {{ $namaMotor }}</strong><br>
+                    <span style="font-size: 9px; color: #333333;">BBN {{ $penjualan?->jenis_bbn ?? '-' }} &middot; Faktur {{ $penjualan?->no_faktur ?? '-' }}</span>
                 </td>
                 <td class="tr">Rp {{ number_format((float) $pembayaran->total_tagihan, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
 
-    <table class="totals" style="margin-top: -1px;">
+    <table class="summary" style="margin-top: -1px;">
         <tr>
+            <td class="terbilang-cell" rowspan="3">
+                <strong>Terbilang:</strong><br>
+                <em>{{ $terbilangText }}</em>
+            </td>
             <td class="lbl">Total Tagihan</td>
-            <td class="tr">Rp {{ number_format((float) $pembayaran->total_tagihan, 0, ',', '.') }}</td>
+            <td class="val">Rp {{ number_format((float) $pembayaran->total_tagihan, 0, ',', '.') }}</td>
         </tr>
         <tr class="grand">
             <td class="lbl">Jumlah Dibayar ({{ $pembayaran->metode_pembayaran }})</td>
-            <td class="tr">Rp {{ number_format((float) $pembayaran->jumlah_bayar, 0, ',', '.') }}</td>
+            <td class="val">Rp {{ number_format((float) $pembayaran->jumlah_bayar, 0, ',', '.') }}</td>
         </tr>
         <tr>
             <td class="lbl">Kembalian</td>
-            <td class="tr">Rp {{ number_format((float) $pembayaran->kembalian, 0, ',', '.') }}</td>
+            <td class="val">Rp {{ number_format((float) $pembayaran->kembalian, 0, ',', '.') }}</td>
         </tr>
     </table>
 

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,10 +21,6 @@ class Penjualan extends Model
     public const METODE_TRANSFER = 'TRANSFER';
 
     protected $table = 'penjualans';
-
-    protected $appends = [
-        'stnk_data',
-    ];
 
     protected $fillable = [
         'no_spk',
@@ -122,58 +117,5 @@ class Penjualan extends Model
     public function pembayaran(): HasOne
     {
         return $this->hasOne(Pembayaran::class, 'fk_penjualan');
-    }
-
-    protected function stnkData(): Attribute
-    {
-        return Attribute::get(function (): ?array {
-            if (! $this->stnk_sama_dengan_ktp) {
-                $stnk = $this->relationLoaded('konsumenStnk')
-                    ? $this->getRelation('konsumenStnk')
-                    : $this->konsumenStnk()->first();
-
-                if ($stnk) {
-                    return [
-                        'sama_dengan_ktp'   => false,
-                        'konsumen_stnk_id'  => $stnk->id,
-                        'nik'               => $stnk->nik,
-                        'nama'              => $stnk->nama,
-                        'alamat'            => $stnk->alamat,
-                        'rt'                => $stnk->rt,
-                        'rw'                => $stnk->rw,
-                        'fk_kelurahan'      => $stnk->fk_kelurahan,
-                        'fk_kecamatan'      => $stnk->fk_kecamatan,
-                        'fk_kabupaten_kota' => $stnk->fk_kabupaten_kota,
-                        'fk_provinsi'       => $stnk->fk_provinsi,
-                        'phone'             => $stnk->phone,
-                        'hubungan'          => $stnk->relation,
-                    ];
-                }
-            }
-
-            $pembeli = $this->relationLoaded('pembeli')
-                ? $this->getRelation('pembeli')
-                : $this->pembeli()->first();
-
-            if (! $pembeli) {
-                return null;
-            }
-
-            return [
-                'sama_dengan_ktp'   => true,
-                'konsumen_stnk_id'  => null,
-                'nik'               => $pembeli->nik,
-                'nama'              => $pembeli->konsumen_name,
-                'alamat'            => $pembeli->ktp_address,
-                'rt'                => $pembeli->rt,
-                'rw'                => $pembeli->rw,
-                'fk_kelurahan'      => $pembeli->fk_kelurahan,
-                'fk_kecamatan'      => $pembeli->fk_kecamatan,
-                'fk_kabupaten_kota' => $pembeli->fk_kabupaten_kota,
-                'fk_provinsi'       => $pembeli->fk_provinsi,
-                'phone'             => $pembeli->phone,
-                'hubungan'          => 'Diri Sendiri',
-            ];
-        });
     }
 }

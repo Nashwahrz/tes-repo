@@ -68,14 +68,14 @@
 </head>
 <body>
     @php
-        $stnk      = $penjualan->stnk_data ?? [];
+        $stnk      = $penjualan->konsumenStnk;
         $pembeli   = $penjualan->pembeli;
         $unit      = $penjualan->motorUnit;
         $motor     = $unit?->motor;
         $dealer    = $penjualan->dealer;
         $namaMotor = $motor?->market_name ?? $motor?->type_description ?? '-';
         $tglFaktur = ($penjualan->tanggal_faktur ?? now())->copy()->locale('id')->translatedFormat('d F Y');
-        $stnkSama  = (bool) ($stnk['sama_dengan_ktp'] ?? true);
+        $stnkSama  = (bool) $penjualan->stnk_sama_dengan_ktp;
 
         $logoPath   = public_path('images/logo.png');
         $logoBase64 = is_file($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : null;
@@ -139,10 +139,10 @@
             <td class="col" style="padding-right: 0;">
                 <div class="head">Data STNK / BPKB</div>
                 <table class="kv">
-                    <tr><td class="k">Atas Nama</td><td>: {{ $stnk['nama'] ?? '-' }}</td></tr>
-                    <tr><td class="k">NIK</td><td>: {{ $stnk['nik'] ?? '-' }}</td></tr>
-                    <tr><td class="k">Alamat</td><td>: {{ $stnk['alamat'] ?? '-' }}, RT {{ $stnk['rt'] ?? '-' }}/RW {{ $stnk['rw'] ?? '-' }}</td></tr>
-                    <tr><td class="k">Hubungan</td><td>: {{ $stnkSama ? 'Diri sendiri (sesuai KTP)' : ($stnk['hubungan'] ?? '-') }}</td></tr>
+                    <tr><td class="k">Atas Nama</td><td>: {{ $stnk?->nama ?? $pembeli?->konsumen_name ?? '-' }}</td></tr>
+                    <tr><td class="k">NIK</td><td>: {{ $stnk?->nik ?? $pembeli?->nik ?? '-' }}</td></tr>
+                    <tr><td class="k">Alamat</td><td>: {{ $stnk?->alamat ?? $pembeli?->ktp_address ?? '-' }}, RT {{ $stnk?->rt ?? $pembeli?->rt ?? '-' }}/RW {{ $stnk?->rw ?? $pembeli?->rw ?? '-' }}</td></tr>
+                    <tr><td class="k">Hubungan</td><td>: {{ $stnkSama ? 'Diri sendiri (sesuai KTP)' : ($stnk?->relation ?? '-') }}</td></tr>
                 </table>
             </td>
         </tr>
