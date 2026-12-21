@@ -138,6 +138,23 @@ class PermissionSeeder extends Seeder
             'kwitansi.generate',
             'laporan-penjualan.lihat',
             'laporan-penjualan.export',
+            'dashboard.total-transaksi-penjualan',
+            'dashboard.total-omzet',
+            'dashboard.total-dealer',
+            'dashboard.total-akun',
+            'dashboard.total-konsumen',
+            'dashboard.diskon',
+            'dashboard.total-distribusi-unit',
+            'dashboard.total-kwitansi',
+            'dashboard.total-status-penjualan',
+            'dashboard.tren-penjualan',
+            'dashboard.perbandingan-dealer',
+            'dashboard.top-motor',
+            'dashboard.breakdown-pembayaran',
+            'dashboard.stok-motor',
+            'dashboard.perubahan-harga',
+            'dashboard.stok-menipis',
+            'dashboard.faktur-menunggu-pembayaran',
             
         ];
         $rows = array_map(fn ($nama) => [

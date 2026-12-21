@@ -24149,6 +24149,564 @@
                     }
                 }
             }
+        },
+        "/dashboard/total-transaksi-penjualan": {
+            "get": {
+                "operationId": "dashboard.totalTransaksiPenjualan",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total transaksi penjualan (total harga OTR & jumlah)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fk_motor_unit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-omzet": {
+            "get": {
+                "operationId": "dashboard.totalOmzet",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total omzet non-batal (harga kosong, BBN hitam, BBN merah, total semua)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-dealer": {
+            "get": {
+                "operationId": "dashboard.totalDealer",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total dealer",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-akun": {
+            "get": {
+                "operationId": "dashboard.totalAkun",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total akun aktif, pending, nonaktif, ditolak",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-konsumen": {
+            "get": {
+                "operationId": "dashboard.totalKonsumen",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total konsumen menunggu, diterima, ditolak, revisi",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/diskon": {
+            "get": {
+                "operationId": "dashboard.diskon",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total & rata-rata diskon yang diberikan",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-distribusi-unit": {
+            "get": {
+                "operationId": "dashboard.totalDistribusiUnit",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total distribusi unit (SUDAH_SAMPAI, IN_TRANSIT, MENUNGGU_RETUR, RETUR)",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-kwitansi": {
+            "get": {
+                "operationId": "dashboard.totalKwitansi",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total nomor kwitansi (tersedia, terpakai, total)",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/total-status-penjualan": {
+            "get": {
+                "operationId": "dashboard.totalStatusPenjualan",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Total penjualan per status (menunggu verifikasi, direvisi, disetujui, take unit, selesai, dibatalkan)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/tren-penjualan": {
+            "get": {
+                "operationId": "dashboard.trenPenjualan",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Tren penjualan harian / bulanan (jumlah unit & omzet)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "periode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "harian",
+                                "bulanan"
+                            ],
+                            "default": "harian"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/perbandingan-dealer": {
+            "get": {
+                "operationId": "dashboard.perbandinganDealer",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Perbandingan penjualan per dealer (lintas dealer)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/top-motor": {
+            "get": {
+                "operationId": "dashboard.topMotor",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Top 5 model motor terlaris (market_name)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 5
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/breakdown-pembayaran": {
+            "get": {
+                "operationId": "dashboard.breakdownPembayaran",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Breakdown metode pembayaran CASH vs TRANSFER (jumlah & nominal)",
+                "parameters": [
+                    {
+                        "name": "tanggal_dari",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "tanggal_sampai",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/stok-motor": {
+            "get": {
+                "operationId": "dashboard.stokMotor",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Ringkasan stok motor (tersedia, dalam proses, dalam perjalanan, rusak, gudang, terjual bulan berjalan)",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/perubahan-harga": {
+            "get": {
+                "operationId": "dashboard.perubahanHarga",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Jumlah pengajuan perubahan harga berstatus PENDING",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/stok-menipis": {
+            "get": {
+                "operationId": "dashboard.stokMenipis",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Peringatan stok menipis / kosong per tipe & warna di cabang",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "batas",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/dashboard/faktur-menunggu-pembayaran": {
+            "get": {
+                "operationId": "dashboard.fakturMenungguPembayaran",
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Daftar faktur berstatus MENUNGGU_PEMBAYARAN",
+                "parameters": [
+                    {
+                        "name": "fk_dealer",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
         }
     },
     "components": {
