@@ -101,10 +101,10 @@ class Konsumen extends Model
                     'alamat'            => $this->ktp_address,
                     'rt'                => $this->rt,
                     'rw'                => $this->rw,
-                    'fk_kelurahan'      => $this->fk_kelurahan,
-                    'fk_kecamatan'      => $this->fk_kecamatan,
-                    'fk_kabupaten_kota' => $this->fk_kabupaten_kota,
-                    'fk_provinsi'       => $this->fk_provinsi,
+                    'fk_kelurahan'      => $this->fk_kelurahan ? ($this->kelurahan?->kelurahan_name ?? $this->fk_kelurahan) : null,
+                    'fk_kecamatan'      => $this->fk_kecamatan ? ($this->kecamatan?->kecamatan_name ?? $this->fk_kecamatan) : null,
+                    'fk_kabupaten_kota' => $this->fk_kabupaten_kota ? ($this->kabupatenKota?->kabupaten_kota_name ?? $this->fk_kabupaten_kota) : null,
+                    'fk_provinsi'       => $this->fk_provinsi ? ($this->provinsi?->provinsi_name ?? $this->fk_provinsi) : null,
                     'phone'             => $this->phone,
                     'hubungan'          => 'Diri Sendiri',
                 ];
@@ -118,10 +118,10 @@ class Konsumen extends Model
                 'alamat'            => $stnk->alamat,
                 'rt'                => $stnk->rt,
                 'rw'                => $stnk->rw,
-                'fk_kelurahan'      => $stnk->fk_kelurahan,
-                'fk_kecamatan'      => $stnk->fk_kecamatan,
-                'fk_kabupaten_kota' => $stnk->fk_kabupaten_kota,
-                'fk_provinsi'       => $stnk->fk_provinsi,
+                'fk_kelurahan'      => $stnk->fk_kelurahan ? ($stnk->kelurahan?->kelurahan_name ?? $stnk->fk_kelurahan) : null,
+                'fk_kecamatan'      => $stnk->fk_kecamatan ? ($stnk->kecamatan?->kecamatan_name ?? $stnk->fk_kecamatan) : null,
+                'fk_kabupaten_kota' => $stnk->fk_kabupaten_kota ? ($stnk->kabupatenKota?->kabupaten_kota_name ?? $stnk->fk_kabupaten_kota) : null,
+                'fk_provinsi'       => $stnk->fk_provinsi ? ($stnk->provinsi?->provinsi_name ?? $stnk->fk_provinsi) : null,
                 'phone'             => $stnk->phone,
                 'hubungan'          => $stnk->relation,
             ];
@@ -212,5 +212,30 @@ class Konsumen extends Model
     public function activeStnk()
     {
         return $this->hasOne(KonsumenStnk::class, 'fk_konsumen')->where('is_active', true)->latest('id');
+    }
+
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        $array['fk_temp_lahir']     = $this->fk_temp_lahir ? ($this->tempatLahir?->kabupaten_kota_name ?? $this->fk_temp_lahir) : null;
+        $array['fk_kelurahan']      = $this->fk_kelurahan ? ($this->kelurahan?->kelurahan_name ?? $this->fk_kelurahan) : null;
+        $array['fk_kecamatan']      = $this->fk_kecamatan ? ($this->kecamatan?->kecamatan_name ?? $this->fk_kecamatan) : null;
+        $array['fk_kabupaten_kota'] = $this->fk_kabupaten_kota ? ($this->kabupatenKota?->kabupaten_kota_name ?? $this->fk_kabupaten_kota) : null;
+        $array['fk_provinsi']       = $this->fk_provinsi ? ($this->provinsi?->provinsi_name ?? $this->fk_provinsi) : null;
+        $array['fk_pekerjaan']      = $this->fk_pekerjaan ? ($this->pekerjaan?->pekerjaan_name ?? $this->fk_pekerjaan) : null;
+        $array['fk_agama']          = $this->fk_agama ? ($this->agama?->agama_name ?? $this->fk_agama) : null;
+
+        unset(
+            $array['tempat_lahir'],
+            $array['kelurahan'],
+            $array['kecamatan'],
+            $array['kabupaten_kota'],
+            $array['provinsi'],
+            $array['pekerjaan'],
+            $array['agama']
+        );
+
+        return $array;
     }
 }
