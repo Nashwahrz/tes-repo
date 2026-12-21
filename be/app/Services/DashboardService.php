@@ -257,18 +257,57 @@ class DashboardService
             ->selectRaw('COALESCE(SUM(total_bayar), 0) as total_omzet')
             ->groupBy(DB::raw("TO_CHAR(tanggal_penjualan, '{$format}')"))
             ->orderBy('periode')
+            ->get();
+
+        $topMotorQuery = Penjualan::query()
+            ->join('motor_units as u', 'u.id', '=', 'penjualans.fk_motor_unit')
+            ->join('master.motors as m', 'm.item_code', '=', 'u.item_code')
+            ->where('penjualans.status', '!=', Penjualan::STATUS_DIBATALKAN);
+
+        $dealerId = $this->resolvedDealerFilter($filters, $user);
+        if ($dealerId !== null) {
+            $topMotorQuery->where('penjualans.fk_dealer', $dealerId);
+        } elseif (! $this->isCrossDealerRole($user)) {
+            $topMotorQuery->whereRaw('1 = 0');
+        }
+
+        if (! empty($filters['tanggal_dari'])) {
+            $topMotorQuery->whereDate('penjualans.tanggal_penjualan', '>=', $filters['tanggal_dari']);
+        }
+        if (! empty($filters['tanggal_sampai'])) {
+            $topMotorQuery->whereDate('penjualans.tanggal_penjualan', '<=', $filters['tanggal_sampai']);
+        }
+
+        $topMotorPerPeriode = $topMotorQuery
+            ->selectRaw("TO_CHAR(penjualans.tanggal_penjualan, '{$format}') as periode")
+            ->addSelect('m.market_name', DB::raw('COUNT(penjualans.id) as jumlah_terjual'))
+            ->groupBy(DB::raw("TO_CHAR(penjualans.tanggal_penjualan, '{$format}')"), 'm.market_name')
+            ->orderBy('periode')
+            ->orderByDesc('jumlah_terjual')
+            ->orderBy('m.market_name')
             ->get()
+            ->groupBy('periode')
+            ->map(function ($group) {
+                $top = $group->first();
+                return [
+                    'market_name'    => $top->market_name,
+                    'jumlah_terjual' => (int) $top->jumlah_terjual,
+                ];
+            });
+
+        $data = $rows
             ->map(fn ($r) => [
-                'periode'     => $r->periode,
-                'jumlah_unit' => (int) $r->jumlah_unit,
-                'total_omzet' => round((float) $r->total_omzet, 2),
+                'periode'        => $r->periode,
+                'jumlah_unit'    => (int) $r->jumlah_unit,
+                'total_omzet'    => round((float) $r->total_omzet, 2),
+                'motor_terlaris' => $topMotorPerPeriode[$r->periode] ?? null,
             ])
             ->values()
             ->all();
 
         return [
             'periode' => $periode === 'bulanan' ? 'bulanan' : 'harian',
-            'data'    => $rows,
+            'data'    => $data,
         ];
     }
 
