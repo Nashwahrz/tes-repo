@@ -247,66 +247,114 @@ class DashboardService
 
     public function trenPenjualan(array $filters, User $user): array
     {
-        $periode = strtolower(trim((string) ($filters['periode'] ?? 'harian')));
-        $format  = $periode === 'bulanan' ? 'YYYY-MM' : 'YYYY-MM-DD';
+        $periode    = strtolower(trim((string) ($filters['periode'] ?? 'harian')));
+        $format     = $periode === 'bulanan' ? 'YYYY-MM' : 'YYYY-MM-DD';
+        $marketName = ! empty($filters['market_name']) ? trim((string) $filters['market_name']) : null;
+        $itemCode   = ! empty($filters['item_code']) ? strtoupper(trim((string) $filters['item_code'])) : null;
+        $warna      = ! empty($filters['warna'])
+            ? trim((string) $filters['warna'])
+            : (! empty($filters['color_code']) ? trim((string) $filters['color_code']) : null);
 
-        $rows = $this->basePenjualanQuery($filters, $user)
-            ->where('status', '!=', Penjualan::STATUS_DIBATALKAN)
-            ->selectRaw("TO_CHAR(tanggal_penjualan, '{$format}') as periode")
-            ->selectRaw('COUNT(*) as jumlah_unit')
-            ->selectRaw('COALESCE(SUM(total_bayar), 0) as total_omzet')
-            ->groupBy(DB::raw("TO_CHAR(tanggal_penjualan, '{$format}')"))
-            ->orderBy('periode')
-            ->get();
-
-        $topMotorQuery = Penjualan::query()
+        $detailQuery = Penjualan::query()
             ->join('motor_units as u', 'u.id', '=', 'penjualans.fk_motor_unit')
             ->join('master.motors as m', 'm.item_code', '=', 'u.item_code')
             ->where('penjualans.status', '!=', Penjualan::STATUS_DIBATALKAN);
 
         $dealerId = $this->resolvedDealerFilter($filters, $user);
         if ($dealerId !== null) {
-            $topMotorQuery->where('penjualans.fk_dealer', $dealerId);
+            $detailQuery->where('penjualans.fk_dealer', $dealerId);
         } elseif (! $this->isCrossDealerRole($user)) {
-            $topMotorQuery->whereRaw('1 = 0');
+            $detailQuery->whereRaw('1 = 0');
         }
 
         if (! empty($filters['tanggal_dari'])) {
-            $topMotorQuery->whereDate('penjualans.tanggal_penjualan', '>=', $filters['tanggal_dari']);
+            $detailQuery->whereDate('penjualans.tanggal_penjualan', '>=', $filters['tanggal_dari']);
         }
         if (! empty($filters['tanggal_sampai'])) {
-            $topMotorQuery->whereDate('penjualans.tanggal_penjualan', '<=', $filters['tanggal_sampai']);
+            $detailQuery->whereDate('penjualans.tanggal_penjualan', '<=', $filters['tanggal_sampai']);
+        }
+        if ($marketName !== null) {
+            $detailQuery->whereRaw('LOWER(m.market_name) = LOWER(?)', [$marketName]);
+        }
+        if ($itemCode !== null) {
+            $detailQuery->where('m.item_code', $itemCode);
+        }
+        if ($warna !== null) {
+            $detailQuery->where(function ($q) use ($warna) {
+                $q->where('m.color_code', 'ILIKE', $warna)
+                    ->orWhere('m.color_description', 'ILIKE', "%{$warna}%");
+            });
         }
 
-        $topMotorPerPeriode = $topMotorQuery
+        $groupedByPeriode = (clone $detailQuery)
             ->selectRaw("TO_CHAR(penjualans.tanggal_penjualan, '{$format}') as periode")
-            ->addSelect('m.market_name', DB::raw('COUNT(penjualans.id) as jumlah_terjual'))
-            ->groupBy(DB::raw("TO_CHAR(penjualans.tanggal_penjualan, '{$format}')"), 'm.market_name')
+            ->addSelect(
+                'm.market_name',
+                'm.color_code',
+                'm.color_description',
+                DB::raw('COUNT(penjualans.id) as jumlah_terjual'),
+                DB::raw('COALESCE(SUM(penjualans.total_bayar), 0) as total_omzet')
+            )
+            ->groupBy(
+                DB::raw("TO_CHAR(penjualans.tanggal_penjualan, '{$format}')"),
+                'm.market_name',
+                'm.color_code',
+                'm.color_description'
+            )
             ->orderBy('periode')
-            ->orderByDesc('jumlah_terjual')
             ->orderBy('m.market_name')
+            ->orderByDesc('jumlah_terjual')
+            ->orderBy('m.color_description')
             ->get()
-            ->groupBy('periode')
-            ->map(function ($group) {
-                $top = $group->first();
-                return [
-                    'market_name'    => $top->market_name,
-                    'jumlah_terjual' => (int) $top->jumlah_terjual,
-                ];
-            });
+            ->groupBy('periode');
 
-        $data = $rows
-            ->map(fn ($r) => [
-                'periode'        => $r->periode,
-                'jumlah_unit'    => (int) $r->jumlah_unit,
-                'total_omzet'    => round((float) $r->total_omzet, 2),
-                'motor_terlaris' => $topMotorPerPeriode[$r->periode] ?? null,
-            ])
+        $data = $groupedByPeriode
+            ->map(function ($group, $key) {
+                $motorRows = $group
+                    ->groupBy('market_name')
+                    ->map(function ($motorGroup, $motorName) {
+                        $warnaRows = $motorGroup
+                            ->sortByDesc('jumlah_terjual')
+                            ->map(fn ($w) => [
+                                'color_code'        => $w->color_code,
+                                'color_description' => $w->color_description,
+                                'jumlah_terjual'    => (int) $w->jumlah_terjual,
+                                'total_omzet'       => round((float) $w->total_omzet, 2),
+                            ])
+                            ->values()
+                            ->all();
+
+                        return [
+                            'market_name'    => (string) $motorName,
+                            'jumlah_terjual' => (int) $motorGroup->sum('jumlah_terjual'),
+                            'total_omzet'    => round((float) $motorGroup->sum('total_omzet'), 2),
+                            'warna'          => $warnaRows,
+                        ];
+                    })
+                    ->sortByDesc('jumlah_terjual')
+                    ->values()
+                    ->all();
+
+                return [
+                    'periode'       => (string) $key,
+                    'total_terjual' => (int) $group->sum('jumlah_terjual'),
+                    'total_omzet'   => round((float) $group->sum('total_omzet'), 2),
+                    'motor'         => $motorRows,
+                ];
+            })
             ->values()
             ->all();
 
         return [
             'periode' => $periode === 'bulanan' ? 'bulanan' : 'harian',
+            'filter'  => [
+                'market_name'    => $marketName,
+                'item_code'      => $itemCode,
+                'warna'          => $warna,
+                'tanggal_dari'   => $filters['tanggal_dari'] ?? null,
+                'tanggal_sampai' => $filters['tanggal_sampai'] ?? null,
+                'fk_dealer'      => $dealerId,
+            ],
             'data'    => $data,
         ];
     }
@@ -370,7 +418,7 @@ class DashboardService
             $query->whereDate('penjualans.tanggal_penjualan', '<=', $filters['tanggal_sampai']);
         }
 
-        return $query
+        $topRows = (clone $query)
             ->select(
                 'm.market_name',
                 DB::raw('COUNT(penjualans.id) as jumlah_terjual'),
@@ -379,11 +427,41 @@ class DashboardService
             ->groupBy('m.market_name')
             ->orderByDesc('jumlah_terjual')
             ->limit($limit)
-            ->get()
+            ->get();
+
+        $marketNames = $topRows->pluck('market_name')->all();
+
+        $warnaByMarket = empty($marketNames)
+            ? collect()
+            : (clone $query)
+                ->whereIn('m.market_name', $marketNames)
+                ->select(
+                    'm.market_name',
+                    'm.item_code',
+                    'm.color_code',
+                    'm.color_description',
+                    DB::raw('COUNT(penjualans.id) as jumlah_terjual'),
+                    DB::raw('COALESCE(SUM(penjualans.total_bayar), 0) as total_omzet')
+                )
+                ->groupBy('m.market_name', 'm.item_code', 'm.color_code', 'm.color_description')
+                ->orderByDesc('jumlah_terjual')
+                ->orderBy('m.color_description')
+                ->get()
+                ->groupBy('market_name')
+                ->map(fn ($group) => $group->map(fn ($w) => [
+                    'item_code'         => $w->item_code,
+                    'color_code'        => $w->color_code,
+                    'color_description' => $w->color_description,
+                    'jumlah_terjual'    => (int) $w->jumlah_terjual,
+                    'total_omzet'       => round((float) $w->total_omzet, 2),
+                ])->values()->all());
+
+        return $topRows
             ->map(fn ($r) => [
                 'market_name'    => $r->market_name,
                 'jumlah_terjual' => (int) $r->jumlah_terjual,
                 'total_omzet'    => round((float) $r->total_omzet, 2),
+                'warna'          => $warnaByMarket[$r->market_name] ?? [],
             ])
             ->values()
             ->all();

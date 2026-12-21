@@ -24432,7 +24432,7 @@
                 "tags": [
                     "Dashboard"
                 ],
-                "summary": "Tren penjualan harian / bulanan (jumlah unit & omzet)",
+                "summary": "Tren penjualan harian / bulanan dengan breakdown warna & filter motor/warna",
                 "parameters": [
                     {
                         "name": "tanggal_dari",
@@ -24467,6 +24467,30 @@
                                 "bulanan"
                             ],
                             "default": "harian"
+                        }
+                    },
+                    {
+                        "name": "market_name",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "example": "BEAT SPORTY CBS"
+                        }
+                    },
+                    {
+                        "name": "item_code",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "example": "MJ2-BK"
+                        }
+                    },
+                    {
+                        "name": "warna",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "example": "BLACK"
                         }
                     }
                 ],
