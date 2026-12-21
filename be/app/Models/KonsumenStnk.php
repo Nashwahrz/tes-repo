@@ -56,4 +56,18 @@ class KonsumenStnk extends Model
     {
         return $this->belongsTo(Provinsi::class, 'fk_provinsi', 'provinsi_code');
     }
+
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        $array['fk_kelurahan']      = $this->fk_kelurahan ? ($this->kelurahan?->kelurahan_name ?? $this->fk_kelurahan) : null;
+        $array['fk_kecamatan']      = $this->fk_kecamatan ? ($this->kecamatan?->kecamatan_name ?? $this->fk_kecamatan) : null;
+        $array['fk_kabupaten_kota'] = $this->fk_kabupaten_kota ? ($this->kabupatenKota?->kabupaten_kota_name ?? $this->fk_kabupaten_kota) : null;
+        $array['fk_provinsi']       = $this->fk_provinsi ? ($this->provinsi?->provinsi_name ?? $this->fk_provinsi) : null;
+
+        unset($array['kelurahan'], $array['kecamatan'], $array['kabupaten_kota'], $array['provinsi']);
+
+        return $array;
+    }
 }

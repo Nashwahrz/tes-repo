@@ -140,7 +140,7 @@ class PembayaranService
             'harga_otr'      => $penjualan->harga_otr,
             'diskon'         => $penjualan->diskon,
             'total_tagihan'  => $penjualan->total_bayar,
-            'dealer'         => $penjualan->dealer,
+            'dealer'               => $penjualan->dealer,
             'pembeli'              => $penjualan->pembeli,
             'stnk_sama_dengan_ktp' => $penjualan->stnk_sama_dengan_ktp,
             'konsumen_stnk'        => $penjualan->konsumenStnk,

@@ -48,6 +48,9 @@ use Illuminate\Support\Facades\Route;
     Route::get('/konsumens/{id}/foto-ktp', [KonsumenController::class, 'fotoKtp'])
             ->name('konsumens.foto-ktp')
             ->middleware('signed:relative');
+    Route::get('/motor-units/distributions/{batchCode}/download', [MotorUnitController::class, 'distributionPdf'])
+            ->name('motor-units.distributions.download')
+            ->middleware('signed:relative');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);

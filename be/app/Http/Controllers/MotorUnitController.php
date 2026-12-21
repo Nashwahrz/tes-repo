@@ -376,15 +376,15 @@ class MotorUnitController extends Controller
         $emailError = null;
 
         try {
-            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
-                'batchCode'      => $result['batch_code'] ?? null,
-                'dealerName'     => $dealerName,
-                'processedAt'    => $processedAt,
-                'totalUnits'     => (int) ($result['count'] ?? count($units)),
-                'catatan'        => $catatan,
-                'units'          => $units,
-                'groupedSummary' => $groupedSummary,
-            ])->setPaper('a4', 'landscape')->output();
+            $pdfContent = $this->generateDistributionPdf(
+                batchCode: $result['batch_code'] ?? null,
+                dealerName: $dealerName,
+                processedAt: $processedAt,
+                totalUnits: (int) ($result['count'] ?? count($units)),
+                catatan: $catatan,
+                units: $units,
+                groupedSummary: $groupedSummary,
+            );
 
             $recipients = \App\Models\MotorImportEmailSetting::query()
                 ->active()
@@ -552,15 +552,15 @@ class MotorUnitController extends Controller
             $processedAt   = $firstMovement->created_at?->format('d/m/Y H:i:s') ?? now()->format('d/m/Y H:i:s');
             $catatan       = $firstMovement->catatan;
 
-            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
-                'batchCode'      => $batchCode,
-                'dealerName'     => $dealerName,
-                'processedAt'    => $processedAt,
-                'totalUnits'     => $units->count(),
-                'catatan'        => $catatan,
-                'units'          => $units->all(),
-                'groupedSummary' => $this->buildGroupedSummary($units),
-            ])->setPaper('a4', 'landscape')->output();
+            $pdfContent = $this->generateDistributionPdf(
+                batchCode: $batchCode,
+                dealerName: $dealerName,
+                processedAt: $processedAt,
+                totalUnits: $units->count(),
+                catatan: $catatan,
+                units: $units->all(),
+                groupedSummary: $this->buildGroupedSummary($units),
+            );
 
             $safeBatch = preg_replace('/[^A-Za-z0-9._-]/', '_', $batchCode);
             $fileName  = "Laporan_Distribusi_{$safeBatch}.pdf";
@@ -967,5 +967,94 @@ class MotorUnitController extends Controller
             ]);
             return $this->response->serverError();
         }
+    }
+
+    private function generateDistributionPdf(
+        ?string $batchCode,
+        string $dealerName,
+        string $processedAt,
+        int $totalUnits,
+        ?string $catatan,
+        iterable $units,
+        array $groupedSummary
+    ): string {
+        $qrCodeDataUri = $this->generateDistributionQrDataUri($batchCode, $dealerName, $processedAt, $totalUnits);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.motor_unit_import_report', [
+            'batchCode'      => $batchCode,
+            'dealerName'     => $dealerName,
+            'processedAt'    => $processedAt,
+            'totalUnits'     => $totalUnits,
+            'catatan'        => $catatan,
+            'units'          => $units,
+            'groupedSummary' => $groupedSummary,
+            'qrCodeDataUri'  => $qrCodeDataUri,
+        ])->setPaper('a4', 'landscape');
+
+        $password = $this->extractDistributionPdfPassword($batchCode);
+        if ($password !== null && $password !== '') {
+            $pdf->setEncryption($password, $password, ['print', 'copy']);
+        }
+
+        return $pdf->output();
+    }
+
+    private function generateDistributionQrDataUri(
+        ?string $batchCode,
+        string $dealerName,
+        string $processedAt,
+        int $totalUnits
+    ): ?string {
+        try {
+            if (!empty($batchCode)) {
+                $relativeSignedUrl = \Illuminate\Support\Facades\URL::signedRoute(
+                    'motor-units.distributions.download',
+                    ['batchCode' => $batchCode],
+                    null,
+                    false
+                );
+                $baseUrl = rtrim((string) (request()?->getSchemeAndHttpHost() ?: config('app.url')), '/');
+                $payload = $baseUrl . $relativeSignedUrl;
+            } else {
+                $payload = implode("\n", [
+                    "DEALER: {$dealerName}",
+                    "TOTAL: {$totalUnits} UNIT",
+                    "WAKTU: {$processedAt}",
+                ]);
+            }
+
+            $options = new \chillerlan\QRCode\QROptions([
+                'outputInterface' => \chillerlan\QRCode\Output\QRGdImagePNG::class,
+                'outputBase64'    => true,
+                'eccLevel'        => \chillerlan\QRCode\Common\EccLevel::M,
+                'scale'           => 8,
+                'addQuietzone'    => true,
+                'quietzoneSize'   => 4,
+                'bgColor'         => [255, 255, 255],
+            ]);
+
+            return (new \chillerlan\QRCode\QRCode($options))->render($payload);
+        } catch (Throwable $e) {
+            Log::warning('Gagal membuat QR code laporan distribusi: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Ambil segmen tengah dari batch code (contoh: DIST-20261210104809-UPYS -> 20261210104809).
+     */
+    private function extractDistributionPdfPassword(?string $batchCode): ?string
+    {
+        $trimmed = trim((string) $batchCode);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $parts = explode('-', $trimmed);
+        if (count($parts) >= 2 && trim($parts[1]) !== '') {
+            return trim($parts[1]);
+        }
+
+        return $trimmed;
     }
 }
