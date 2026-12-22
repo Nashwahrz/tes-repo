@@ -12457,6 +12457,20 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "status_stok",
+                        "in": "query",
+                        "description": "Filter berdasarkan ketersediaan stok: tersedia, kosong, atau semua",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "semua",
+                                "tersedia",
+                                "kosong"
+                            ],
+                            "default": "semua"
+                        }
                     }
                 ],
                 "responses": {
@@ -21638,6 +21652,20 @@
                         "in": "query",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status_stok",
+                        "in": "query",
+                        "description": "Filter berdasarkan ketersediaan stok: tersedia, kosong, atau semua",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "semua",
+                                "tersedia",
+                                "kosong"
+                            ],
+                            "default": "semua"
                         }
                     }
                 ],

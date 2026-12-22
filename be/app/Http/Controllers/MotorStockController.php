@@ -22,13 +22,14 @@ class MotorStockController extends Controller
         try {
             $request->integer('page', 1);
             $request->integer('per_page', PaginateController::DEFAULT_PER_PAGE);
-            $perPage  = $this->paginateController->getPerPage($request);
-            $search   = $request->query('search');
-            $dealerId = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
-            $itemCode = $request->query('item_code');
-            $month    = $request->query('month') ?: $request->query('bulan');
+            $perPage    = $this->paginateController->getPerPage($request);
+            $search     = $request->query('search');
+            $dealerId   = $request->query('dealer_id') ? (int) $request->query('dealer_id') : null;
+            $itemCode   = $request->query('item_code');
+            $month      = $request->query('month') ?: $request->query('bulan');
+            $statusStok = $request->query('status_stok');
 
-            $result = $this->repository->indexWithSummary($perPage, $search, $dealerId, $itemCode, $month);
+            $result = $this->repository->indexWithSummary($perPage, $search, $dealerId, $itemCode, $month, $statusStok);
 
             return response()->json([
                 'success' => true,

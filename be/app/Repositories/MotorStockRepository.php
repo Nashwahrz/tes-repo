@@ -20,9 +20,10 @@ class MotorStockRepository
         ?string $search = null,
         ?int $dealerId = null,
         ?string $itemCode = null,
-        ?string $month = null
+        ?string $month = null,
+        ?string $statusStok = null
     ): LengthAwarePaginator {
-        return $this->indexWithSummary($perPage, $search, $dealerId, $itemCode, $month)['stocks'];
+        return $this->indexWithSummary($perPage, $search, $dealerId, $itemCode, $month, $statusStok)['stocks'];
     }
 
     /**
@@ -35,7 +36,8 @@ class MotorStockRepository
         ?string $search = null,
         ?int $dealerId = null,
         ?string $itemCode = null,
-        ?string $month = null
+        ?string $month = null,
+        ?string $statusStok = null
     ): array {
         $period = $this->resolveSalesMonth($month);
 
@@ -49,6 +51,13 @@ class MotorStockRepository
 
         if ($itemCode !== null && trim($itemCode) !== '') {
             $query->where('item_code', strtoupper(trim($itemCode)));
+        }
+
+        $statusStokNormalized = strtolower(trim((string) $statusStok));
+        if ($statusStokNormalized === 'tersedia') {
+            $query->where('stok_tersedia', '>', 0);
+        } elseif ($statusStokNormalized === 'kosong') {
+            $query->where('stok_tersedia', '<=', 0);
         }
 
         if ($search !== null && trim($search) !== '') {
