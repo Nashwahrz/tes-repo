@@ -223,18 +223,53 @@ class KonsumenRepository
 
         $paginator = DB::query()
             ->fromSub($union, 'combined')
+            ->leftJoin('master.kabupaten_kotas as tl', 'tl.kabupaten_kota_code', '=', 'combined.fk_temp_lahir')
+            ->leftJoin('master.kelurahans as kel', 'kel.kelurahan_code', '=', 'combined.fk_kelurahan')
+            ->leftJoin('master.kecamatans as kec', 'kec.kecamatan_code', '=', 'combined.fk_kecamatan')
+            ->leftJoin('master.kabupaten_kotas as kab', 'kab.kabupaten_kota_code', '=', 'combined.fk_kabupaten_kota')
+            ->leftJoin('master.provinsis as prov', 'prov.provinsi_code', '=', 'combined.fk_provinsi')
+            ->leftJoin('master.agamas as agm', 'agm.agama_code', '=', 'combined.fk_agama')
+            ->leftJoin('master.pekerjaans as pkj', 'pkj.pekerjaan_code', '=', 'combined.fk_pekerjaan')
+            ->select([
+                'combined.*',
+                'tl.kabupaten_kota_name as temp_lahir_name',
+                'kel.kelurahan_name as kelurahan_name',
+                'kec.kecamatan_name as kecamatan_name',
+                'kab.kabupaten_kota_name as kabupaten_kota_name',
+                'prov.provinsi_name as provinsi_name',
+                'agm.agama_name as agama_name',
+                'pkj.pekerjaan_name as pekerjaan_name',
+            ])
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
-                    $q->where('konsumen_name', 'ILIKE', "%{$search}%")
-                      ->orWhere('nik', 'ILIKE', "%{$search}%")
-                      ->orWhere('phone', 'ILIKE', "%{$search}%")
-                      ->orWhere('status', 'ILIKE', "%{$search}%");
+                    $q->where('combined.konsumen_name', 'ILIKE', "%{$search}%")
+                      ->orWhere('combined.nik', 'ILIKE', "%{$search}%")
+                      ->orWhere('combined.phone', 'ILIKE', "%{$search}%")
+                      ->orWhere('combined.status', 'ILIKE', "%{$search}%");
                 });
             })
-            ->orderByDesc('updated_at')
+            ->orderByDesc('combined.updated_at')
             ->paginate($perPage);
 
         $paginator->getCollection()->transform(function ($item) {
+            $item->fk_temp_lahir     = $item->fk_temp_lahir ? ($item->temp_lahir_name ?? $item->fk_temp_lahir) : null;
+            $item->fk_kelurahan      = $item->fk_kelurahan ? ($item->kelurahan_name ?? $item->fk_kelurahan) : null;
+            $item->fk_kecamatan      = $item->fk_kecamatan ? ($item->kecamatan_name ?? $item->fk_kecamatan) : null;
+            $item->fk_kabupaten_kota = $item->fk_kabupaten_kota ? ($item->kabupaten_kota_name ?? $item->fk_kabupaten_kota) : null;
+            $item->fk_provinsi       = $item->fk_provinsi ? ($item->provinsi_name ?? $item->fk_provinsi) : null;
+            $item->fk_agama          = $item->fk_agama ? ($item->agama_name ?? $item->fk_agama) : null;
+            $item->fk_pekerjaan      = $item->fk_pekerjaan ? ($item->pekerjaan_name ?? $item->fk_pekerjaan) : null;
+
+            unset(
+                $item->temp_lahir_name,
+                $item->kelurahan_name,
+                $item->kecamatan_name,
+                $item->kabupaten_kota_name,
+                $item->provinsi_name,
+                $item->agama_name,
+                $item->pekerjaan_name
+            );
+
             $item->me = (object) [
                 'id'        => $item->fk_me,
                 'name'      => $item->me_name,

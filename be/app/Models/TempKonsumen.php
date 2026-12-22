@@ -151,4 +151,29 @@ class TempKonsumen extends Model
     {
         return $this->belongsTo(Pekerjaan::class, 'fk_pekerjaan', 'pekerjaan_code');
     }
+
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        $array['fk_temp_lahir']     = $this->fk_temp_lahir ? ($this->tempatLahir?->kabupaten_kota_name ?? $this->fk_temp_lahir) : null;
+        $array['fk_kelurahan']      = $this->fk_kelurahan ? ($this->kelurahan?->kelurahan_name ?? $this->fk_kelurahan) : null;
+        $array['fk_kecamatan']      = $this->fk_kecamatan ? ($this->kecamatan?->kecamatan_name ?? $this->fk_kecamatan) : null;
+        $array['fk_kabupaten_kota'] = $this->fk_kabupaten_kota ? ($this->kabupatenKota?->kabupaten_kota_name ?? $this->fk_kabupaten_kota) : null;
+        $array['fk_provinsi']       = $this->fk_provinsi ? ($this->provinsi?->provinsi_name ?? $this->fk_provinsi) : null;
+        $array['fk_pekerjaan']      = $this->fk_pekerjaan ? ($this->pekerjaan?->pekerjaan_name ?? $this->fk_pekerjaan) : null;
+        $array['fk_agama']          = $this->fk_agama ? ($this->agama?->agama_name ?? $this->fk_agama) : null;
+
+        unset(
+            $array['tempat_lahir'],
+            $array['kelurahan'],
+            $array['kecamatan'],
+            $array['kabupaten_kota'],
+            $array['provinsi'],
+            $array['pekerjaan'],
+            $array['agama']
+        );
+
+        return $array;
+    }
 }
