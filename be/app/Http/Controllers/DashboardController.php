@@ -37,9 +37,9 @@ class DashboardController extends Controller
         return $this->handle(fn () => $this->service->totalAkun($request->query(), $request->user()), 'Data total akun berhasil diambil.');
     }
 
-    public function totalKonsumen(): JsonResponse
+    public function totalKonsumen(Request $request): JsonResponse
     {
-        return $this->handle(fn () => $this->service->totalKonsumen(), 'Data total konsumen berhasil diambil.');
+        return $this->handle(fn () => $this->service->totalKonsumen($request->query(), $request->user()), 'Data total konsumen berhasil diambil.');
     }
 
     public function diskon(Request $request): JsonResponse

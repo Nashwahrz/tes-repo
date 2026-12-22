@@ -24,7 +24,7 @@ class DashboardService
     public function totalTransaksiPenjualan(array $filters, User $user): array
     {
         $query = $this->basePenjualanQuery($filters, $user)
-            ->where('status', '!=', Penjualan::STATUS_DIBATALKAN);
+            ->where('status', Penjualan::STATUS_SELESAI);
 
         if (! empty($filters['fk_motor_unit'])) {
             $query->where('fk_motor_unit', (int) $filters['fk_motor_unit']);
@@ -57,7 +57,7 @@ class DashboardService
     {
         $query = $this->basePenjualanQuery($filters, $user)
             ->with(['motorPrice:id,harga_kosong,bbn_tnkb_hitam,bbn_tnkb_merah'])
-            ->where('status', '!=', Penjualan::STATUS_DIBATALKAN);
+            ->where('status', Penjualan::STATUS_SELESAI);
 
         if (! empty($filters['item_code'])) {
             $itemCode = strtoupper(trim((string) $filters['item_code']));
@@ -135,12 +135,33 @@ class DashboardService
         ];
     }
 
-    public function totalKonsumen(): array
+    public function totalKonsumen(array $filters, User $user): array
     {
-        $menunggu = TempKonsumen::where('status', StatusKonsumen::Pending->value)->count();
-        $revisi   = TempKonsumen::where('status', StatusKonsumen::Revisi->value)->count();
-        $ditolak  = TempKonsumen::where('status', StatusKonsumen::Ditolak->value)->count();
-        $diterima = Konsumen::count();
+        $roleName = $user->relationLoaded('role')
+            ? $user->role?->role_name
+            : $user->role()->value('role_name');
+
+        $dealerId      = $this->resolvedDealerFilter($filters, $user);
+        $isCrossDealer = $this->isCrossDealerRole($user);
+
+        $tempQuery     = TempKonsumen::query();
+        $konsumenQuery = Konsumen::query();
+
+        if ($roleName === RoleEnum::Me->value) {
+            $tempQuery->where('fk_me', $user->id);
+            $konsumenQuery->whereHas('konsumenMes', fn ($q) => $q->where('fk_me', $user->id));
+        } elseif ($dealerId !== null) {
+            $tempQuery->whereHas('me', fn ($q) => $q->where('fk_dealer', $dealerId));
+            $konsumenQuery->whereHas('konsumenMes.me', fn ($q) => $q->where('fk_dealer', $dealerId));
+        } elseif (! $isCrossDealer) {
+            $tempQuery->whereRaw('1 = 0');
+            $konsumenQuery->whereRaw('1 = 0');
+        }
+
+        $menunggu = (clone $tempQuery)->where('status', StatusKonsumen::Pending->value)->count();
+        $revisi   = (clone $tempQuery)->where('status', StatusKonsumen::Revisi->value)->count();
+        $ditolak  = (clone $tempQuery)->where('status', StatusKonsumen::Ditolak->value)->count();
+        $diterima = (clone $konsumenQuery)->count();
 
         return [
             'menunggu' => $menunggu,
@@ -154,7 +175,7 @@ class DashboardService
     public function diskon(array $filters, User $user): array
     {
         $query = $this->basePenjualanQuery($filters, $user)
-            ->where('status', '!=', Penjualan::STATUS_DIBATALKAN);
+            ->where('status', Penjualan::STATUS_SELESAI);
 
         $totalTransaksi = (clone $query)->count();
         $totalDiskon    = (float) (clone $query)->sum('diskon');
