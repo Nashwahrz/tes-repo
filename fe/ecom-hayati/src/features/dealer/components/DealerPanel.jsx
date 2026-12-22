@@ -8,6 +8,7 @@ import MapView from '../../../shared/map/MapView'; // peta hanya-baca bergaya Go
 import { Spin } from '../../../shared/components/Loading';
 import IconButton from '../../../shared/components/IconButton';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
+import { googleMapsUrl } from '../../../shared/utils/maps';
 import { getDealer, createDealer, updateDealer, deleteDealer, errorMessage } from '../../../api/authServices';
 
 // Leaflet (JS + CSS) hanya dimuat saat form dealer dibuka
@@ -262,7 +263,7 @@ function DealerPanel({ dealers: rows, onDealersChange, can, scopeNote }) {
               </div>
               <div className="dealer-detail-actions">
                 <button id="btn-dealer-copy-coord" type="button" className="dash-btn outline" onClick={copyCoord}>{copied ? 'Tersalin ✓' : 'Salin koordinat'}</button>
-                <a id="btn-dealer-open-maps" className="dash-btn solid" href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`} target="_blank" rel="noreferrer">Buka di Google Maps</a>
+                <a id="btn-dealer-open-maps" className="dash-btn solid" href={googleMapsUrl(detail.latitude, detail.longitude)} target="_blank" rel="noreferrer">Buka di Google Maps</a>
               </div>
             </>
           )}

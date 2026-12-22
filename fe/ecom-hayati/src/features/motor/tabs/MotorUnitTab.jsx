@@ -347,6 +347,15 @@ export default function MotorUnitTab({
           Motor Unit
         </h3>
         <div className="motor-head-actions">
+          <button
+            id="btn-motor-catalog-refresh"
+            type="button"
+            className="dash-btn outline sm"
+            disabled={loading}
+            onClick={() => fetchData(page, query)}
+          >
+            Refresh
+          </button>
           {can.export && viewMode === 'units' && (
             <button
               id="btn-motor-unit-export"

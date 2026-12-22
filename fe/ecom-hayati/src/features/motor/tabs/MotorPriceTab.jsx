@@ -92,6 +92,15 @@ export default function MotorPriceTab({ can = { change: true, import: true, crea
           Harga Motor
         </h3>
         <div className="motor-head-actions">
+          <button
+            id="btn-motor-catalog-refresh"
+            type="button"
+            className="dash-btn outline sm"
+            disabled={loading}
+            onClick={() => fetchPrices(page, query)}
+          >
+            Refresh
+          </button>
           {can.change && (
             <button
               id="btn-motor-price-change"

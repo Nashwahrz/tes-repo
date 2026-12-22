@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   createPenjualan,
   errorMessage,
+  getKonsumen,
+  getMotorUnit,
   getMotorUnitsPage,
+  updatePenjualan,
 } from '../../../api/authServices';
 import { useKonsumenMaster } from '../../konsumen/form/useKonsumenMaster';
 import { toForm } from '../../konsumen/form/konsumenFormConfig';
@@ -46,6 +49,28 @@ const stnkFromKonsumen = (kData) => ({
   stnk_relation: '',
 });
 
+const stnkFromEditing = (editing) => {
+  const s =
+    editing?.stnk_data ??
+    editing?.konsumen_stnk ??
+    editing?.pembeli?.stnk_data ??
+    editing?.konsumen?.stnk_data;
+  if (!s) return EMPTY_STNK;
+  return {
+    stnk_nik: s.nik ?? '',
+    stnk_name: s.nama ?? s.name ?? '',
+    stnk_address: s.alamat ?? s.address ?? '',
+    stnk_rt: s.rt ?? '',
+    stnk_rw: s.rw ?? '',
+    stnk_fk_provinsi: s.fk_provinsi ?? '',
+    stnk_fk_kabupaten_kota: s.fk_kabupaten_kota ?? '',
+    stnk_fk_kecamatan: s.fk_kecamatan ?? '',
+    stnk_fk_kelurahan: s.fk_kelurahan ?? '',
+    stnk_phone: s.phone ?? '',
+    stnk_relation: s.relation ?? s.hubungan ?? '',
+  };
+};
+
 const INITIAL_SALE = {
   fk_motor_unit: '',
   jenis_bbn: 'HITAM',
@@ -55,15 +80,60 @@ const INITIAL_SALE = {
 
 export default function KonsumenTakeSaleFlow({
   takeFrom,
+  editing = null,
   onClose,
   onSaved,
   onError,
 }) {
   const [step, setStep] = useState(1);
-  const konsumenForm = useMemo(() => toForm(takeFrom), [takeFrom]);
-  const [stnkSame, setStnkSame] = useState(true);
-  const [stnkForm, setStnkForm] = useState(EMPTY_STNK);
-  const [saleForm, setSaleForm] = useState(INITIAL_SALE);
+  const [fullKonsumen, setFullKonsumen] = useState(takeFrom);
+  const konsumenForm = useMemo(() => toForm(fullKonsumen), [fullKonsumen]);
+
+  useEffect(() => {
+    setFullKonsumen(takeFrom);
+    const konsumenId = editing?.fk_konsumen ?? takeFrom?.fk_konsumen ?? takeFrom?.id;
+    if (!konsumenId) return undefined;
+    const hasDetails = Boolean(takeFrom?.ktp_address || takeFrom?.birth_date || takeFrom?.fk_pekerjaan);
+    const hasKtpUrl = Boolean(takeFrom?.foto_ktp_url);
+    if (hasDetails && hasKtpUrl) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const detail = await getKonsumen(konsumenId);
+        if (active && detail) {
+          setFullKonsumen((prev) => ({
+            ...detail,
+            ...(prev ?? {}),
+            foto_ktp_url: prev?.foto_ktp_url ?? detail.foto_ktp_url,
+          }));
+        }
+      } catch {
+        
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [takeFrom, editing?.fk_konsumen]);
+  const [stnkSame, setStnkSame] = useState(() =>
+    editing ? Boolean(editing.stnk_sama_dengan_ktp) : true,
+  );
+  const [stnkForm, setStnkForm] = useState(() =>
+    editing && !editing.stnk_sama_dengan_ktp ? stnkFromEditing(editing) : EMPTY_STNK,
+  );
+  const [saleForm, setSaleForm] = useState(() =>
+    editing
+      ? {
+          fk_motor_unit: String(editing.fk_motor_unit ?? editing.motor_unit?.id ?? ''),
+          jenis_bbn: editing.jenis_bbn || 'HITAM',
+          diskon:
+            editing.diskon != null && Number(editing.diskon) > 0
+              ? String(Math.round(Number(editing.diskon)))
+              : '',
+          catatan: editing.catatan ?? '',
+        }
+      : INITIAL_SALE,
+  );
 
   const [units, setUnits] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(false);
@@ -113,6 +183,22 @@ export default function KonsumenTakeSaleFlow({
           );
           all = [first, ...rest].flatMap((p) => p.rows ?? []);
         }
+        const editedUnitId = editing?.motor_unit?.id ?? editing?.fk_motor_unit;
+        if (editedUnitId && !all.some((u) => String(u.id) === String(editedUnitId))) {
+          const hasPrice = Boolean(
+            editing?.motor_unit?.motor_price || (editing?.motor_unit?.bbn_options?.length ?? 0) > 0,
+          );
+          let editedUnit = editing?.motor_unit ?? null;
+          if (!hasPrice) {
+            try {
+              const detailUnit = await getMotorUnit(editedUnitId);
+              if (detailUnit) editedUnit = detailUnit;
+            } catch {
+
+            }
+          }
+          if (editedUnit) all = [editedUnit, ...all];
+        }
         if (active) setUnits(all);
       } catch (err) {
         if (active) setLocalError(errorMessage(err));
@@ -123,11 +209,15 @@ export default function KonsumenTakeSaleFlow({
     return () => {
       active = false;
     };
-  }, [step, units.length]);
+  }, [step, units.length, editing]);
 
   const selectedUnit = useMemo(
-    () => units.find((u) => String(u.id) === String(saleForm.fk_motor_unit)) ?? null,
-    [units, saleForm.fk_motor_unit],
+    () =>
+      units.find((u) => String(u.id) === String(saleForm.fk_motor_unit)) ??
+      (editing?.motor_unit && String(editing.motor_unit.id) === String(saleForm.fk_motor_unit)
+        ? editing.motor_unit
+        : null),
+    [units, saleForm.fk_motor_unit, editing],
   );
 
   const bbnOptions = useMemo(() => {
@@ -201,7 +291,7 @@ export default function KonsumenTakeSaleFlow({
 
     try {
       const payload = {
-        fk_konsumen: Number(takeFrom.id),
+        fk_konsumen: Number(editing?.fk_konsumen ?? fullKonsumen?.fk_konsumen ?? fullKonsumen?.id ?? takeFrom.id),
         fk_motor_unit: Number(saleForm.fk_motor_unit),
         jenis_bbn: saleForm.jenis_bbn,
         diskon: diskonNum,
@@ -220,8 +310,15 @@ export default function KonsumenTakeSaleFlow({
         stnk_relation: stnkSame ? '' : String(activeStnk.stnk_relation ?? '').trim(),
       };
 
-      const res = await createPenjualan(payload);
-      onSaved?.(res?.message || `Penjualan untuk ${konsumenForm.konsumen_name || takeFrom.konsumen_name} berhasil disimpan.`);
+      const res = editing
+        ? await updatePenjualan(editing.id, payload)
+        : await createPenjualan(payload);
+      onSaved?.(
+        res?.message ||
+          (editing
+            ? `Revisi penjualan ${editing.no_spk || ''} berhasil disimpan.`.trim()
+            : `Penjualan untuk ${konsumenForm.konsumen_name || takeFrom.konsumen_name} berhasil disimpan.`),
+      );
     } catch (err) {
       const msg = errorMessage(err);
       setLocalError(msg);
@@ -233,6 +330,12 @@ export default function KonsumenTakeSaleFlow({
 
   return (
     <div>
+      {editing && (
+        <div className="dash-alert warn konsumen-sale-alert" role="status">
+          <strong>Revisi Penjualan {editing.no_spk}</strong>
+          {editing.catatan_revisi ? ` — Catatan Revisi: ${editing.catatan_revisi}` : ''}
+        </div>
+      )}
       <div className="dash-tabs wide konsumen-sale-steps">
         {STEPS.map((s) => (
           <button
@@ -255,7 +358,7 @@ export default function KonsumenTakeSaleFlow({
 
       {step === 1 && (
         <SaleKonsumenStep
-          takeFrom={takeFrom}
+          takeFrom={fullKonsumen}
           konsumenForm={konsumenForm}
           master={master}
           onClose={onClose}

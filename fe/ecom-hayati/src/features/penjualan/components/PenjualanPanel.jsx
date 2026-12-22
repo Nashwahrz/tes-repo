@@ -1,12 +1,15 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
+import useAutoRefresh from '../../../shared/hooks/useAutoRefresh';
 import {
   approvePenjualan,
+  revisePenjualan,
   cancelPenjualan,
   downloadFakturPenjualanPdf,
   errorMessage,
   getPenjualanPage,
   takeUnitPenjualan,
+  verifikasiAdhPenjualan,
 } from '../../../api/authServices';
 import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
@@ -22,23 +25,23 @@ const KonsumenTakeSaleFlow = lazy(() => import('./KonsumenTakeSaleFlow.jsx'));
 const STATUS = {
   MENUNGGU_VERIFIKASI: { label: 'Menunggu Verifikasi', cls: 'pending' },
   DISETUJUI: { label: 'Disetujui', cls: 'diterima' },
-  UNIT_DIAMBIL: { label: 'Unit Diambil', cls: 'diterima' },
-  SUDAH_DIAMBIL: { label: 'Sudah Diambil', cls: 'diterima' },
-  DIAMBIL: { label: 'Sudah Diambil', cls: 'diterima' },
+  DIPROSES: { label: 'Diproses', cls: 'pending' },
+  MENUNGGU_PEMBAYARAN: { label: 'Menunggu Pembayaran', cls: 'pending' },
   SELESAI: { label: 'Selesai', cls: 'diterima' },
-  LUNAS: { label: 'Lunas', cls: 'diterima' },
-  TERJUAL: { label: 'Terjual', cls: 'diterima' },
+  DIREVISI: { label: 'Direvisi', cls: 'pending' },
   DIBATALKAN: { label: 'Dibatalkan', cls: 'ditolak' },
-  DITOLAK: { label: 'Ditolak', cls: 'ditolak' },
+};
+
+const STATUS_ADH = {
+  BELUM_DIVERIFIKASI_ADH: { label: 'Menunggu Verifikasi', cls: 'pending' },
+  TERVERIFIKASI_ADH: { label: 'Terverifikasi', cls: 'diterima' },
 };
 
 const isUnitTaken = (r) =>
-  r.status === 'UNIT_DIAMBIL' ||
-  r.status === 'SUDAH_DIAMBIL' ||
-  r.status === 'DIAMBIL' ||
+  r.status === 'DIPROSES' ||
+  r.status === 'MENUNGGU_PEMBAYARAN' ||
   r.status === 'SELESAI' ||
-  r.status === 'TERJUAL' ||
-  Boolean(r.taken_at || r.unit_diambil_pada || r.diambil_pada) ||
+  Boolean(r.diambil_pada) ||
   r.motor_unit?.status === 'SOLD';
 
 const rupiah = (n) => `Rp ${new Intl.NumberFormat('id-ID').format(Number(n) || 0)}`;
@@ -48,15 +51,19 @@ const tanggal = (d) =>
 function PenjualanPanel({
   dealers = [],
   scopeNote,
-  can = { lihat: true, tambah: true, approve: false, batal: false, takeUnit: false },
+  presetFilter = null,
+  can = { lihat: true, tambah: true, ubah: false, approve: false, batal: false, revisi: false, takeUnit: false, verifikasiAdh: false },
   konsumenMode = 'mine',
   konsumenCan = {},
 }) {
   const canLihat = can.lihat ?? true;
   const canTambah = can.tambah ?? true;
+  const canUbah = can.ubah ?? false;
   const canApprove = can.approve ?? false;
   const canBatal = can.batal ?? false;
+  const canRevisi = can.revisi ?? false;
   const canTakeUnit = can.takeUnit ?? false;
+  const canVerifikasiAdh = can.verifikasiAdh ?? false;
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
   const [loading, setLoading] = useState(true);
@@ -65,6 +72,7 @@ function PenjualanPanel({
   const [detailRow, setDetailRow] = useState(null);
   const [sellFlowOpen, setSellFlowOpen] = useState(false);
   const [pickedKonsumen, setPickedKonsumen] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
   const [actionTarget, setActionTarget] = useState(null); // { type: 'approve' | 'cancel' | 'take-unit', row }
   const [cancelReason, setCancelReason] = useState('');
   const [acting, setActing] = useState(false);
@@ -76,6 +84,13 @@ function PenjualanPanel({
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (!presetFilter?.key) return;
+    setDealerId(presetFilter.dealerId ?? '');
+    setStatus(presetFilter.status ?? '');
+    setPage(1);
+  }, [presetFilter?.key, presetFilter?.dealerId, presetFilter?.status]);
 
   const canFilterDealer = dealers.length > 1;
   const sortedDealers = [
@@ -90,8 +105,9 @@ function PenjualanPanel({
     dealerFilter = dealerId,
     dateFrom = from,
     dateTo = to,
+    { silent = false } = {},
   ) => {
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const res = await getPenjualanPage({
         page: targetPage,
@@ -104,19 +120,24 @@ function PenjualanPanel({
       });
       setRows(res.rows);
       setMeta(res.meta);
-      setError('');
+      if (!silent) setError('');
     } catch (err) {
-      setError(errorMessage(err));
+      if (!silent) setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  useAutoRefresh(
+    () => fetchPenjualan(page, query, status, dealerId, from, to, { silent: true }),
+    { enabled: !(sellFlowOpen || editTarget || detailRow || actionTarget) },
+  );
 
   const handleConfirmAction = async () => {
     if (!actionTarget) return;
     const { type, row } = actionTarget;
-    if (type === 'cancel' && !cancelReason.trim()) {
-      setError('Alasan pembatalan wajib diisi.');
+    if ((type === 'cancel' || type === 'revise') && !cancelReason.trim()) {
+      setError(type === 'revise' ? 'Catatan revisi wajib diisi.' : 'Alasan pembatalan wajib diisi.');
       return;
     }
     setActing(true);
@@ -127,14 +148,28 @@ function PenjualanPanel({
           ? await approvePenjualan(row.id)
           : type === 'take-unit'
             ? await takeUnitPenjualan(row.id)
-            : await cancelPenjualan(row.id, { alasan_batal: cancelReason.trim() });
+            : type === 'verifikasi-adh'
+              ? await verifikasiAdhPenjualan(
+                  row.id,
+                  cancelReason.trim() ? { catatan_adh: cancelReason.trim() } : {},
+                )
+              : type === 'revise'
+                ? await revisePenjualan(row.id, {
+                    catatan_revisi: cancelReason.trim(),
+                    catatan: cancelReason.trim(),
+                  })
+                : await cancelPenjualan(row.id, { alasan_batal: cancelReason.trim() });
       setSuccess(
         res?.message ||
           (type === 'approve'
             ? `Penjualan ${row.no_spk} berhasil disetujui.`
             : type === 'take-unit'
               ? `Unit untuk penjualan ${row.no_spk} berhasil diambil.`
-              : `Penjualan ${row.no_spk} berhasil dibatalkan.`),
+              : type === 'verifikasi-adh'
+                ? `Penjualan ${row.no_spk} berhasil diverifikasi ADH.`
+                : type === 'revise'
+                  ? `Penjualan ${row.no_spk} dikembalikan untuk direvisi.`
+                  : `Penjualan ${row.no_spk} berhasil dibatalkan.`),
       );
       setActionTarget(null);
       setDetailRow(null);
@@ -180,7 +215,31 @@ function PenjualanPanel({
       <Toast kind="success" message={success} onClose={() => setSuccess('')} />
       <Toast kind="error" message={error} onClose={() => setError('')} />
 
-      {sellFlowOpen ? (
+      {editTarget ? (
+        <Suspense fallback={<Loading rows={6} />}>
+          <KonsumenTakeSaleFlow
+            editing={editTarget}
+            takeFrom={
+              editTarget.pembeli
+                ? {
+                    ...editTarget.konsumen,
+                    ...editTarget.pembeli,
+                    foto_ktp_url:
+                      editTarget.pembeli.foto_ktp_url ?? editTarget.konsumen?.foto_ktp_url,
+                  }
+                : editTarget.konsumen
+            }
+            can={konsumenCan}
+            onClose={() => setEditTarget(null)}
+            onSaved={(msg) => {
+              setSuccess(msg);
+              setEditTarget(null);
+              fetchPenjualan(page, query, status, dealerId, from, to);
+            }}
+            onError={setError}
+          />
+        </Suspense>
+      ) : sellFlowOpen ? (
         pickedKonsumen ? (
           <Suspense fallback={<Loading rows={6} />}>
             <KonsumenTakeSaleFlow
@@ -324,12 +383,17 @@ function PenjualanPanel({
                 <th>Pembayaran</th>
                 <th>Total Bayar</th>
                 <th>Status</th>
+                <th>Status ADH</th>
                 <th className="col-aksi">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, index) => {
                 const statusCfg = STATUS[r.status];
+                const adhCfg =
+                  r.status === 'SELESAI'
+                    ? (STATUS_ADH[r.status_adh] ?? STATUS_ADH.BELUM_DIVERIFIKASI_ADH)
+                    : null;
                 return (
                   <tr key={r.id}>
                     <td style={{ textAlign: 'center' }} className="acc-muted">
@@ -366,6 +430,15 @@ function PenjualanPanel({
                         {statusCfg?.label ?? r.status}
                       </span>
                     </td>
+                    <td>
+                      {adhCfg ? (
+                        <span className={`dash-status ${adhCfg.cls}`}>
+                          {adhCfg.label}
+                        </span>
+                      ) : (
+                        <span className="acc-muted">-</span>
+                      )}
+                    </td>
                     <td className="col-aksi">
                       <div className="dash-actions penjualan-actions-cell">
                         <IconButton
@@ -377,6 +450,21 @@ function PenjualanPanel({
                           compact
                           onClick={() => setDetailRow(r)}
                         />
+                        {canUbah && (r.status === 'DIREVISI' ) && (
+                          <IconButton
+                            id={`btn-penjualan-edit-${r.id}`}
+                            data-testid="button-edit-penjualan"
+                            icon="edit"
+                            label="Revisi Data Penjualan"
+                            tone="reject"
+                            compact
+                            onClick={() => {
+                              setError('');
+                              setSuccess('');
+                              setEditTarget(r);
+                            }}
+                          />
+                        )}
                         {canTakeUnit && r.status === 'DISETUJUI' && !isUnitTaken(r) && (
                           <IconButton
                             id={`btn-penjualan-take-unit-${r.id}`}
@@ -392,6 +480,24 @@ function PenjualanPanel({
                             }}
                           />
                         )}
+                        {canVerifikasiAdh &&
+                          r.status === 'SELESAI' &&
+                          r.status_adh !== 'TERVERIFIKASI_ADH' && (
+                            <IconButton
+                              id={`btn-penjualan-verifikasi-adh-${r.id}`}
+                              data-testid="button-verifikasi-adh-penjualan"
+                              icon="check"
+                              label="Verifikasi ADH"
+                              tone="success"
+                              compact
+                              onClick={() => {
+                                setError('');
+                                setSuccess('');
+                                setCancelReason('');
+                                setActionTarget({ type: 'verifikasi-adh', row: r });
+                              }}
+                            />
+                          )}
                         {canLihat && isUnitTaken(r) && (
                           <IconButton
                             id={`btn-penjualan-faktur-${r.id}`}
@@ -426,8 +532,12 @@ function PenjualanPanel({
         <PenjualanDetailModal
           row={detailRow}
           statusMap={STATUS}
+          statusAdhMap={STATUS_ADH}
           canApprove={canApprove}
           canBatal={canBatal}
+          canRevisi={canRevisi}
+          canVerifikasiAdh={canVerifikasiAdh}
+          canLihatKonsumen={konsumenCan.lihat ?? false}
           onApprove={(row) => {
             setError('');
             setSuccess('');
@@ -438,6 +548,18 @@ function PenjualanPanel({
             setSuccess('');
             setCancelReason('');
             setActionTarget({ type: 'cancel', row });
+          }}
+          onRevise={(row) => {
+            setError('');
+            setSuccess('');
+            setCancelReason('');
+            setActionTarget({ type: 'revise', row });
+          }}
+          onVerifikasiAdh={(row) => {
+            setError('');
+            setSuccess('');
+            setCancelReason('');
+            setActionTarget({ type: 'verifikasi-adh', row });
           }}
           onClose={() => setDetailRow(null)}
         />
@@ -450,18 +572,26 @@ function PenjualanPanel({
               ? 'Setujui Penjualan'
               : actionTarget.type === 'take-unit'
                 ? 'Take Unit Penjualan'
-                : 'Batalkan Penjualan'
+                : actionTarget.type === 'verifikasi-adh'
+                  ? 'Verifikasi ADH Penjualan'
+                  : actionTarget.type === 'revise'
+                    ? 'Minta Revisi Penjualan'
+                    : 'Batalkan Penjualan'
           }
           confirmLabel={
             actionTarget.type === 'approve'
               ? 'Ya, Setujui'
               : actionTarget.type === 'take-unit'
                 ? 'Ya, Take Unit'
-                : 'Ya, Batalkan'
+                : actionTarget.type === 'verifikasi-adh'
+                  ? 'Ya, Verifikasi ADH'
+                  : actionTarget.type === 'revise'
+                    ? 'Ya, Minta Revisi'
+                    : 'Ya, Batalkan'
           }
           busyLabel="Memproses..."
           busy={acting}
-          confirmDisabled={actionTarget.type === 'cancel' && !cancelReason.trim()}
+          confirmDisabled={(actionTarget.type === 'cancel' || actionTarget.type === 'revise') && !cancelReason.trim()}
           onConfirm={handleConfirmAction}
           onCancel={() => {
             if (acting) return;
@@ -478,25 +608,51 @@ function PenjualanPanel({
               <>
                 Yakin ingin melakukan take unit untuk transaksi <strong>{actionTarget.row.no_spk}</strong>?
               </>
+            ) : actionTarget.type === 'verifikasi-adh' ? (
+              <>
+                Yakin ingin memverifikasi ADH untuk transaksi penjualan <strong>{actionTarget.row.no_spk}</strong>?
+              </>
+            ) : actionTarget.type === 'revise' ? (
+              <>
+                Transaksi penjualan <strong>{actionTarget.row.no_spk}</strong> akan dikembalikan untuk direvisi. Tulis catatan revisi.
+              </>
             ) : (
               <>
                 Yakin ingin membatalkan transaksi penjualan <strong>{actionTarget.row.no_spk}</strong>?
               </>
             )}
           </p>
-          {actionTarget.type === 'cancel' && (
+          {(actionTarget.type === 'cancel' ||
+            actionTarget.type === 'revise' ||
+            actionTarget.type === 'verifikasi-adh') && (
             <div className="dash-form-group penjualan-cancel-field">
-              <label htmlFor="penjualan-cancel-reason">Alasan Pembatalan *</label>
+              <label htmlFor="penjualan-cancel-reason">
+                {actionTarget.type === 'revise'
+                  ? 'Catatan Revisi *'
+                  : actionTarget.type === 'verifikasi-adh'
+                    ? 'Catatan ADH (Opsional)'
+                    : 'Alasan Pembatalan *'}
+              </label>
               <textarea
                 id="penjualan-cancel-reason"
-                data-testid="input-penjualan-cancel-reason"
+                data-testid={
+                  actionTarget.type === 'verifikasi-adh'
+                    ? 'input-penjualan-catatan-adh'
+                    : 'input-penjualan-cancel-reason'
+                }
                 className="dash-input"
                 rows={3}
                 maxLength={255}
                 value={cancelReason}
                 disabled={acting}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Tulis alasan pembatalan..."
+                placeholder={
+                  actionTarget.type === 'revise'
+                    ? 'Tulis bagian yang perlu direvisi...'
+                    : actionTarget.type === 'verifikasi-adh'
+                      ? 'Contoh: Berkas SPK, faktur, dan kwitansi sudah lengkap dan sesuai.'
+                      : 'Tulis alasan pembatalan...'
+                }
                 autoFocus
               />
             </div>

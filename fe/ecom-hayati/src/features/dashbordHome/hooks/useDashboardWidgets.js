@@ -1,0 +1,65 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { DASHBOARD_WIDGETS } from '../../../api/authServices';
+
+export function useDashboardWidgets({
+  can,
+  filters,
+  trenPeriode = 'harian',
+  stokBatas = 3,
+  enabled = true,
+}) {
+  const [debouncedFilters, setDebouncedFilters] = useState(filters);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedFilters(filters), 350);
+    return () => clearTimeout(t);
+  }, [filters]);
+
+  const permitted = useMemo(
+    () => (typeof can === 'function' ? DASHBOARD_WIDGETS.filter((w) => can(w.perm)) : []),
+    [can],
+  );
+
+  const results = useQueries({
+    queries: permitted.map((w) => {
+      const params =
+        w.key === 'trenPenjualan'
+          ? { ...debouncedFilters, periode: trenPeriode }
+          : w.key === 'stokMenipis'
+            ? { ...debouncedFilters, batas: stokBatas }
+            : debouncedFilters;
+      return {
+        queryKey: ['dashboard-widget', w.key, params],
+        queryFn: async () => {
+          const res = await w.fn(params);
+          return res?.data ?? res ?? null;
+        },
+        enabled,
+        staleTime: 60_000,
+        gcTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
+        placeholderData: (prev) => prev,
+      };
+    }),
+  });
+
+  const widgets = useMemo(() => {
+    const out = {};
+    permitted.forEach((w, idx) => {
+      const data = results[idx]?.data;
+      if (data !== undefined) out[w.key] = data;
+    });
+    return out;
+  }, [permitted, results]);
+
+  const loading = results.some((r) => r.isFetching);
+
+  return {
+    widgets,
+    loading,
+    hasAnyWidget: permitted.length > 0,
+    canWidget: (key) => permitted.some((w) => w.key === key),
+    refresh: () => Promise.all(results.map((r) => r.refetch())),
+  };
+}
