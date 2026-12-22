@@ -15,16 +15,26 @@ export default function MdStockCatalogPicker({
   dIdx = 0,
   rows = [],
   loading = false,
+  serverMeta = null,
+  onPageChange,
+  serverSearch,
+  onServerSearchChange,
+  serverStockFilter,
+  onServerStockFilterChange,
   dealer = null,
   dealerStocks = [],
   allocatedElsewhereMap = new Map(),
   items = [],
   onChangeItems,
 }) {
-  const [search, setSearch] = useState('');
+  const [localSearch, setLocalSearch] = useState('');
+  const search = serverSearch !== undefined ? serverSearch : localSearch;
+  const setSearch = onServerSearchChange ?? setLocalSearch;
   const [marketFilter, setMarketFilter] = useState('');
   const [colorFilter, setColorFilter] = useState('');
-  const [stockFilter, setStockFilter] = useState('available');
+  const [localStockFilter, setLocalStockFilter] = useState(serverMeta ? 'all' : 'available');
+  const stockFilter = serverStockFilter !== undefined ? serverStockFilter : localStockFilter;
+  const setStockFilter = onServerStockFilterChange ?? setLocalStockFilter;
   const [onlySelected, setOnlySelected] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -124,9 +134,11 @@ export default function MdStockCatalogPicker({
           if (term && !`${r.item_code} ${r.market_name} ${r.color_description}`.toLowerCase().includes(term)) {
             return false;
           }
-          const selectedQty = Number(itemByCode.get(r.item_code)?.qty) || 0;
-          if (stockFilter === 'available' && r.maxAvail <= 0 && selectedQty === 0) return false;
-          if (stockFilter === 'empty' && r.maxAvail > 0) return false;
+          if (!onServerStockFilterChange) {
+            const selectedQty = Number(itemByCode.get(r.item_code)?.qty) || 0;
+            if (stockFilter === 'available' && r.maxAvail <= 0 && selectedQty === 0) return false;
+            if (stockFilter === 'empty' && r.maxAvail > 0) return false;
+          }
           return true;
         });
     }
@@ -153,7 +165,7 @@ export default function MdStockCatalogPicker({
           dealerAvail: Number(dealerStockMap.get(entry.item_code)?.stok_tersedia) || 0,
         };
       });
-  }, [onlySelected, rows, selectedEntries, search, marketFilter, colorFilter, stockFilter, itemByCode, allocatedElsewhereMap, dealerStockMap]);
+  }, [onlySelected, rows, selectedEntries, search, marketFilter, colorFilter, stockFilter, onServerStockFilterChange, itemByCode, allocatedElsewhereMap, dealerStockMap]);
 
   const setItemQty = (row, nextQty) => {
     const clamped = Math.max(0, Math.min(row.maxAvail, Math.floor(Number(nextQty) || 0)));
@@ -181,15 +193,21 @@ export default function MdStockCatalogPicker({
     }
   };
 
-  const totalFiltered = displayRows.length;
-  const lastPage = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
-  const safePage = Math.min(page, lastPage);
+  const isServerPaginated = Boolean(serverMeta && onPageChange && !onlySelected);
+  const totalFiltered = isServerPaginated ? serverMeta.total : displayRows.length;
+  const lastPage = isServerPaginated
+    ? serverMeta.lastPage
+    : Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
+  const safePage = isServerPaginated ? serverMeta.page : Math.min(page, lastPage);
   const pageRows = useMemo(() => {
+    if (isServerPaginated) return displayRows;
     const start = (safePage - 1) * PAGE_SIZE;
     return displayRows.slice(start, start + PAGE_SIZE);
-  }, [displayRows, safePage]);
+  }, [isServerPaginated, displayRows, safePage]);
   const startIdx = totalFiltered === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const endIdx = Math.min(totalFiltered, safePage * PAGE_SIZE);
+  const endIdx = isServerPaginated
+    ? Math.min(totalFiltered, (safePage - 1) * PAGE_SIZE + pageRows.length)
+    : Math.min(totalFiltered, safePage * PAGE_SIZE);
 
   return (
     <div
@@ -476,7 +494,7 @@ export default function MdStockCatalogPicker({
       <Pager
         page={safePage}
         lastPage={lastPage}
-        onPageChange={setPage}
+        onPageChange={isServerPaginated ? onPageChange : setPage}
       />
     </div>
   );

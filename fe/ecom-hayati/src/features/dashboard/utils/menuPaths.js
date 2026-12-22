@@ -4,6 +4,8 @@ export const MENU_MOTOR = 'Daftar Motor';
 export const MENU_PENJUALAN = 'Penjualan';
 export const MENU_DEALER = 'Daftar Dealer';
 export const MENU_KONSUMEN = 'Daftar Konsumen';
+export const MENU_KWITANSI = 'Nomor Kwitansi';
+export const MENU_PEMBAYARAN = 'Pembayaran Unit';
 export const MENU_ACC = 'Manajemen User';
 export const MENU_ROLE = 'Role & Hak Akses';
 export const MENU_WHITELIST = 'Email WhiteList';
@@ -35,6 +37,8 @@ export const MENU_PATHS = {
   [MENU_PENJUALAN]: '/penjualan',
   [MENU_DEALER]: '/dealer',
   [MENU_KONSUMEN]: '/konsumen',
+  [MENU_KWITANSI]: '/kwitansi-numbers',
+  [MENU_PEMBAYARAN]: '/pembayaran',
   [MENU_ACC]: '/pengguna-akses',
   [MENU_ROLE]: '/role-akses',
   [MENU_WHITELIST]: '/email-whitelist',

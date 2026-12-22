@@ -72,6 +72,15 @@ export default function MotorCatalogTab({ can = { import: true, export: true } }
           Daftar Motor
         </h3>
         <div className="motor-head-actions">
+          <button
+            id="btn-motor-catalog-refresh"
+            type="button"
+            className="dash-btn outline sm"
+            disabled={loading}
+            onClick={() => fetchMotors(page, query)}
+          >
+            Refresh
+          </button>
           {can.export && (
             <button
               id="btn-motor-export"

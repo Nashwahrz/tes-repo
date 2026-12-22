@@ -7,6 +7,7 @@ export default function DetailModal({
   children,
   onClose,
   actions,
+  showCloseButton = true,
 }) {
   return (
     <Modal onClose={onClose} dismissOnBackdrop>
@@ -50,12 +51,16 @@ export default function DetailModal({
 
       {children}
 
-      <div className="dash-modal-actions" style={{ marginTop: 20 }}>
-        {actions}
-        <button id="btn-tutup-detail" data-testid="button-tutup-detail" type="button" className="dash-btn" onClick={onClose}>
-          Tutup
-        </button>
-      </div>
+      {(actions || showCloseButton) && (
+        <div className="dash-modal-actions" style={{ marginTop: 20 }}>
+          {actions}
+          {showCloseButton && (
+            <button id="btn-tutup-detail" data-testid="button-tutup-detail" type="button" className="dash-btn" onClick={onClose}>
+              Tutup
+            </button>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

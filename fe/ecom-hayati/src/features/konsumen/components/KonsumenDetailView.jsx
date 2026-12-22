@@ -1,10 +1,10 @@
 import { ktpUrl } from '../../../api/authServices';
 import { Spin } from '../../../shared/components/Loading';
+import { googleMapsUrl } from '../../../shared/utils/maps';
 import { tglLahirOf } from '../form/konsumenFormConfig';
 
-// Halaman detail konsumen di area konten (sidebar tetap tampil). names: nama wilayah/agama/pekerjaan hasil lookup ID.
 // verify: null atau { status, catatan, onCatatan, saving, own, onConfirm, onCancel } saat konfirmasi terima/tolak dibuka di halaman ini
-function KonsumenDetailView({ detail, names: detailNames, dealerName, statusNode, canEdit, canAdd, canTake, canVerify, verify, onVerify, onEdit, onAdd, onTake, onBack, onPhotoError }) {
+function KonsumenDetailView({ detail, dealerName, statusNode, canEdit, canAdd, canTake, canVerify, verify, onVerify, onEdit, onAdd, onTake, onBack, onPhotoError }) {
   // Penginput lain yang mengambil data konsumen ini (BE: GET /konsumens/{id} memuat konsumen_mes.me untuk konsumen terdaftar)
   const others = detail.status === 'diterima' ? (detail.konsumen_mes ?? []).filter((m) => m.fk_me !== detail.fk_me) : [];
   return (
@@ -35,7 +35,7 @@ function KonsumenDetailView({ detail, names: detailNames, dealerName, statusNode
         <dl className="dash-detail">
           {[
             ['NIK', detail.nik], ['Nama', detail.konsumen_name],
-            ['Tempat, Tgl Lahir', [detailNames.tempatLahir, tglLahirOf(detail.birth_date)].filter(Boolean).join(', ')],
+            ['Tempat, Tgl Lahir', [detail.fk_temp_lahir, tglLahirOf(detail.birth_date)].filter(Boolean).join(', ')],
             ['Jenis Kelamin', detail.gender], ['Alamat (KTP)', detail.ktp_address], ['Alamat Domisili', detail.domicile_address],
             ['Koordinat', detail.latitude && detail.longitude ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -43,7 +43,7 @@ function KonsumenDetailView({ detail, names: detailNames, dealerName, statusNode
                 <a
                   className="dash-btn sm outline"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}
-                  href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`}
+                  href={googleMapsUrl(detail.latitude, detail.longitude)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -53,10 +53,10 @@ function KonsumenDetailView({ detail, names: detailNames, dealerName, statusNode
               </span>
             ) : ''],
             ['RT/RW', [detail.rt, detail.rw].filter(Boolean).join('/')],
-            ['Kel/Desa', detailNames.kelurahan], ['Kecamatan', detailNames.kecamatan],
-            ['Kab/Kota', detailNames.kabupaten], ['Provinsi', detailNames.provinsi],
-            ['Agama', detailNames.agama], ['Status Perkawinan', detail.marital_status],
-            ['Pekerjaan', detailNames.pekerjaan], ['Kewarganegaraan', detail.nationality],
+            ['Kel/Desa', detail.fk_kelurahan], ['Kecamatan', detail.fk_kecamatan],
+            ['Kab/Kota', detail.fk_kabupaten_kota], ['Provinsi', detail.fk_provinsi],
+            ['Agama', detail.fk_agama], ['Status Perkawinan', detail.marital_status],
+            ['Pekerjaan', detail.fk_pekerjaan], ['Kewarganegaraan', detail.nationality],
             ['No. Telp', detail.phone], ['Email', detail.email],
             ['Dealer', dealerName],
             ...(others.length ? [['Juga diambil oleh', others.map((m) => `${m.me?.name ?? `User #${m.fk_me}`}${m.created_at ? ` (${new Date(m.created_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })})` : ''}`).join(', ')]] : []),

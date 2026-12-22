@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import useDebouncedEffect from '../../../../../shared/hooks/useDebouncedEffect';
 import {
   getMotorStocksPage,
   distributeMotorUnits,
@@ -30,10 +31,27 @@ const createEmptyDistribution = () => ({
 });
 
 
+const STOCK_STATUS_BY_FILTER = {
+  available: 'tersedia',
+  empty: 'kosong',
+  all: 'semua',
+};
+
+const FILTER_BY_STOCK_STATUS = {
+  tersedia: 'available',
+  kosong: 'empty',
+  semua: 'all',
+};
+
 export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const mainDealer = useMemo(() => dealers.find((d) => isMainDealer(d)) ?? null, [dealers]);
 
   const [mdStocks, setMdStocks] = useState([]);
+  const [mdMeta, setMdMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
+  const [mdPage, setMdPage] = useState(1);
+  const [mdSearch, setMdSearch] = useState('');
+  const [mdStockStatus, setMdStockStatus] = useState('tersedia');
+  const [knownMdStocks, setKnownMdStocks] = useState({});
   const [loadingMdStocks, setLoadingMdStocks] = useState(true);
 
   const [dealerStocksMap, setDealerStocksMap] = useState({});
@@ -46,48 +64,50 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const [error, setError] = useState('');
 
   const mdStockMap = useMemo(() => {
-    const map = new Map();
+    const map = new Map(Object.entries(knownMdStocks));
     mdStocks.forEach((s) => map.set(s.item_code, s));
     return map;
-  }, [mdStocks]);
+  }, [knownMdStocks, mdStocks]);
 
-  const loadMdStocks = async () => {
+  const loadMdStocks = async (
+    targetPage = mdPage,
+    searchTerm = mdSearch,
+    stockStatus = mdStockStatus,
+  ) => {
     if (!mainDealer?.id) {
       setMdStocks([]);
+      setMdMeta({ page: 1, lastPage: 1, total: 0, perPage: 10 });
       setLoadingMdStocks(false);
       return;
     }
     setLoadingMdStocks(true);
     try {
-      const first = await getMotorStocksPage({
-        page: 1,
+      const res = await getMotorStocksPage({
+        page: targetPage,
         per_page: 10,
         dealer_id: mainDealer.id,
+        status_stok: stockStatus,
+        ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
       });
-      setMdStocks(first.rows);
-      setLoadingMdStocks(false);
-
-      if (first.meta.lastPage > 1) {
-        let acc = [...first.rows];
-        for (let p = 2; p <= first.meta.lastPage; p += 1) {
-          const next = await getMotorStocksPage({
-            page: p,
-            per_page: 10,
-            dealer_id: mainDealer.id,
-          });
-          acc = [...acc, ...next.rows];
-          setMdStocks(acc);
-        }
-      }
+      setMdStocks(res.rows);
+      setMdMeta(res.meta);
+      setKnownMdStocks((prev) => {
+        const next = { ...prev };
+        res.rows.forEach((r) => {
+          next[r.item_code] = r;
+        });
+        return next;
+      });
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
       setLoadingMdStocks(false);
     }
   };
 
-  useEffect(() => {
-    loadMdStocks();
-  }, [mainDealer?.id]);
+  useDebouncedEffect(() => {
+    loadMdStocks(mdPage, mdSearch, mdStockStatus);
+  }, [mainDealer?.id, mdPage, mdSearch, mdStockStatus]);
 
   const loadDealerStocks = async (targetDealerId) => {
     if (!targetDealerId) return;
@@ -357,6 +377,18 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                       dIdx={dIdx}
                       rows={mdStocks}
                       loading={loadingMdStocks}
+                      serverMeta={mdMeta}
+                      onPageChange={setMdPage}
+                      serverSearch={mdSearch}
+                      onServerSearchChange={(q) => {
+                        setMdSearch(q);
+                        setMdPage(1);
+                      }}
+                      serverStockFilter={FILTER_BY_STOCK_STATUS[mdStockStatus] || 'all'}
+                      onServerStockFilterChange={(nextKey) => {
+                        setMdStockStatus(STOCK_STATUS_BY_FILTER[nextKey] || 'semua');
+                        setMdPage(1);
+                      }}
                       dealer={
                         dist.dealer_id
                           ? dealers.find((d) => String(d.id) === String(dist.dealer_id)) ?? null

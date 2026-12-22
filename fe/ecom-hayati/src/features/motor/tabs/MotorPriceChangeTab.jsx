@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import useDebouncedEffect from '../../../shared/hooks/useDebouncedEffect';
+import useAutoRefresh from '../../../shared/hooks/useAutoRefresh';
 import { getMotorChangePricesPage, errorMessage } from '../../../api/authServices';
 import Toast from '../../../shared/components/Toast';
 import Loading from '../../../shared/components/Loading';
@@ -70,8 +71,13 @@ export default function MotorPriceChangeTab({
   const [recentIds, setRecentIds] = useState([]);
   const [actionTarget, setActionTarget] = useState(null);
 
-  const fetchChangePrices = async (targetPage = page, searchTerm = query, statusFilter = status) => {
-    setLoading(true);
+  const fetchChangePrices = async (
+    targetPage = page,
+    searchTerm = query,
+    statusFilter = status,
+    { silent = false } = {},
+  ) => {
+    if (!silent) setLoading(true);
     try {
       const res = await getMotorChangePricesPage({
         page: targetPage,
@@ -82,15 +88,20 @@ export default function MotorPriceChangeTab({
       setRows(res.rows);
       setMeta(res.meta);
     } catch (err) {
-      setError(errorMessage(err));
+      if (!silent) setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useDebouncedEffect(() => {
     fetchChangePrices(page, query, status);
   }, [page, query, status]);
+
+  useAutoRefresh(
+    () => fetchChangePrices(page, query, status, { silent: true }),
+    { enabled: can.view && !(detailRow || changeOpen || actionTarget) },
+  );
 
   if (!can.view) return null;
 
@@ -101,8 +112,17 @@ export default function MotorPriceChangeTab({
           <Icon name="swap" size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
           Perubahan Harga Motor
         </h3>
-        {can.change && (
-          <div className="motor-head-actions">
+        <div className="motor-head-actions">
+          <button
+            id="btn-motor-price-change-refresh"
+            type="button"
+            className="dash-btn outline sm"
+            disabled={loading}
+            onClick={() => fetchChangePrices(page, query, status)}
+          >
+            Refresh
+          </button>
+          {can.change && (
             <button
               id="btn-motor-price-change-tab"
               data-testid="button-motor-price-change-tab"
@@ -112,8 +132,8 @@ export default function MotorPriceChangeTab({
               <Icon name="swap" size={15} strokeWidth={2.2} style={{ flexShrink: 0 }} />
               <span>Perubahan Harga Motor</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <p className="dash-card-desc">Daftar pengajuan perubahan harga motor beserta perbandingan harga lama dan baru.</p>
 

@@ -3,12 +3,12 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { logoutUser, getKonsumenStatusTotals } from '../../api/authServices';
 import {
-  MENU_HOME, MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_ACC, MENU_ROLE, MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT, MENU_LOG, MENU_KECAMATAN, MENU_KELURAHAN, MASTER_MENUS, MENU_PATHS, menuFromPath,
+  MENU_HOME, MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_KWITANSI, MENU_PEMBAYARAN, MENU_ACC, MENU_ROLE, MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT, MENU_LOG, MENU_KECAMATAN, MENU_KELURAHAN, MASTER_MENUS, MENU_PATHS, menuFromPath,
 } from './utils/menuPaths';
 import Loading from '../../shared/components/Loading';
 import Icon from '../../shared/components/Icon';
 import Sidebar from './components/Sidebar';
-import HomeView from '../home/components/HomeView';
+import HomeView from '../dashbordHome/components/HomeView';
 import ConfirmModal from '../../shared/components/ConfirmModal';
 import { NAV } from './utils/navConfig';
 import { clearCache } from './utils/dashboardCache';
@@ -29,7 +29,7 @@ import '../../shared/styles/map.css';
 import '../konsumen/styles/konsumen.css';
 import '../accounts/styles/accounts.css';
 import '../dealer/styles/dealer.css';
-import '../home/styles/home.css';
+import '../dashbordHome/styles/home.css';
 import '../penjualan/styles/sales.css';
 import '../penjualan/styles/sales-chart.css';
 
@@ -41,6 +41,8 @@ const DealerPanel = lazy(() => import('../dealer/components/DealerPanel'));
 const KonsumenPanel = lazy(() => import('../konsumen/components/KonsumenPanel'));
 const LogPanel = lazy(() => import('../logs/components/LogPanel'));
 const PenjualanPanel = lazy(() => import('../penjualan/components/PenjualanPanel'));
+const PembayaranPanel = lazy(() => import('../pembayaran/components/PembayaranPanel'));
+const KwitansiNumberPanel = lazy(() => import('../pembayaran/components/KwitansiNumberPanel'));
 const UrlIpLoginPanel = lazy(() => import('../settings/components/UrlIpLoginPanel'));
 const AppKeyOcrPanel = lazy(() => import('../settings/components/AppKeyOcrPanel'));
 const EmailSmtpPanel = lazy(() => import('../settings/components/EmailSmtpPanel'));
@@ -89,7 +91,7 @@ function DashboardPage() {
 
   // Menu sidebar & tombol aksi mengikuti menu/permission role dari BE
   const acc = deriveAccess(access);
-  const { can, menus, canDealer, canUsers, canSales, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole, canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canLog, logSources, canRateLimit, canVerifyKonsumen, canMotor } = acc;
+  const { can, menus, canDealer, canUsers, canSales, canPembayaran, canKwitansi, canKonsumen, canAcc, canActivate, canRoleMenu, canRolePerm, canRole, canWhitelist, canUrlIp, canOcr, canSmtp, canLoginLog, canKonsumenLog, canOtpLog, canLog, logSources, canRateLimit, canVerifyKonsumen, canMotor } = acc;
   // Endpoint daftar konsumen menurut permission: semua > dealer sendiri > milik sendiri
   const konsumenMode = can('konsumens.lihat-semua') ? 'all' : can('konsumens.lihat-dealer') ? 'dealer' : 'mine';
 
@@ -124,11 +126,21 @@ function DashboardPage() {
     onAccChanged: data.reloadUsers,
   });
   const [konsumenKey, setKonsumenKey] = useState(0); // naik = panel konsumen dimuat ulang
+  const [penjualanPreset, setPenjualanPreset] = useState(null);
 
   // Menu aktif harus masih diizinkan, kalau tidak pindah ke menu pertama (menus kosong = belum dimuat)
   const routeMenu = menuFromPath(pathname) ?? MENU_HOME;
   const menu = menus.length === 0 || menus.includes(routeMenu) ? routeMenu : menus[0];
-  const setMenu = (m) => { if (pathname !== MENU_PATHS[m]) navigate(MENU_PATHS[m]); };
+  const setMenu = (m, opts) => {
+    if (m === MENU_PENJUALAN && (opts?.dealerId !== undefined || opts?.status !== undefined)) {
+      setPenjualanPreset({
+        dealerId: opts?.dealerId !== undefined ? String(opts.dealerId) : undefined,
+        status: opts?.status !== undefined ? String(opts.status) : undefined,
+        key: Date.now(),
+      });
+    }
+    if (pathname !== MENU_PATHS[m]) navigate(MENU_PATHS[m]);
+  };
 
   // URL harus sama dengan menu yang benar-benar tampil (mis. path menu yang tidak diizinkan role)
   useEffect(() => {
@@ -244,15 +256,20 @@ function DashboardPage() {
                 <PenjualanPanel
                   dealers={dealers}
                   scopeNote={scopeNote}
+                  presetFilter={penjualanPreset}
                   can={{
                     lihat: can('penjualan.lihat'),
                     tambah: can('penjualan.tambah'),
+                    ubah: can('penjualan.ubah'),
                     approve: can('penjualan.approve'),
                     batal: can('penjualan.batal'),
+                    revisi:   can('penjualan.approve'),
                     takeUnit: can('penjualan.take-unit'),
+                    verifikasiAdh: can('penjualan.verifikasi-adh'),
                   }}
                   konsumenMode={konsumenMode}
                   konsumenCan={{
+                    lihat: canKonsumen,
                     tambah: can('konsumens.tambah'),
                     ubah: can('konsumens.ubah'),
                     scan: can('konsumens.scan'),
@@ -261,6 +278,35 @@ function DashboardPage() {
                       kelurahan: menus.includes(MENU_KELURAHAN) && can('kelurahans.tambah'),
                     },
                   }}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {menu === MENU_PEMBAYARAN && canPembayaran && (
+            <div className="dash-card">
+              <Suspense fallback={<Loading rows={4} />}>
+                <PembayaranPanel
+                  dealers={dealers}
+                  scopeNote={scopeNote}
+                  can={{
+                    lihat: can('penjualan.lihat'),
+                    bayar: can('pembayaran.bayar'),
+                    cekFaktur: can('pembayaran.cek-faktur'),
+                    lihatKonsumen: canKonsumen,
+                  }}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {menu === MENU_KWITANSI && canKwitansi && (
+            <div className="dash-card">
+              <Suspense fallback={<Loading rows={4} />}>
+                <KwitansiNumberPanel
+                  dealers={dealers}
+                  scopeNote={scopeNote}
+                  canGenerate={can('kwitansi.generate')}
                 />
               </Suspense>
             </div>
@@ -375,7 +421,7 @@ function DashboardPage() {
               today={today}
               scopeNote={scopeNote}
               can={acc}
-              sales={{ rows: salesRows, known: salesKnown, dealerName: salesDealerName, isAdmin }}
+              active={menu === MENU_HOME}
               stats={stats}
               pending={pending}
               dealers={dealers}

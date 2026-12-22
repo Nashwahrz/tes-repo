@@ -4,6 +4,8 @@ import {
   MENU_PENJUALAN,
   MENU_DEALER,
   MENU_KONSUMEN,
+  MENU_KWITANSI,
+  MENU_PEMBAYARAN,
   MENU_ACC,
   MENU_ROLE,
   MENU_WHITELIST,
@@ -33,6 +35,10 @@ export function deriveAccess(access) {
   const canDealer = hasMenu('dealers') && can('dealers.lihat');
   const canUsers = hasMenu('users') && can('users.lihat');
   const canSales = hasMenu('penjualan') && can('penjualan.lihat');
+  const canPembayaran =
+    hasMenu('penjualan') &&
+    (can('penjualan.lihat') || can('pembayaran.cek-faktur') || can('pembayaran.bayar'));
+  const canKwitansi = hasMenu('penjualan') && can('kwitansi.lihat');
   const canKonsumen = hasMenu('konsumens') && (can('konsumens.lihat') || can('konsumens.lihat-dealer') || can('konsumens.lihat-semua'));
   // Menu Pengguna & Akses cukup users.lihat; tombol setujui/tolak/atur hanya muncul bila users.aktivasi dicentang
   const canAcc = canUsers;
@@ -89,6 +95,8 @@ export function deriveAccess(access) {
     ...(hasMenu(MENU_URL[MENU_HOME]) ? [MENU_HOME] : []),
     ...(hasMenu(MENU_URL[MENU_MOTOR]) ? [MENU_MOTOR] : []),
     ...(canSales ? [MENU_PENJUALAN] : []),
+    ...(canPembayaran ? [MENU_PEMBAYARAN] : []),
+    ...(canKwitansi ? [MENU_KWITANSI] : []),
     ...(canDealer ? [MENU_DEALER] : []),
     ...(canKonsumen ? [MENU_KONSUMEN] : []),
     ...(canAcc ? [MENU_ACC] : []),
@@ -114,6 +122,8 @@ export function deriveAccess(access) {
     canDealer,
     canUsers,
     canSales,
+    canPembayaran,
+    canKwitansi,
     canKonsumen,
     canAcc,
     canActivate,

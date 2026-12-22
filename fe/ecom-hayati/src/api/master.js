@@ -209,8 +209,7 @@ export const getMasterById = (path, id) => {
 // Endpoint /aktif dicoba lebih dulu (izin lihat-aktif); data yang sudah dinonaktifkan hanya ada di endpoint penuh (izin lihat, bila role punya).
 const byKodeCache = new Map();
 const findKode = async (path, kode) => {
-  const targetPath = path === '/pekerjaans' || path === '/pekerjaans/all' ? '/pekerjaans/all' : path;
-  const res = (await api.get(targetPath, { params: { search: kode, per_page: MAX_PER_PAGE } })).data;
+  const res = (await api.get(path, { params: { search: kode, per_page: MAX_PER_PAGE } })).data;
   const list = res.data?.data ?? res.data ?? [];
   return (Array.isArray(list) ? list : []).map((r) => fromBe(path, r)).find((d) => String(d.kode) === String(kode)) ?? null;
 };
@@ -219,13 +218,17 @@ export const getMasterByKode = (path, kode) => {
   const base = path.replace(/\/(aktif|all)$/, '');
   const key = `${base}#${kode}`;
   if (!byKodeCache.has(key)) {
-    if (base === '/pekerjaans') {
-      byKodeCache.set(key, findKode('/pekerjaans/all', kode).catch((err) => { byKodeCache.delete(key); throw err; }));
-    } else {
-      byKodeCache.set(key, findKode(`${base}/aktif`, kode).catch(() => null)
-        .then((hit) => hit ?? findKode(base, kode))
-        .catch((err) => { byKodeCache.delete(key); throw err; }));
-    }
+    const fallbackPath = base === '/pekerjaans' ? '/pekerjaans/all' : base;
+    byKodeCache.set(
+      key,
+      findKode(`${base}/aktif`, kode)
+        .catch(() => null)
+        .then((hit) => hit ?? findKode(fallbackPath, kode))
+        .catch((err) => {
+          byKodeCache.delete(key);
+          throw err;
+        }),
+    );
   }
   return byKodeCache.get(key);
 };

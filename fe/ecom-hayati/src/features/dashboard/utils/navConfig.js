@@ -1,6 +1,6 @@
 // Ikon dan struktur sidebar
 import {
-  MENU_HOME, MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_ACC, MENU_ROLE, MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT, MENU_LOG, MENU_AGAMA, MENU_PEKERJAAN, MENU_PROVINSI, MENU_KABUPATEN, MENU_KECAMATAN, MENU_KELURAHAN,
+  MENU_HOME, MENU_MOTOR, MENU_PENJUALAN, MENU_DEALER, MENU_KONSUMEN, MENU_KWITANSI, MENU_PEMBAYARAN, MENU_ACC, MENU_ROLE, MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT, MENU_LOG, MENU_AGAMA, MENU_PEKERJAAN, MENU_PROVINSI, MENU_KABUPATEN, MENU_KECAMATAN, MENU_KELURAHAN,
 } from './menuPaths';
 
 // Url menu BE yang mengendalikan tiap menu sidebar (Produk dipertahankan walau endpoint BE-nya belum ada)
@@ -12,6 +12,8 @@ export const MENU_ICONS = {
   [MENU_PENJUALAN]: 'chart',
   [MENU_DEALER]: 'store',
   [MENU_KONSUMEN]: 'id',
+  [MENU_KWITANSI]: 'file',
+  [MENU_PEMBAYARAN]: 'dollar',
   [MENU_ACC]: 'shield',
   [MENU_ROLE]: 'shield',
   [MENU_WHITELIST]: 'mail',
@@ -27,7 +29,7 @@ export const MENU_ICONS = {
 export const NAV = [
   { item: MENU_HOME },
   { group: 'Operasional', icon: 'store', items: [MENU_MOTOR, MENU_DEALER] },
-  { group: 'Penjualan', icon: 'store', items: [MENU_KONSUMEN, MENU_PENJUALAN] },
+  { group: 'Penjualan', icon: 'store', items: [MENU_KONSUMEN, MENU_KWITANSI, MENU_PENJUALAN, MENU_PEMBAYARAN] },
   { group: 'Administrasi', icon: 'shield', items: [MENU_ACC, MENU_ROLE, MENU_LOG] },
   { group: 'Pengaturan', icon: 'gear', items: [MENU_WHITELIST, MENU_SMTP, MENU_URLIP, MENU_OCR, MENU_RATELIMIT] },
   { group: 'Data Master', icon: 'box', items: [MENU_AGAMA, MENU_PEKERJAAN, MENU_PROVINSI, MENU_KABUPATEN, MENU_KECAMATAN, MENU_KELURAHAN] },

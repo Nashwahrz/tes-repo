@@ -12,14 +12,23 @@ export const getPenjualanPage = async (params = {}) => {
 export const createPenjualan = async (payload) =>
   (await api.post('/penjualan', payload)).data;
 
+export const updatePenjualan = async (id, payload) =>
+  (await api.put(`/penjualan/${id}`, payload)).data;
+
 export const approvePenjualan = async (id) =>
   (await api.post(`/penjualan/${id}/approve`)).data;
 
 export const cancelPenjualan = async (id, payload = {}) =>
   (await api.post(`/penjualan/${id}/cancel`, payload)).data;
 
+export const revisePenjualan = async (id, payload = {}) =>
+  (await api.post(`/penjualan/${id}/revise`, payload)).data;
+
 export const takeUnitPenjualan = async (id) =>
   (await api.post(`/penjualan/${id}/take-unit`)).data;
+
+export const verifikasiAdhPenjualan = async (id, payload = {}) =>
+  (await api.post(`/penjualan/${id}/verifikasi-adh`, payload)).data;
 
 export const downloadFakturPenjualanPdf = async (id, noSpk = '') => {
   const res = await api.get(`/penjualan/${id}/faktur-pdf`, {

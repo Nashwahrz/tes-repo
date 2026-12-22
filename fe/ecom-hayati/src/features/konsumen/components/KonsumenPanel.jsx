@@ -9,7 +9,7 @@ import ConfirmModal from '../../../shared/components/ConfirmModal';
 import KonsumenDetailView from './KonsumenDetailView';
 import { STATUS_LABEL } from '../form/konsumenFormConfig';
 import {
-  getKonsumens, getKonsumenPage, getKonsumen, verifyKonsumen, errorMessage, getMasterByKode, PAGE_SIZE,
+  getKonsumens, getKonsumenPage, getKonsumen, verifyKonsumen, errorMessage, PAGE_SIZE,
 } from '../../../api/authServices';
 
 // Ekstensi wajib ditulis: di Windows (huruf besar/kecil sama) './konsumen/KonsumenForm' terbaca sebagai konsumenForm.js
@@ -121,22 +121,7 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
 
   const reload = () => { silentRef.current = false; setLoading(true); setReloadKey((n) => n + 1); };
 
-  // BE hanya mengirim kode wilayah/agama/pekerjaan; namanya diambil per kode saat detail dibuka (hasilnya di-cache)
-  const [namesFor, setNamesFor] = useState({ id: null, names: {} });
   const detailId = detail?.id;
-  const detailNames = namesFor.id === detailId ? namesFor.names : {}; // nama milik detail lain tidak ikut tampil
-  useEffect(() => {
-    if (!detail) return undefined;
-    let active = true;
-    const refs = {
-      tempatLahir: ['/kabupaten-kotas', detail.fk_temp_lahir], kelurahan: ['/kelurahans', detail.fk_kelurahan],
-      kecamatan: ['/kecamatans', detail.fk_kecamatan], kabupaten: ['/kabupaten-kotas', detail.fk_kabupaten_kota],
-      provinsi: ['/provinsis', detail.fk_provinsi], agama: ['/agamas', detail.fk_agama], pekerjaan: ['/pekerjaans', detail.fk_pekerjaan],
-    };
-    Promise.all(Object.entries(refs).map(async ([k, [path, id]]) => [k, (await getMasterByKode(path, id).catch(() => null))?.name]))
-      .then((pairs) => { if (active) setNamesFor({ id: detailId, names: Object.fromEntries(pairs) }); });
-    return () => { active = false; };
-  }, [detailId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Segarkan detail dari BE; gagal = pakai data daftar
   useEffect(() => {
@@ -253,7 +238,6 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
       ) : detail ? (
         <KonsumenDetailView
           detail={detail}
-          names={detailNames}
           dealerName={dealerName(detail)}
           statusNode={statusTag(detail.status)}
           canEdit={can.ubah && detail.fk_me === userId}
@@ -274,8 +258,20 @@ function KonsumenPanel({ can, userId, onChanged, dealers = [], myDealerId = null
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h4M7 14h6" /><circle cx="16" cy="11" r="1.5" /></svg>
           Data Konsumen
         </h3>
-        {can.tambah && <button id="btn-konsumen-add" className="dash-btn solid" onClick={() => openForm()}>+ Tambah Konsumen</button>}
+        <div className="penjualan-head-actions">
+          <button
+            id="btn-konsumen-refresh"
+            type="button"
+            className="dash-btn outline sm"
+            disabled={loading}
+            onClick={reload}
+          >
+            Refresh
+          </button>
+          {can.tambah && <button id="btn-konsumen-add" className="dash-btn solid" onClick={() => openForm()}>+ Tambah Konsumen</button>}
+        </div>
       </div>
+
       <p className="dash-card-desc">Kelola dokumen KTP konsumen. Unggah foto KTP lalu pindai dengan OCR untuk mengisi data otomatis.</p>
 
       {can.mode === 'all' && myDealerId != null && (
