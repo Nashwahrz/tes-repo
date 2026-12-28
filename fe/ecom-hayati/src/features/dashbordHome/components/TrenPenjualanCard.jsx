@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Chart } from 'react-google-charts';
 import Icon from '../../../shared/components/Icon';
 import { SearchableFilterSelect } from '../../motor/components/MotorFilterToolbar';
+import { getTrenPenjualanChartOptions } from '../styles/chartOptions';
 
 const rupiah = (n) => `Rp ${new Intl.NumberFormat('id-ID').format(Number(n) || 0)}`;
 const numFmt = (n) => new Intl.NumberFormat('id-ID').format(Number(n) || 0);
@@ -124,35 +126,22 @@ export default function TrenPenjualanCard({
   const totalUnit = series.reduce((s, x) => s + x.unit, 0);
   const totalOmzet = series.reduce((s, x) => s + x.omzet, 0);
 
-  const W = 560;
-  const H = 190;
-  const PAD_X = 36;
-  const PAD_Y = 22;
-  const innerW = W - PAD_X * 2;
-  const innerH = H - PAD_Y * 2;
-
-  const values = series.map((s) => (metric === 'omzet' ? s.omzet : s.unit));
-  const maxVal = Math.max(1, ...values);
-
-  const points = series.map((s, idx) => {
-    const x =
-      series.length === 1
-        ? PAD_X + innerW / 2
-        : PAD_X + (idx / Math.max(series.length - 1, 1)) * innerW;
-    const val = metric === 'omzet' ? s.omzet : s.unit;
-    const y = PAD_Y + innerH - (val / maxVal) * innerH;
-    return { x, y, ...s };
-  });
-
-  const polylinePts = points.map((p) => `${p.x},${p.y}`).join(' ');
-  const areaPath =
-    points.length > 0
-      ? `M ${points[0].x},${PAD_Y + innerH} L ${points.map((p) => `${p.x},${p.y}`).join(' L ')} L ${points[points.length - 1].x},${PAD_Y + innerH} Z`
-      : '';
-
   const activePeriode = raw?.periode ?? periode;
   const topPeriodeLabel = formatTopPeriodeLabel(series, activePeriode);
-  const hovered = activeIdx != null ? points[activeIdx] : points[points.length - 1] ?? null;
+  const hovered = activeIdx != null ? series[activeIdx] : series[series.length - 1] ?? null;
+
+  const trenChartData = [
+    [
+      'Periode',
+      metric === 'omzet' ? 'Omzet (Rp)' : 'Unit Terjual',
+      { role: 'tooltip', type: 'string' },
+    ],
+    ...series.map((s) => [
+      formatAxisLabel(s.periode, activePeriode),
+      metric === 'omzet' ? s.omzet : s.unit,
+      `${s.periode}\n${numFmt(s.unit)} unit · ${rupiah(s.omzet)}`,
+    ]),
+  ];
 
   const buildInfoItems = () => {
     const items = [
@@ -380,82 +369,27 @@ export default function TrenPenjualanCard({
               {topPeriodeLabel}
             </div>
           )}
-          <div className="dash-linechart-wrap">
-            <svg
-              viewBox={`0 0 ${W} ${H}`}
-              className="dash-linechart-svg"
-              role="img"
-              aria-label="Grafik garis tren penjualan"
-            >
-              <defs>
-                <linearGradient id="trenAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#dc5200" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#dc5200" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-
-              {[0, 0.5, 1].map((ratio) => {
-                const y = PAD_Y + innerH * (1 - ratio);
-                const tickVal = maxVal * ratio;
-                return (
-                  <g key={ratio}>
-                    <line
-                      x1={PAD_X}
-                      y1={y}
-                      x2={W - PAD_X}
-                      y2={y}
-                      stroke="#e2e8f0"
-                      strokeDasharray="3 3"
-                    />
-                    <text x={PAD_X - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b">
-                      {metric === 'omzet' ? compactRupiah(tickVal).replace('Rp ', '') : numFmt(Math.round(tickVal))}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {areaPath && <path d={areaPath} fill="url(#trenAreaGrad)" />}
-              {points.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="#dc5200"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={polylinePts}
-                />
+          <div className="dash-gchart-wrap" data-testid="chart-tren-penjualan">
+            <Chart
+              chartType="AreaChart"
+              width="100%"
+              height="230px"
+              data={trenChartData}
+              options={getTrenPenjualanChartOptions(
+                metric,
+                series.map((s) => s.omzet),
               )}
-
-              {points.map((p, idx) => {
-                const isActive = hovered?.periode === p.periode;
-                return (
-                  <g
-                    key={p.periode}
-                    className="dash-linechart-point"
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={() => setActiveIdx(idx)}
-                  >
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isActive ? 6 : 4}
-                      fill={isActive ? '#b32400' : '#dc5200'}
-                      stroke="#fff"
-                      strokeWidth="2"
-                    />
-                    <text
-                      x={p.x}
-                      y={H - 4}
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fill="#475569"
-                    >
-                      {formatAxisLabel(p.periode, activePeriode)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+              chartEvents={[
+                {
+                  eventName: 'select',
+                  callback: ({ chartWrapper }) => {
+                    const sel = chartWrapper?.getChart()?.getSelection();
+                    const rowIdx = sel?.[0]?.row;
+                    if (rowIdx != null) setActiveIdx(rowIdx);
+                  },
+                },
+              ]}
+            />
           </div>
 
           {hovered && (

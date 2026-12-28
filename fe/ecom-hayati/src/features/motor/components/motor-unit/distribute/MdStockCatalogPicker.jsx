@@ -14,11 +14,16 @@ const PAGE_SIZE = 10;
 export default function MdStockCatalogPicker({
   dIdx = 0,
   rows = [],
+  filterOptionsSource = null,
   loading = false,
   serverMeta = null,
   onPageChange,
   serverSearch,
   onServerSearchChange,
+  serverMarketFilter,
+  onServerMarketChange,
+  serverColorFilter,
+  onServerColorChange,
   serverStockFilter,
   onServerStockFilterChange,
   dealer = null,
@@ -30,23 +35,29 @@ export default function MdStockCatalogPicker({
   const [localSearch, setLocalSearch] = useState('');
   const search = serverSearch !== undefined ? serverSearch : localSearch;
   const setSearch = onServerSearchChange ?? setLocalSearch;
-  const [marketFilter, setMarketFilter] = useState('');
-  const [colorFilter, setColorFilter] = useState('');
+  const [localMarketFilter, setLocalMarketFilter] = useState('');
+  const marketFilter = serverMarketFilter !== undefined ? serverMarketFilter : localMarketFilter;
+  const setMarketFilter = onServerMarketChange ?? setLocalMarketFilter;
+  const [localColorFilter, setLocalColorFilter] = useState('');
+  const colorFilter = serverColorFilter !== undefined ? serverColorFilter : localColorFilter;
+  const setColorFilter = onServerColorChange ?? setLocalColorFilter;
   const [localStockFilter, setLocalStockFilter] = useState(serverMeta ? 'all' : 'available');
   const stockFilter = serverStockFilter !== undefined ? serverStockFilter : localStockFilter;
   const setStockFilter = onServerStockFilterChange ?? setLocalStockFilter;
   const [onlySelected, setOnlySelected] = useState(false);
   const [page, setPage] = useState(1);
 
-  const optionSource = useMemo(
-    () =>
-      rows.map((r) => ({
-        item_code: r.item_code,
-        market_name: r.motor?.market_name || r.item_code,
-        color_description: r.motor?.color_description || '',
-      })),
-    [rows],
-  );
+  const optionSource = useMemo(() => {
+    const src =
+      Array.isArray(filterOptionsSource) && filterOptionsSource.length > 0
+        ? filterOptionsSource
+        : rows;
+    return src.map((r) => ({
+      item_code: r.item_code,
+      market_name: r.motor?.market_name || r.market_name || r.item_code,
+      color_description: r.motor?.color_description || r.color_description || '',
+    }));
+  }, [filterOptionsSource, rows]);
 
   const { marketOptions, colorOptions } = useMotorFilterOptions(
     optionSource,
@@ -210,16 +221,9 @@ export default function MdStockCatalogPicker({
     : Math.min(totalFiltered, safePage * PAGE_SIZE);
 
   return (
-    <div
-      style={{
-        background: '#fff',
-        border: '1px solid #e2e8f0',
-        borderRadius: 8,
-        padding: 12,
-      }}
-    >
+    <div className="motor-catalog-picker">
       <MotorFilterToolbar
-        style={{ marginTop: 0 }}
+        className="motor-catalog-toolbar"
         search={search}
         onSearchChange={(val) => {
           setSearch(val);
@@ -237,17 +241,8 @@ export default function MdStockCatalogPicker({
         colorTestId={`select-distribute-catalog-color-${dIdx}`}
       />
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+      <div className="motor-catalog-filter-row">
+        <div className="motor-catalog-checkboxes">
           {[
             { key: 'available', label: 'Stok Tersedia' },
             { key: 'empty', label: 'Stok Kosong' },
@@ -255,14 +250,7 @@ export default function MdStockCatalogPicker({
           ].map((opt) => (
             <label
               key={opt.key}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 12.5,
-                color: '#475569',
-                cursor: 'pointer',
-              }}
+              className="motor-catalog-checkbox-label"
             >
               <input
                 type="checkbox"
@@ -278,16 +266,7 @@ export default function MdStockCatalogPicker({
             </label>
           ))}
 
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12.5,
-              color: '#475569',
-              cursor: 'pointer',
-            }}
-          >
+          <label className="motor-catalog-checkbox-label">
             <input
               type="checkbox"
               data-testid={`checkbox-distribute-only-selected-${dIdx}`}
@@ -301,43 +280,20 @@ export default function MdStockCatalogPicker({
           </label>
         </div>
 
-        <span className="acc-muted" style={{ fontSize: 12.5 }}>
+        <span className="acc-muted motor-catalog-count">
           Menampilkan {startIdx}–{endIdx} dari {totalFiltered} varian
         </span>
       </div>
 
       {selectedEntries.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 6,
-            padding: '8px 10px',
-            marginTop: 10,
-            marginBottom: 10,
-            borderRadius: 8,
-            background: '#f0fdf4',
-            border: '1px solid #bbf7d0',
-          }}
-        >
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: '#166534', marginRight: 4 }}>
+        <div className="motor-catalog-selected-bar">
+          <span className="motor-catalog-selected-title">
             Dipilih ({selectedEntries.length} varian · {totalSelectedUnits} unit):
           </span>
           {selectedEntries.map((entry) => (
             <span
               key={entry.item_code}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '2px 8px',
-                borderRadius: 999,
-                background: '#fff',
-                border: '1px solid #86efac',
-                fontSize: 12,
-                color: '#14532d',
-              }}
+              className="motor-catalog-selected-chip"
             >
               <span>
                 {entry.market_name}
@@ -352,15 +308,7 @@ export default function MdStockCatalogPicker({
                     0,
                   )
                 }
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: 0,
-                  cursor: 'pointer',
-                  color: '#15803d',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
+                className="motor-catalog-chip-remove"
                 title={`Hapus ${entry.market_name}`}
                 aria-label={`Hapus ${entry.market_name}`}
               >
@@ -370,8 +318,7 @@ export default function MdStockCatalogPicker({
           ))}
           <button
             type="button"
-            className="dash-btn outline sm"
-            style={{ marginLeft: 'auto' }}
+            className="dash-btn outline sm motor-catalog-reset-btn"
             onClick={() => onChangeItems([])}
           >
             Reset Pilihan
@@ -380,11 +327,11 @@ export default function MdStockCatalogPicker({
       )}
 
       {loading && !onlySelected ? (
-        <div style={{ marginTop: 10 }}>
+        <div className="motor-catalog-gap-top">
           <Loading rows={4} />
         </div>
       ) : displayRows.length === 0 ? (
-        <p className="dash-empty" style={{ marginTop: 10 }}>
+        <p className="dash-empty motor-catalog-gap-top">
           {onlySelected
             ? 'Belum ada unit yang dipilih.'
             : search
@@ -392,15 +339,15 @@ export default function MdStockCatalogPicker({
               : 'Data stok Main Dealer belum tersedia.'}
         </p>
       ) : (
-        <div className="dash-table-wrap" style={{ marginTop: 10 }}>
+        <div className="dash-table-wrap motor-catalog-gap-top">
           <table className="dash-table">
             <thead>
               <tr>
-                <th style={{ width: 42, textAlign: 'center' }}>Pilih</th>
+                <th className="motor-catalog-col-pick">Pilih</th>
                 <th>Motor & Warna</th>
-                {dealer && <th style={{ width: 110, textAlign: 'center' }}>Stok Dealer</th>}
-                <th style={{ width: 120, textAlign: 'center' }}>Sisa Stok MD</th>
-                <th style={{ width: 165, textAlign: 'center' }}>Qty Distribusi</th>
+                {dealer && <th className="motor-catalog-col-dealer">Stok Dealer</th>}
+                <th className="motor-catalog-col-md">Sisa Stok MD</th>
+                <th className="motor-catalog-col-qty">Qty Distribusi</th>
               </tr>
             </thead>
             <tbody>
@@ -412,12 +359,9 @@ export default function MdStockCatalogPicker({
                 return (
                   <tr
                     key={r.item_code}
-                    style={{
-                      background: checked ? '#f0fdf4' : undefined,
-                      opacity: disabled && !checked ? 0.6 : 1,
-                    }}
+                    className={`motor-catalog-row${checked ? ' is-checked' : ''}${disabled && !checked ? ' is-disabled' : ''}`}
                   >
-                    <td style={{ textAlign: 'center' }}>
+                    <td className="motor-catalog-cell-center">
                       <input
                         type="checkbox"
                         data-testid={`checkbox-distribute-unit-${dIdx}-${r.item_code}`}
@@ -429,7 +373,7 @@ export default function MdStockCatalogPicker({
                     </td>
                     <td
                       onClick={() => !disabled && toggleRow(r)}
-                      style={{ cursor: disabled ? 'default' : 'pointer' }}
+                      className={`motor-catalog-cell-clickable${disabled ? ' is-disabled' : ''}`}
                     >
                       <div><strong>{r.market_name}</strong></div>
                       <div className="acc-muted motor-subtext">
@@ -438,21 +382,20 @@ export default function MdStockCatalogPicker({
                       </div>
                     </td>
                     {dealer && (
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="motor-catalog-cell-center">
                         <span className="motor-qty-pill">{r.dealerAvail}</span>
                       </td>
                     )}
-                    <td style={{ textAlign: 'center' }}>
+                    <td className="motor-catalog-cell-center">
                       <span className={`motor-qty-pill ${r.maxAvail > 0 ? 'is-available' : ''}`}>
                         {r.maxAvail}
                       </span>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                      <div className="motor-catalog-qty-wrap">
                         <button
                           type="button"
-                          className="dash-btn outline sm"
-                          style={{ minWidth: 28, padding: '2px 8px' }}
+                          className="dash-btn outline sm motor-catalog-qty-btn"
                           disabled={qty <= 0}
                           onClick={() => setItemQty(r, qty - 1)}
                           aria-label={`Kurangi qty ${r.item_code}`}
@@ -462,8 +405,7 @@ export default function MdStockCatalogPicker({
                         <input
                           type="number"
                           data-testid={`input-distribute-qty-${dIdx}-${r.item_code}`}
-                          className="dash-input"
-                          style={{ width: 60, textAlign: 'center', marginBottom: 0, padding: '4px 6px' }}
+                          className="dash-input motor-catalog-qty-input"
                           min={0}
                           max={r.maxAvail}
                           disabled={disabled && !checked}
@@ -473,8 +415,7 @@ export default function MdStockCatalogPicker({
                         />
                         <button
                           type="button"
-                          className="dash-btn outline sm"
-                          style={{ minWidth: 28, padding: '2px 8px' }}
+                          className="dash-btn outline sm motor-catalog-qty-btn"
                           disabled={disabled || qty >= r.maxAvail}
                           onClick={() => setItemQty(r, qty + 1)}
                           aria-label={`Tambah qty ${r.item_code}`}

@@ -330,3 +330,12 @@
 .dash-stok-more {
   margin-top: 8px;
 }
+
+.dash-section-refresh {
+  margin-left: auto;
+}
+
+.dash-gchart-wrap {
+  width: 100%;
+  min-height: 220px;
+}
