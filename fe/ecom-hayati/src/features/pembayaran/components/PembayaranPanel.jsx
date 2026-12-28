@@ -10,8 +10,10 @@ import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import Toast from '../../../shared/components/Toast';
 import IconButton from '../../../shared/components/IconButton';
+import Icon from '../../../shared/components/Icon';
 import PembayaranDetailModal from './PembayaranDetailModal';
 import { isMainDealer } from '../../motor/utils/formatters';
+import '../../motor/styles/motor.css';
 
 const PembayaranFlow = lazy(() => import('./PembayaranFlow.jsx'));
 
@@ -39,6 +41,7 @@ export default function PembayaranPanel({
   const [downloadingId, setDownloadingId] = useState(null);
 
   const [query, setQuery] = useState('');
+  const [metode, setMetode] = useState('');
   const [dealerId, setDealerId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -53,6 +56,7 @@ export default function PembayaranPanel({
   const fetchPembayaran = async (
     targetPage = page,
     searchTerm = query,
+    metodeFilter = metode,
     dealerFilter = dealerId,
     dateFrom = from,
     dateTo = to,
@@ -64,6 +68,7 @@ export default function PembayaranPanel({
         page: targetPage,
         per_page: 10,
         ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+        ...(metodeFilter ? { metode_pembayaran: metodeFilter } : {}),
         ...(dealerFilter ? { fk_dealer: dealerFilter } : {}),
         ...(dateFrom ? { tanggal_dari: dateFrom } : {}),
         ...(dateTo ? { tanggal_sampai: dateTo } : {}),
@@ -79,11 +84,11 @@ export default function PembayaranPanel({
 
   useDebouncedEffect(() => {
     if (!canLihat) return;
-    fetchPembayaran(page, query, dealerId, from, to);
-  }, [page, query, dealerId, from, to, canLihat]);
+    fetchPembayaran(page, query, metode, dealerId, from, to);
+  }, [page, query, metode, dealerId, from, to, canLihat]);
 
   useAutoRefresh(
-    () => fetchPembayaran(page, query, dealerId, from, to, { silent: true }),
+    () => fetchPembayaran(page, query, metode, dealerId, from, to, { silent: true }),
     { enabled: canLihat && !(payFlowOpen || detailRow) },
   );
 
@@ -111,8 +116,6 @@ export default function PembayaranPanel({
     { label: 'Total Nominal (Halaman Ini)', value: rupiah(totalNominalPage) },
   ];
 
-  const hasFilter = query.trim() || dealerId || from || to;
-
   return (
     <div>
       <Toast kind="success" message={success} onClose={() => setSuccess('')} />
@@ -128,7 +131,7 @@ export default function PembayaranPanel({
               setSuccess(msg);
               setPayFlowOpen(false);
               setPage(1);
-              fetchPembayaran(1, query, dealerId, from, to);
+              fetchPembayaran(1, query, metode, dealerId, from, to);
             }}
             onError={setError}
           />
@@ -146,10 +149,12 @@ export default function PembayaranPanel({
             <div className="penjualan-head-actions">
               <span className="dash-badge">{meta.total} pembayaran</span>
               <button
+                id="btn-pembayaran-refresh"
                 type="button"
+                data-testid="button-pembayaran-refresh"
                 className="dash-btn outline sm"
                 disabled={loading}
-                onClick={() => fetchPembayaran(page, query, dealerId, from, to)}
+                onClick={() => fetchPembayaran(page, query, metode, dealerId, from, to)}
               >
                 Refresh
               </button>
@@ -197,64 +202,135 @@ export default function PembayaranPanel({
               }}
               placeholder="Cari no. kwitansi, faktur, SPK, atau konsumen..."
             />
-            {canFilterDealer && (
+            <div className="motor-filter-group">
               <select
-                id="filter-pembayaran-dealer"
+                id="filter-pembayaran-metode"
                 className="dash-input dash-select-filter"
-                value={dealerId}
-                aria-label="Filter dealer"
+                value={metode}
+                aria-label="Filter metode pembayaran"
                 onChange={(e) => {
-                  setDealerId(e.target.value);
+                  setMetode(e.target.value);
                   setPage(1);
                 }}
               >
-                <option value="">Semua Dealer</option>
-                {sortedDealers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.dealer_name}
-                  </option>
-                ))}
+                <option value="">Semua Metode</option>
+                <option value="CASH">CASH</option>
+                <option value="TRANSFER">TRANSFER</option>
               </select>
+              {metode && (
+                <button
+                  id="btn-clear-pembayaran-metode"
+                  type="button"
+                  data-testid="button-clear-pembayaran-metode"
+                  className="motor-filter-clear"
+                  onClick={() => {
+                    setMetode('');
+                    setPage(1);
+                  }}
+                  title="Hapus filter metode pembayaran"
+                  aria-label="Hapus filter metode pembayaran"
+                >
+                  <Icon name="close" size={15} strokeWidth={2.2} />
+                </button>
+              )}
+            </div>
+            {canFilterDealer && (
+              <div className="motor-filter-group">
+                <select
+                  id="filter-pembayaran-dealer"
+                  className="dash-input dash-select-filter"
+                  value={dealerId}
+                  aria-label="Filter dealer"
+                  onChange={(e) => {
+                    setDealerId(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Semua Dealer</option>
+                  {sortedDealers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.dealer_name}
+                    </option>
+                  ))}
+                </select>
+                {dealerId && (
+                  <button
+                    id="btn-clear-pembayaran-dealer"
+                    type="button"
+                    data-testid="button-clear-pembayaran-dealer"
+                    className="motor-filter-clear"
+                    onClick={() => {
+                      setDealerId('');
+                      setPage(1);
+                    }}
+                    title="Hapus filter dealer"
+                    aria-label="Hapus filter dealer"
+                  >
+                    <Icon name="close" size={15} strokeWidth={2.2} />
+                  </button>
+                )}
+              </div>
             )}
-            <input
-              id="filter-pembayaran-from"
-              type="date"
-              className="dash-input dash-select-filter"
-              value={from}
-              max={to || undefined}
-              aria-label="Dari tanggal"
-              onChange={(e) => {
-                setFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-            <input
-              id="filter-pembayaran-to"
-              type="date"
-              className="dash-input dash-select-filter"
-              value={to}
-              min={from || undefined}
-              aria-label="Sampai tanggal"
-              onChange={(e) => {
-                setTo(e.target.value);
-                setPage(1);
-              }}
-            />
-            {hasFilter && (
-              <button
-                type="button"
-                className="dash-btn outline sm"
-                onClick={() => {
-                  setQuery('');
-                  setDealerId('');
-                  setFrom('');
-                  setTo('');
+            <div className="motor-filter-group">
+              <input
+                id="filter-pembayaran-from"
+                type="date"
+                className="dash-input dash-select-filter"
+                value={from}
+                max={to || undefined}
+                aria-label="Dari tanggal"
+                onChange={(e) => {
+                  setFrom(e.target.value);
                   setPage(1);
                 }}
-              >
-                Reset
-              </button>
-            )}
+              />
+              {from && (
+                <button
+                  id="btn-clear-pembayaran-date-from"
+                  type="button"
+                  data-testid="button-clear-pembayaran-date-from"
+                  className="motor-filter-clear"
+                  onClick={() => {
+                    setFrom('');
+                    setPage(1);
+                  }}
+                  title="Hapus filter dari tanggal"
+                  aria-label="Hapus filter dari tanggal"
+                >
+                  <Icon name="close" size={15} strokeWidth={2.2} />
+                </button>
+              )}
+            </div>
+            <div className="motor-filter-group">
+              <input
+                id="filter-pembayaran-to"
+                type="date"
+                className="dash-input dash-select-filter"
+                value={to}
+                min={from || undefined}
+                aria-label="Sampai tanggal"
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setPage(1);
+                }}
+              />
+              {to && (
+                <button
+                  id="btn-clear-pembayaran-date-to"
+                  type="button"
+                  data-testid="button-clear-pembayaran-date-to"
+                  className="motor-filter-clear"
+                  onClick={() => {
+                    setTo('');
+                    setPage(1);
+                  }}
+                  title="Hapus filter sampai tanggal"
+                  aria-label="Hapus filter sampai tanggal"
+                >
+                  <Icon name="close" size={15} strokeWidth={2.2} />
+                </button>
+              )}
+            </div>
           </div>
 
           {loading ? (

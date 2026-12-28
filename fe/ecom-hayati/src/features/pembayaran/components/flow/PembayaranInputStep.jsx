@@ -27,7 +27,9 @@ export default function PembayaranInputStep({
       <div className="dash-card-head">
         <h3>2. Input & Konfirmasi Pembayaran</h3>
         <button
+          id="btn-pembayaran-input-back"
           type="button"
+          data-testid="button-pembayaran-input-back"
           className="dash-btn outline sm"
           onClick={onBack}
         >
@@ -104,7 +106,9 @@ export default function PembayaranInputStep({
           <small className="acc-muted" style={{ display: 'inline-flex', gap: 8, marginTop: 4 }}>
             <span>File dipilih: {payForm.bukti_transfer.name}</span>
             <button
+              id="btn-pembayaran-clear-file"
               type="button"
+              data-testid="button-pembayaran-clear-file"
               className="dash-btn outline sm"
               onClick={() => setPayForm((p) => ({ ...p, bukti_transfer: null }))}
             >
@@ -131,7 +135,9 @@ export default function PembayaranInputStep({
 
       <div className="dash-modal-actions" style={{ marginTop: 20 }}>
         <button
+          id="btn-pembayaran-prev"
           type="button"
+          data-testid="button-pembayaran-prev"
           className="dash-btn outline"
           disabled={saving}
           onClick={onBack}

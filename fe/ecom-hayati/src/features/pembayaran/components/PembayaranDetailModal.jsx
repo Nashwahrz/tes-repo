@@ -71,6 +71,7 @@ export default function PembayaranDetailModal({
           <button
             type="button"
             id="btn-pembayaran-konsumen-detail"
+            data-testid="button-pembayaran-konsumen-detail"
             className="motor-info-btn"
             title="Lihat Detail Data Konsumen"
             aria-label="Lihat Detail Data Konsumen"
@@ -91,6 +92,7 @@ export default function PembayaranDetailModal({
             <button
               type="button"
               id="btn-pembayaran-stnk-detail"
+              data-testid="button-pembayaran-stnk-detail"
               className="motor-info-btn"
               title="Lihat Detail Data STNK"
               aria-label="Lihat Detail Data STNK"
@@ -111,6 +113,7 @@ export default function PembayaranDetailModal({
           <button
             type="button"
             id="btn-pembayaran-motor-detail"
+            data-testid="button-pembayaran-motor-detail"
             className="motor-info-btn"
             title="Lihat Detail Unit Motor"
             aria-label="Lihat Detail Unit Motor"
@@ -141,7 +144,9 @@ export default function PembayaranDetailModal({
           <div className="konsumen-sale-ktp-wrap">
             {isBuktiPdf ? (
               <a
+                id="link-pembayaran-bukti-pdf"
                 href={buktiSrc}
+                data-testid="link-pembayaran-bukti-pdf"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="dash-btn outline sm"

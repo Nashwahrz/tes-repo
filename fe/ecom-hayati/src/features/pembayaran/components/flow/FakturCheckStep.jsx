@@ -31,6 +31,7 @@ export default function FakturCheckStep({
         <h3>1. Cek Faktur Penjualan</h3>
         <button
           id="btn-pembayaran-back"
+          data-testid="button-pembayaran-back"
           type="button"
           className="dash-btn outline sm"
           onClick={onClose}
@@ -98,6 +99,7 @@ export default function FakturCheckStep({
                   <button
                     type="button"
                     id="btn-faktur-konsumen-detail"
+                    data-testid="button-faktur-konsumen-detail"
                     className="motor-info-btn"
                     title="Lihat Detail Data Konsumen"
                     aria-label="Lihat Detail Data Konsumen"
@@ -118,6 +120,7 @@ export default function FakturCheckStep({
                     <button
                       type="button"
                       id="btn-faktur-stnk-detail"
+                      data-testid="button-faktur-stnk-detail"
                       className="motor-info-btn"
                       title="Lihat Detail Data STNK"
                       aria-label="Lihat Detail Data STNK"
@@ -139,6 +142,7 @@ export default function FakturCheckStep({
                   <button
                     type="button"
                     id="btn-faktur-motor-detail"
+                    data-testid="button-faktur-motor-detail"
                     className="motor-info-btn"
                     title="Lihat Detail Unit Motor"
                     aria-label="Lihat Detail Unit Motor"
@@ -159,7 +163,13 @@ export default function FakturCheckStep({
       )}
 
       <div className="dash-modal-actions" style={{ marginTop: 20 }}>
-        <button type="button" className="dash-btn outline" onClick={onClose}>
+        <button
+          id="btn-pembayaran-cancel"
+          type="button"
+          data-testid="button-pembayaran-cancel"
+          className="dash-btn outline"
+          onClick={onClose}
+        >
           {canBayar ? 'Batal' : 'Tutup'}
         </button>
         {canBayar && (
