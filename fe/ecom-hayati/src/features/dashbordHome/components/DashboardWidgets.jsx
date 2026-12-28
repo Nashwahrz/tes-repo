@@ -235,8 +235,8 @@ export default function DashboardWidgets({
   loading,
   canWidget,
   filters,
-  trenPeriode,
-  onChangeTrenPeriode,
+  trenFilters,
+  onChangeTrenFilters,
   stokBatas,
   onChangeStokBatas,
   dealerName,
@@ -508,8 +508,8 @@ export default function DashboardWidgets({
             {canWidget('trenPenjualan') && (
               <TrenPenjualanCard
                 raw={widgets.trenPenjualan}
-                periode={trenPeriode}
-                onChangePeriode={onChangeTrenPeriode}
+                trenFilters={trenFilters}
+                onChangeTrenFilters={onChangeTrenFilters}
                 onInfo={setInfoModal}
                 onViewAll={() => onSelect(MENU_PENJUALAN)}
               />

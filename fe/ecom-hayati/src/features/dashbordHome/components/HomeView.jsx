@@ -33,7 +33,13 @@ function HomeView({
   const [dealerId, setDealerId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [trenPeriode, setTrenPeriode] = useState('harian');
+  const [trenFilters, setTrenFilters] = useState({
+    periode: 'harian',
+    market_name: '',
+    warna: '',
+    tanggal_dari: '',
+    tanggal_sampai: '',
+  });
   const [stokBatas, setStokBatas] = useState(3);
 
   const filters = useMemo(
@@ -54,7 +60,7 @@ function HomeView({
   } = useDashboardWidgets({
     can: hasPerm,
     filters,
-    trenPeriode,
+    trenFilters,
     stokBatas,
     enabled: active,
   });
@@ -86,7 +92,7 @@ function HomeView({
       {hasAnyWidget && (
         <>
           <div className="dash-card dash-filter-card">
-            <div className="dash-filter-head" style={{ marginBottom: 10 }}>
+            <div className="dash-filter-head">
               <h3><Icon name="grid" size={16} /> Filter Ringkasan Dashboard</h3>
               <button
                 id="btn-dashboard-refresh"
@@ -99,7 +105,7 @@ function HomeView({
                 Refresh
               </button>
             </div>
-            <div className="dash-toolbar" style={{ marginBottom: 0 }}>
+            <div className="dash-toolbar">
               {canFilterDealer && (
                 <select
                   id="dashboard-filter-dealer"
@@ -155,8 +161,8 @@ function HomeView({
             loading={widgetsLoading}
             canWidget={canWidget}
             filters={filters}
-            trenPeriode={trenPeriode}
-            onChangeTrenPeriode={setTrenPeriode}
+            trenFilters={trenFilters}
+            onChangeTrenFilters={setTrenFilters}
             stokBatas={stokBatas}
             onChangeStokBatas={setStokBatas}
             dealerName={dealers.find((d) => String(d.id) === String(dealerId))?.dealer_name}

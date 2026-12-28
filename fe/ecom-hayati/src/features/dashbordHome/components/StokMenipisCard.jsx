@@ -73,8 +73,8 @@ export default function StokMenipisCard({
         </button>
       </div>
 
-      <div className="dash-toolbar" style={{ marginBottom: 10 }}>
-        <div className="dash-tabs" role="tablist" aria-label="Filter status stok menipis" style={{ marginBottom: 0 }}>
+      <div className="dash-toolbar dash-stok-toolbar">
+        <div className="dash-tabs dash-stok-tabs" role="tablist" aria-label="Filter status stok menipis">
           {[
             ['all', `Semua (${numFmt(items.length)})`],
             ['habis', `Habis (${numFmt(habisCount)})`],
@@ -108,12 +108,11 @@ export default function StokMenipisCard({
           <option value={10}>Batas: ≤ 10 unit</option>
         </select>
 
-        <div className="motor-filter-group" style={{ flex: 1, minWidth: 200 }}>
+        <div className="motor-filter-group dash-stok-search-group">
           <input
             type="search"
             data-testid="input-stok-menipis-search"
-            className="dash-input dash-widget-search"
-            style={{ marginBottom: 0 }}
+            className="dash-input dash-widget-search dash-stok-search-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari model, warna, kode item, atau dealer..."
@@ -170,7 +169,7 @@ export default function StokMenipisCard({
               );
             })}
           </div>
-          <p className="dash-more" style={{ marginTop: 8 }}>
+          <p className="dash-more dash-stok-more">
             Menampilkan {numFmt(filtered.length)} dari {numFmt(items.length)} item (batas ≤ {numFmt(activeBatas)} unit)
           </p>
         </>

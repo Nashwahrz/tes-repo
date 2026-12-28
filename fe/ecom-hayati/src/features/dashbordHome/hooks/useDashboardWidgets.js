@@ -5,16 +5,22 @@ import { DASHBOARD_WIDGETS } from '../../../api/authServices';
 export function useDashboardWidgets({
   can,
   filters,
-  trenPeriode = 'harian',
+  trenFilters = { periode: 'harian' },
   stokBatas = 3,
   enabled = true,
 }) {
   const [debouncedFilters, setDebouncedFilters] = useState(filters);
+  const [debouncedTrenFilters, setDebouncedTrenFilters] = useState(trenFilters);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedFilters(filters), 350);
     return () => clearTimeout(t);
   }, [filters]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedTrenFilters(trenFilters), 350);
+    return () => clearTimeout(t);
+  }, [trenFilters]);
 
   const permitted = useMemo(
     () => (typeof can === 'function' ? DASHBOARD_WIDGETS.filter((w) => can(w.perm)) : []),
@@ -25,7 +31,20 @@ export function useDashboardWidgets({
     queries: permitted.map((w) => {
       const params =
         w.key === 'trenPenjualan'
-          ? { ...debouncedFilters, periode: trenPeriode }
+          ? {
+              ...debouncedFilters,
+              periode: debouncedTrenFilters.periode || 'harian',
+              ...(debouncedTrenFilters.market_name
+                ? { market_name: debouncedTrenFilters.market_name }
+                : {}),
+              ...(debouncedTrenFilters.warna ? { warna: debouncedTrenFilters.warna } : {}),
+              ...(debouncedTrenFilters.tanggal_dari
+                ? { tanggal_dari: debouncedTrenFilters.tanggal_dari }
+                : {}),
+              ...(debouncedTrenFilters.tanggal_sampai
+                ? { tanggal_sampai: debouncedTrenFilters.tanggal_sampai }
+                : {}),
+            }
           : w.key === 'stokMenipis'
             ? { ...debouncedFilters, batas: stokBatas }
             : debouncedFilters;
