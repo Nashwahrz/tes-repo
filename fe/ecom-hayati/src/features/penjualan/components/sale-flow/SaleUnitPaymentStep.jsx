@@ -36,6 +36,8 @@ export default function SaleUnitPaymentStep({
       <div className="dash-card-head">
         <h3>3. Pemilihan Unit & Pembayaran</h3>
         <button
+          id="btn-sale-unit-back"
+          data-testid="button-sale-unit-back"
           type="button"
           className="dash-btn outline sm"
           disabled={saving}
@@ -161,7 +163,14 @@ export default function SaleUnitPaymentStep({
       </div>
 
       <div className="dash-modal-actions">
-        <button type="button" className="dash-btn outline" disabled={saving} onClick={onBack}>
+        <button
+          id="btn-sale-unit-prev"
+          data-testid="button-sale-unit-prev"
+          type="button"
+          className="dash-btn outline"
+          disabled={saving}
+          onClick={onBack}
+        >
           ← Kembali
         </button>
         <button

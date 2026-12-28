@@ -32,6 +32,7 @@ export default function SaleKonsumenStep({
         <h3>1. Data Konsumen</h3>
         <button
           id="btn-sale-konsumen-back"
+          data-testid="button-sale-konsumen-back"
           type="button"
           className="dash-btn outline sm"
           onClick={onClose}
@@ -108,6 +109,7 @@ export default function SaleKonsumenStep({
       <div className="dash-modal-actions">
         <button
           id="btn-sale-konsumen-cancel"
+          data-testid="button-sale-konsumen-cancel"
           type="button"
           className="dash-btn outline"
           onClick={onClose}

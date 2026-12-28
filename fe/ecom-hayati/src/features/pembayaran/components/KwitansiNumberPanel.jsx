@@ -11,8 +11,10 @@ import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import Toast from '../../../shared/components/Toast';
 import Modal from '../../../shared/components/Modal';
+import Icon from '../../../shared/components/Icon';
 import { fmtWaktu } from '../../../shared/utils/formatDate';
 import { isMainDealer } from '../../motor/utils/formatters';
+import '../../motor/styles/motor.css';
 
 const STATUS_CFG = {
   AVAILABLE: { label: 'Tersedia', cls: 'diterima' },
@@ -30,7 +32,7 @@ export default function KwitansiNumberPanel({
 }) {
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
-  const [summaryData, setSummaryData] = useState(null);
+  const [summaryData, setSummaryData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -59,14 +61,17 @@ export default function KwitansiNumberPanel({
     ...dealers.filter((d) => !isMainDealer(d)),
   ];
 
-  const fetchSummary = async (dealerFilter = dealerId) => {
+  const singleDealerId = dealers.length === 1 ? String(dealers[0].id) : '';
+  const effectiveDealerId = dealerId || singleDealerId;
+
+  const fetchSummary = async (dealerFilter = effectiveDealerId) => {
     try {
       const res = await getKwitansiNumbersSummary({
         ...(dealerFilter ? { fk_dealer: dealerFilter } : {}),
       });
-      setSummaryData(res?.data ?? res ?? null);
+      setSummaryData(res.data);
     } catch {
-
+      setSummaryData([]);
     }
   };
 
@@ -97,13 +102,13 @@ export default function KwitansiNumberPanel({
 
   useDebouncedEffect(() => {
     fetchList(page, query, dealerId, statusFilter);
-    fetchSummary(dealerId);
-  }, [page, query, dealerId, statusFilter]);
+    fetchSummary(effectiveDealerId);
+  }, [page, query, dealerId, statusFilter, effectiveDealerId]);
 
   useAutoRefresh(
     () => {
       fetchList(page, query, dealerId, statusFilter, { silent: true });
-      fetchSummary(dealerId);
+      fetchSummary(effectiveDealerId);
     },
     { enabled: !generateOpen },
   );
@@ -132,7 +137,7 @@ export default function KwitansiNumberPanel({
       setGenerateOpen(false);
       setPage(1);
       fetchList(1, query, dealerId, statusFilter);
-      fetchSummary(dealerId);
+      fetchSummary(effectiveDealerId);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -140,17 +145,19 @@ export default function KwitansiNumberPanel({
     }
   };
 
-  const sumTotal = summaryData?.total ?? summaryData?.total_nomor ?? meta.total;
-  const sumTersedia = summaryData?.tersedia ?? summaryData?.available ?? 0;
-  const sumTerpakai = summaryData?.terpakai ?? summaryData?.used ?? 0;
+  const scopedSummary = effectiveDealerId
+    ? summaryData.filter((item) => String(item.fk_dealer) === String(effectiveDealerId))
+    : summaryData;
+
+  const sumTotal = scopedSummary.reduce((sum, item) => sum + Number(item.total), 0);
+  const sumTersedia = scopedSummary.reduce((sum, item) => sum + Number(item.tersedia), 0);
+  const sumTerpakai = scopedSummary.reduce((sum, item) => sum + Number(item.terpakai), 0);
 
   const summary = [
     { label: 'Total Nomor', value: sumTotal, unit: 'Nomor' },
     { label: 'Tersedia', value: sumTersedia, unit: 'Nomor' },
     { label: 'Terpakai', value: sumTerpakai, unit: 'Nomor' },
   ];
-
-  const hasFilter = query.trim() || dealerId || statusFilter;
 
   return (
     <div>
@@ -168,12 +175,14 @@ export default function KwitansiNumberPanel({
         <div className="penjualan-head-actions">
           <span className="dash-badge">{meta.total} nomor</span>
           <button
+            id="btn-kwitansi-refresh"
             type="button"
+            data-testid="button-kwitansi-refresh"
             className="dash-btn outline sm"
             disabled={loading}
             onClick={() => {
               fetchList(page, query, dealerId, statusFilter);
-              fetchSummary(dealerId);
+              fetchSummary(effectiveDealerId);
             }}
           >
             Refresh
@@ -223,52 +232,74 @@ export default function KwitansiNumberPanel({
           placeholder="Cari nomor kwitansi..."
         />
         {canFilterDealer && (
+          <div className="motor-filter-group">
+            <select
+              id="filter-kwitansi-dealer"
+              className="dash-input dash-select-filter"
+              value={dealerId}
+              aria-label="Filter dealer"
+              onChange={(e) => {
+                setDealerId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Semua Dealer</option>
+              {sortedDealers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.dealer_name}
+                </option>
+              ))}
+            </select>
+            {dealerId && (
+              <button
+                id="btn-clear-kwitansi-dealer"
+                type="button"
+                data-testid="button-clear-kwitansi-dealer"
+                className="motor-filter-clear"
+                onClick={() => {
+                  setDealerId('');
+                  setPage(1);
+                }}
+                title="Hapus filter dealer"
+                aria-label="Hapus filter dealer"
+              >
+                <Icon name="close" size={15} strokeWidth={2.2} />
+              </button>
+            )}
+          </div>
+        )}
+        <div className="motor-filter-group">
           <select
-            id="filter-kwitansi-dealer"
+            id="filter-kwitansi-status"
             className="dash-input dash-select-filter"
-            value={dealerId}
-            aria-label="Filter dealer"
+            value={statusFilter}
+            aria-label="Filter status"
             onChange={(e) => {
-              setDealerId(e.target.value);
+              setStatusFilter(e.target.value);
               setPage(1);
             }}
           >
-            <option value="">Semua Dealer</option>
-            {sortedDealers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.dealer_name}
-              </option>
-            ))}
+            <option value="">Semua Status</option>
+            <option value="TERSEDIA">Tersedia</option>
+            <option value="TERPAKAI">Terpakai</option>
           </select>
-        )}
-        <select
-          id="filter-kwitansi-status"
-          className="dash-input dash-select-filter"
-          value={statusFilter}
-          aria-label="Filter status"
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Semua Status</option>
-          <option value="AVAILABLE">Tersedia</option>
-          <option value="USED">Terpakai</option>
-        </select>
-        {hasFilter && (
-          <button
-            type="button"
-            className="dash-btn outline sm"
-            onClick={() => {
-              setQuery('');
-              setDealerId('');
-              setStatusFilter('');
-              setPage(1);
-            }}
-          >
-            Reset
-          </button>
-        )}
+          {statusFilter && (
+            <button
+              id="btn-clear-kwitansi-status"
+              type="button"
+              data-testid="button-clear-kwitansi-status"
+              className="motor-filter-clear"
+              onClick={() => {
+                setStatusFilter('');
+                setPage(1);
+              }}
+              title="Hapus filter status"
+              aria-label="Hapus filter status"
+            >
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -329,7 +360,9 @@ export default function KwitansiNumberPanel({
           <div className="dash-modal-head">
             <h3>Generate Nomor Kwitansi</h3>
             <button
+              id="btn-kwitansi-modal-close"
               type="button"
+              data-testid="button-kwitansi-modal-close"
               className="dash-modal-close"
               onClick={() => !generating && setGenerateOpen(false)}
               aria-label="Tutup"
@@ -380,7 +413,9 @@ export default function KwitansiNumberPanel({
 
           <div className="dash-modal-actions" style={{ marginTop: 20 }}>
             <button
+              id="btn-kwitansi-generate-cancel"
               type="button"
+              data-testid="button-kwitansi-generate-cancel"
               className="dash-btn outline"
               disabled={generating}
               onClick={() => setGenerateOpen(false)}

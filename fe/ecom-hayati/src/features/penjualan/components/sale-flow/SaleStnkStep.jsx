@@ -125,6 +125,8 @@ export default function SaleStnkStep({
       <div className="dash-card-head">
         <h3>2. Data STNK</h3>
         <button
+          id="btn-sale-stnk-back"
+          data-testid="button-sale-stnk-back"
           type="button"
           className="dash-btn outline sm"
           onClick={onBack}
@@ -318,7 +320,13 @@ export default function SaleStnkStep({
       )}
 
       <div className="dash-modal-actions">
-        <button type="button" className="dash-btn outline" onClick={onBack}>
+        <button
+          id="btn-sale-stnk-prev"
+          data-testid="button-sale-stnk-prev"
+          type="button"
+          className="dash-btn outline"
+          onClick={onBack}
+        >
           ← Kembali
         </button>
         <button

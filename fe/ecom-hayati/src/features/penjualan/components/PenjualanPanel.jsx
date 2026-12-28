@@ -15,10 +15,12 @@ import Loading from '../../../shared/components/Loading';
 import Pager from '../../../shared/components/Pager';
 import Toast from '../../../shared/components/Toast';
 import IconButton from '../../../shared/components/IconButton';
+import Icon from '../../../shared/components/Icon';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import PenjualanDetailModal from './PenjualanDetailModal';
 import KonsumenPickerStep from './KonsumenPickerStep';
 import { isMainDealer } from '../../motor/utils/formatters';
+import '../../motor/styles/motor.css';
 
 const KonsumenTakeSaleFlow = lazy(() => import('./KonsumenTakeSaleFlow.jsx'));
 
@@ -274,6 +276,8 @@ function PenjualanPanel({
         <div className="penjualan-head-actions">
           <span className="dash-badge">{meta.total} transaksi</span>
           <button
+            id="btn-penjualan-refresh"
+            data-testid="button-penjualan-refresh"
             type="button"
             className="dash-btn outline sm"
             disabled={loading}
@@ -322,49 +326,109 @@ function PenjualanPanel({
           value={query}
           onChange={(e) => { setQuery(e.target.value); setPage(1); }}
         />
-        <select
-          id="penjualan-filter-status"
-          className="dash-input dash-select-filter"
-          value={status}
-          onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-        >
-          <option value="">Semua status</option>
-          {Object.entries(STATUS).map(([key, cfg]) => (
-            <option key={key} value={key}>{cfg.label}</option>
-          ))}
-        </select>
-        {canFilterDealer && (
+        <div className="motor-filter-group">
           <select
-            id="penjualan-filter-dealer"
+            id="penjualan-filter-status"
             className="dash-input dash-select-filter"
-            value={dealerId}
-            aria-label="Filter dealer"
-            onChange={(e) => { setDealerId(e.target.value); setPage(1); }}
+            value={status}
+            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           >
-            <option value="">Semua dealer</option>
-            {sortedDealers.map((d) => (
-              <option key={d.id} value={d.id}>{d.dealer_name}</option>
+            <option value="">Semua status</option>
+            {Object.entries(STATUS).map(([key, cfg]) => (
+              <option key={key} value={key}>{cfg.label}</option>
             ))}
           </select>
+          {status && (
+            <button
+              id="btn-clear-penjualan-status"
+              type="button"
+              data-testid="button-clear-penjualan-status"
+              className="motor-filter-clear"
+              onClick={() => { setStatus(''); setPage(1); }}
+              title="Hapus filter status"
+              aria-label="Hapus filter status"
+            >
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+        {canFilterDealer && (
+          <div className="motor-filter-group">
+            <select
+              id="penjualan-filter-dealer"
+              className="dash-input dash-select-filter"
+              value={dealerId}
+              aria-label="Filter dealer"
+              onChange={(e) => { setDealerId(e.target.value); setPage(1); }}
+            >
+              <option value="">Semua dealer</option>
+              {sortedDealers.map((d) => (
+                <option key={d.id} value={d.id}>{d.dealer_name}</option>
+              ))}
+            </select>
+            {dealerId && (
+              <button
+                id="btn-clear-penjualan-dealer"
+                type="button"
+                data-testid="button-clear-penjualan-dealer"
+                className="motor-filter-clear"
+                onClick={() => { setDealerId(''); setPage(1); }}
+                title="Hapus filter dealer"
+                aria-label="Hapus filter dealer"
+              >
+                <Icon name="close" size={15} strokeWidth={2.2} />
+              </button>
+            )}
+          </div>
         )}
-        <input
-          id="penjualan-date-from"
-          className="dash-input dash-select-filter"
-          type="date"
-          aria-label="Dari tanggal"
-          value={from}
-          max={to || undefined}
-          onChange={(e) => { setFrom(e.target.value); setPage(1); }}
-        />
-        <input
-          id="penjualan-date-to"
-          className="dash-input dash-select-filter"
-          type="date"
-          aria-label="Sampai tanggal"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => { setTo(e.target.value); setPage(1); }}
-        />
+        <div className="motor-filter-group">
+          <input
+            id="penjualan-date-from"
+            className="dash-input dash-select-filter"
+            type="date"
+            aria-label="Dari tanggal"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => { setFrom(e.target.value); setPage(1); }}
+          />
+          {from && (
+            <button
+              id="btn-clear-penjualan-date-from"
+              type="button"
+              data-testid="button-clear-penjualan-date-from"
+              className="motor-filter-clear"
+              onClick={() => { setFrom(''); setPage(1); }}
+              title="Hapus filter dari tanggal"
+              aria-label="Hapus filter dari tanggal"
+            >
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+        <div className="motor-filter-group">
+          <input
+            id="penjualan-date-to"
+            className="dash-input dash-select-filter"
+            type="date"
+            aria-label="Sampai tanggal"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => { setTo(e.target.value); setPage(1); }}
+          />
+          {to && (
+            <button
+              id="btn-clear-penjualan-date-to"
+              type="button"
+              data-testid="button-clear-penjualan-date-to"
+              className="motor-filter-clear"
+              onClick={() => { setTo(''); setPage(1); }}
+              title="Hapus filter sampai tanggal"
+              aria-label="Hapus filter sampai tanggal"
+            >
+              <Icon name="close" size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (

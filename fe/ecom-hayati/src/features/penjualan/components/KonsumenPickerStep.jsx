@@ -66,6 +66,7 @@ export default function KonsumenPickerStep({
         <h3>Jual Unit — Pilih Konsumen Aktif</h3>
         <button
           id="btn-sale-pick-konsumen-back"
+          data-testid="button-sale-pick-konsumen-back"
           type="button"
           className="dash-btn outline"
           onClick={onCancel}

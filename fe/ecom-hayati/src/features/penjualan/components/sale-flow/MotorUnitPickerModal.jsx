@@ -55,6 +55,8 @@ export default function MotorUnitPickerModal({
           </div>
         </div>
         <button
+          id="btn-sale-unit-modal-close"
+          data-testid="button-sale-unit-modal-close"
           type="button"
           className="dash-modal-close"
           aria-label="Tutup"
@@ -81,7 +83,13 @@ export default function MotorUnitPickerModal({
         colorTestId="select-sale-unit-color"
       >
         {hasActiveFilter && (
-          <button type="button" className="dash-btn outline sm" onClick={resetFilters}>
+          <button
+            id="btn-sale-unit-filter-reset"
+            data-testid="button-sale-unit-filter-reset"
+            type="button"
+            className="dash-btn outline sm"
+            onClick={resetFilters}
+          >
             Reset
           </button>
         )}
@@ -131,6 +139,7 @@ export default function MotorUnitPickerModal({
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <button
+                          id={`btn-pick-sale-unit-${u.id}`}
                           type="button"
                           data-testid={`btn-pick-sale-unit-${u.id}`}
                           className={`dash-btn sm ${isSelected ? 'ok' : 'solid'}`}
