@@ -2,6 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { DASHBOARD_WIDGETS } from '../../../api/authServices';
 
+const PENJUALAN_WIDGET_KEYS = new Set([
+  'totalTransaksiPenjualan',
+  'totalOmzet',
+  'diskon',
+  'totalStatusPenjualan',
+]);
+
 export function useDashboardWidgets({
   can,
   filters,
@@ -32,7 +39,6 @@ export function useDashboardWidgets({
       const params =
         w.key === 'trenPenjualan'
           ? {
-              ...debouncedFilters,
               periode: debouncedTrenFilters.periode || 'harian',
               ...(debouncedTrenFilters.market_name
                 ? { market_name: debouncedTrenFilters.market_name }
@@ -45,9 +51,11 @@ export function useDashboardWidgets({
                 ? { tanggal_sampai: debouncedTrenFilters.tanggal_sampai }
                 : {}),
             }
-          : w.key === 'stokMenipis'
-            ? { ...debouncedFilters, batas: stokBatas }
-            : debouncedFilters;
+          : PENJUALAN_WIDGET_KEYS.has(w.key)
+            ? debouncedFilters
+            : w.key === 'stokMenipis'
+              ? { batas: stokBatas }
+              : {};
       return {
         queryKey: ['dashboard-widget', w.key, params],
         queryFn: async () => {

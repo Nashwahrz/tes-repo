@@ -282,11 +282,12 @@ export default function MotorFilterToolbar({
   colorOptions = [],
   onColorChange,
   colorTestId,
+  className = '',
   style,
   children,
 }) {
   return (
-    <div className="motor-toolbar" style={style}>
+    <div className={`motor-toolbar${className ? ` ${className}` : ''}`} style={style}>
       <input
         type="search"
         data-testid={searchTestId}

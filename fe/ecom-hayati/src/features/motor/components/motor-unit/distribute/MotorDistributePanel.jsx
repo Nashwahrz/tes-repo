@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useDebouncedEffect from '../../../../../shared/hooks/useDebouncedEffect';
 import {
+  getAllMotors,
   getMotorStocksPage,
   distributeMotorUnits,
   errorMessage,
@@ -47,12 +48,27 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   const mainDealer = useMemo(() => dealers.find((d) => isMainDealer(d)) ?? null, [dealers]);
 
   const [mdStocks, setMdStocks] = useState([]);
+  const [allMotors, setAllMotors] = useState([]);
   const [mdMeta, setMdMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
   const [mdPage, setMdPage] = useState(1);
   const [mdSearch, setMdSearch] = useState('');
+  const [mdMarket, setMdMarket] = useState('');
+  const [mdColor, setMdColor] = useState('');
   const [mdStockStatus, setMdStockStatus] = useState('tersedia');
   const [knownMdStocks, setKnownMdStocks] = useState({});
   const [loadingMdStocks, setLoadingMdStocks] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getAllMotors()
+      .then((list) => {
+        if (active) setAllMotors(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [dealerStocksMap, setDealerStocksMap] = useState({});
   const [dealerSummaryMap, setDealerSummaryMap] = useState({});
@@ -73,6 +89,8 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
     targetPage = mdPage,
     searchTerm = mdSearch,
     stockStatus = mdStockStatus,
+    market = mdMarket,
+    color = mdColor,
   ) => {
     if (!mainDealer?.id) {
       setMdStocks([]);
@@ -82,12 +100,21 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
     }
     setLoadingMdStocks(true);
     try {
+      const exactMatches =
+        market && color
+          ? allMotors.filter(
+              (m) => m.market_name === market && m.color_description === color,
+            )
+          : [];
+      const exactItemCode = exactMatches.length === 1 ? exactMatches[0].item_code : '';
+      const effectiveSearch = searchTerm.trim() || (!exactItemCode ? market || color : '');
       const res = await getMotorStocksPage({
         page: targetPage,
         per_page: 10,
         dealer_id: mainDealer.id,
         status_stok: stockStatus,
-        ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+        ...(exactItemCode ? { item_code: exactItemCode } : {}),
+        ...(effectiveSearch ? { search: effectiveSearch } : {}),
       });
       setMdStocks(res.rows);
       setMdMeta(res.meta);
@@ -106,8 +133,8 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
   };
 
   useDebouncedEffect(() => {
-    loadMdStocks(mdPage, mdSearch, mdStockStatus);
-  }, [mainDealer?.id, mdPage, mdSearch, mdStockStatus]);
+    loadMdStocks(mdPage, mdSearch, mdStockStatus, mdMarket, mdColor);
+  }, [mainDealer?.id, mdPage, mdSearch, mdStockStatus, mdMarket, mdColor]);
 
   const loadDealerStocks = async (targetDealerId) => {
     if (!targetDealerId) return;
@@ -290,7 +317,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
       {error && <div className="motor-alert-error">{error}</div>}
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="motor-dist-list">
           {distributions.map((dist, dIdx) => {
             const dealerStocks = dealerStocksMap[dist.dealer_id] ?? [];
             const loadingDealerStocks = !!loadingDealerMap[dist.dealer_id];
@@ -307,14 +334,9 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
             return (
               <div
                 key={dist.key}
-                style={{
-                  padding: 16,
-                  borderRadius: 10,
-                  border: '1px solid #e2e8f0',
-                  background: '#f8fafc',
-                }}
+                className="motor-dist-card"
               >
-                <div className="picker-head-row" style={{ marginBottom: 12 }}>
+                <div className="picker-head-row motor-dist-card-head">
                   <strong>Distribusi Dealer #{dIdx + 1}</strong>
                   {distributions.length > 1 && (
                     <button
@@ -327,7 +349,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                   )}
                 </div>
 
-                <div style={{ maxWidth: 420, marginBottom: 14 }}>
+                <div className="motor-dist-dealer-wrap">
                   <DealerSelect
                     id={`distribute-dealer-id-${dIdx}`}
                     label="1. Pilih Dealer Tujuan"
@@ -341,9 +363,9 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
 
                 {dist.dealer_id && (
                   <>
-                    <div style={{ marginBottom: 16 }}>
-                      <div className="picker-head-row" style={{ marginBottom: 8 }}>
-                        <h4 className="motor-price-detail-title" style={{ margin: 0 }}>
+                    <div className="motor-dist-stock-section">
+                      <div className="picker-head-row motor-dist-stock-head">
+                        <h4 className="motor-price-detail-title motor-dist-stock-title">
                           Stok Dealer Tujuan Saat Ini
                         </h4>
                         {!loadingDealerStocks && dealerStocks.length > 0 && (
@@ -364,24 +386,49 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                         <MotorStockSummary
                           totals={dealerSummaryMap[dist.dealer_id] ?? null}
                           rows={dealerStocks}
-                          style={{ marginBottom: 0 }}
+                          className="motor-dist-stock-summary"
                         />
                       )}
                     </div>
 
-                    <div className="picker-head-row" style={{ marginBottom: 10 }}>
+                    <div className="picker-head-row motor-dist-catalog-head">
                       <strong>2. Tambah Unit untuk Didistribusikan</strong>
                     </div>
 
                     <MdStockCatalogPicker
                       dIdx={dIdx}
                       rows={mdStocks}
+                      filterOptionsSource={allMotors}
                       loading={loadingMdStocks}
                       serverMeta={mdMeta}
                       onPageChange={setMdPage}
                       serverSearch={mdSearch}
                       onServerSearchChange={(q) => {
                         setMdSearch(q);
+                        setMdPage(1);
+                      }}
+                      serverMarketFilter={mdMarket}
+                      onServerMarketChange={(val) => {
+                        setMdMarket(val);
+                        if (
+                          val &&
+                          mdColor &&
+                          !allMotors.some((m) => m.market_name === val && m.color_description === mdColor)
+                        ) {
+                          setMdColor('');
+                        }
+                        setMdPage(1);
+                      }}
+                      serverColorFilter={mdColor}
+                      onServerColorChange={(val) => {
+                        setMdColor(val);
+                        if (
+                          val &&
+                          mdMarket &&
+                          !allMotors.some((m) => m.market_name === mdMarket && m.color_description === val)
+                        ) {
+                          setMdMarket('');
+                        }
                         setMdPage(1);
                       }}
                       serverStockFilter={FILTER_BY_STOCK_STATUS[mdStockStatus] || 'all'}
@@ -413,13 +460,12 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
                       onChangeItems={(entries) => handleSetCatalogItems(dist.key, entries)}
                     />
 
-                    <div className="dash-field" style={{ marginTop: 14, marginBottom: 0 }}>
+                    <div className="dash-field motor-dist-note-field">
                       <label htmlFor={`distribute-catatan-${dIdx}`}>Catatan Distribusi (Opsional)</label>
                       <textarea
                         id={`distribute-catatan-${dIdx}`}
                         data-testid={`input-distribute-catatan-${dIdx}`}
-                        className="dash-input"
-                        style={{ marginBottom: 0 }}
+                        className="dash-input motor-dist-note-input"
                         rows={2}
                         maxLength={255}
                         value={dist.catatan}
@@ -437,13 +483,10 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
         </div>
 
         {validationError && totalUnitsAll > 0 && (
-          <p className="dash-field-error" style={{ marginTop: 10 }}>{validationError}</p>
+          <p className="dash-field-error motor-dist-error">{validationError}</p>
         )}
 
-        <div
-          className="dash-modal-actions"
-          style={{ marginTop: 16 }}
-        >
+        <div className="dash-modal-actions motor-dist-actions">
           <button
             type="submit"
             data-testid="btn-motor-unit-distribute-submit"
@@ -454,7 +497,7 @@ export default function MotorDistributePanel({ dealers = [], onSuccess }) {
               <Spin />
             ) : (
               <>
-                <Icon name="truck" size={15} style={{ flexShrink: 0 }} />
+                <Icon name="truck" size={15} className="motor-dist-submit-icon" />
                 <span>Distribusikan ({totalUnitsAll} Unit)</span>
               </>
             )}

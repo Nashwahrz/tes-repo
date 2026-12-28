@@ -70,7 +70,6 @@ function HomeView({
     ...dealers.filter((d) => isMainDealer(d)),
     ...dealers.filter((d) => !isMainDealer(d)),
   ];
-  const hasFilter = Boolean(dealerId || dateFrom || dateTo);
 
   return (
     <>
@@ -90,85 +89,29 @@ function HomeView({
       </section>
 
       {hasAnyWidget && (
-        <>
-          <div className="dash-card dash-filter-card">
-            <div className="dash-filter-head">
-              <h3><Icon name="grid" size={16} /> Filter Ringkasan Dashboard</h3>
-              <button
-                id="btn-dashboard-refresh"
-                data-testid="button-dashboard-refresh"
-                type="button"
-                className="dash-btn outline sm"
-                disabled={widgetsLoading}
-                onClick={refreshWidgets}
-              >
-                Refresh
-              </button>
-            </div>
-            <div className="dash-toolbar">
-              {canFilterDealer && (
-                <select
-                  id="dashboard-filter-dealer"
-                  className="dash-input dash-select-filter"
-                  value={dealerId}
-                  aria-label="Filter dealer"
-                  onChange={(e) => setDealerId(e.target.value)}
-                >
-                  <option value="">Semua Dealer</option>
-                  {sortedDealers.map((d) => (
-                    <option key={d.id} value={d.id}>{d.dealer_name}</option>
-                  ))}
-                </select>
-              )}
-              <input
-                id="dashboard-date-from"
-                type="date"
-                className="dash-input dash-select-filter"
-                value={dateFrom}
-                max={dateTo || undefined}
-                aria-label="Dari tanggal"
-                onChange={(e) => setDateFrom(e.target.value)}
-              />
-              <input
-                id="dashboard-date-to"
-                type="date"
-                className="dash-input dash-select-filter"
-                value={dateTo}
-                min={dateFrom || undefined}
-                aria-label="Sampai tanggal"
-                onChange={(e) => setDateTo(e.target.value)}
-              />
-              {hasFilter && (
-                <button
-                  id="btn-dashboard-filter-reset"
-                  data-testid="button-dashboard-filter-reset"
-                  type="button"
-                  className="dash-btn outline sm"
-                  onClick={() => {
-                    setDealerId('');
-                    setDateFrom('');
-                    setDateTo('');
-                  }}
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-
-          <DashboardWidgets
-            widgets={widgets}
-            loading={widgetsLoading}
-            canWidget={canWidget}
-            filters={filters}
-            trenFilters={trenFilters}
-            onChangeTrenFilters={setTrenFilters}
-            stokBatas={stokBatas}
-            onChangeStokBatas={setStokBatas}
-            dealerName={dealers.find((d) => String(d.id) === String(dealerId))?.dealer_name}
-            onSelect={onSelect}
-          />
-        </>
+        <DashboardWidgets
+          widgets={widgets}
+          loading={widgetsLoading}
+          canWidget={canWidget}
+          filters={filters}
+          filterControls={{
+            canFilterDealer,
+            sortedDealers,
+            dealerId,
+            onChangeDealerId: setDealerId,
+            dateFrom,
+            onChangeDateFrom: setDateFrom,
+            dateTo,
+            onChangeDateTo: setDateTo,
+            onRefresh: refreshWidgets,
+          }}
+          trenFilters={trenFilters}
+          onChangeTrenFilters={setTrenFilters}
+          stokBatas={stokBatas}
+          onChangeStokBatas={setStokBatas}
+          dealerName={dealers.find((d) => String(d.id) === String(dealerId))?.dealer_name}
+          onSelect={onSelect}
+        />
       )}
 
       {!hasAnyWidget && stats.length > 0 && (

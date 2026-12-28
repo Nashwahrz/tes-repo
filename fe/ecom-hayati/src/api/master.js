@@ -57,12 +57,11 @@ const activeOnly = (rows) => rows.filter((r) => r.status !== false);
 // Pilihan di form konsumen memakai endpoint /aktif (BE: permission <menu>.lihat-aktif, yang dimiliki semua role penambah konsumen;
 // permission <menu>.lihat hanya untuk admin master). Hasil: [{ id, kode, name, status }]
 export const getAgamas = async () => activeOnly(await getMasterOptions('/agamas/aktif'));
-// Tree hierarki pekerjaan (BE: GET /pekerjaans, permission pekerjaans.lihat).
 // Hasil: [{ pekerjaan_code, pekerjaan_name, sequence, type_header, sector_job, is_selectable, children: [...] }]
 let pekerjaanTreeCache = null;
 export const getPekerjaanTree = async () => {
   if (!pekerjaanTreeCache) {
-    pekerjaanTreeCache = api.get('/pekerjaans')
+    pekerjaanTreeCache = api.get('/pekerjaans/aktif')
       .then((res) => res.data?.data ?? [])
       .catch((err) => { pekerjaanTreeCache = null; throw err; });
   }

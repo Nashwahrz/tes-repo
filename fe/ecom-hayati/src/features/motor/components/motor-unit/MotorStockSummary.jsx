@@ -33,7 +33,7 @@ const SUMMARY_CARDS = [
   },
 ];
 
-export default function MotorStockSummary({ totals = null, rows = null, style }) {
+export default function MotorStockSummary({ totals = null, rows = null, className = '', style }) {
   const [openTip, setOpenTip] = useState('');
 
   const computed =
@@ -61,7 +61,7 @@ export default function MotorStockSummary({ totals = null, rows = null, style })
 
   return (
     <div
-      className="motor-stock-summary"
+      className={`motor-stock-summary${className ? ` ${className}` : ''}`}
       style={style}
     >
       {SUMMARY_CARDS.map((card) => {

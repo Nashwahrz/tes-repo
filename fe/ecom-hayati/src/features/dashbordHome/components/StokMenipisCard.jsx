@@ -10,7 +10,7 @@ export default function StokMenipisCard({
   onInfo,
   onViewAll,
 }) {
-  const [statusTab, setStatusTab] = useState('all'); // 'all' | 'habis' | 'menipis'
+  const [statusTab, setStatusTab] = useState('all'); 
   const [search, setSearch] = useState('');
 
   const items = useMemo(() => (Array.isArray(raw?.items) ? raw.items : []), [raw]);
