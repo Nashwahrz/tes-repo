@@ -54,7 +54,7 @@ function PenjualanPanel({
   dealers = [],
   scopeNote,
   presetFilter = null,
-  can = { lihat: true, tambah: true, ubah: false, approve: false, batal: false, revisi: false, takeUnit: false, verifikasiAdh: false },
+  can = { lihat: true, tambah: true, ubah: false, approve: false, batal: false, revisi: false, takeUnit: false, verifikasiAdh: false, logs: false },
   konsumenMode = 'mine',
   konsumenCan = {},
 }) {
@@ -66,6 +66,7 @@ function PenjualanPanel({
   const canRevisi = can.revisi ?? false;
   const canTakeUnit = can.takeUnit ?? false;
   const canVerifikasiAdh = can.verifikasiAdh ?? false;
+  const canLogs = can.logs ?? false;
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, lastPage: 1, total: 0, perPage: 10 });
   const [loading, setLoading] = useState(true);
@@ -381,7 +382,7 @@ function PenjualanPanel({
             )}
           </div>
         )}
-        <div className="motor-filter-group">
+        {/* <div className="motor-filter-group">
           <input
             id="penjualan-date-from"
             className="dash-input dash-select-filter"
@@ -404,8 +405,8 @@ function PenjualanPanel({
               <Icon name="close" size={15} strokeWidth={2.2} />
             </button>
           )}
-        </div>
-        <div className="motor-filter-group">
+        </div> */}
+        {/* <div className="motor-filter-group">
           <input
             id="penjualan-date-to"
             className="dash-input dash-select-filter"
@@ -428,7 +429,7 @@ function PenjualanPanel({
               <Icon name="close" size={15} strokeWidth={2.2} />
             </button>
           )}
-        </div>
+        </div> */}
       </div>
 
       {loading ? (
@@ -601,6 +602,7 @@ function PenjualanPanel({
           canBatal={canBatal}
           canRevisi={canRevisi}
           canVerifikasiAdh={canVerifikasiAdh}
+          canLogs={canLogs}
           canLihatKonsumen={konsumenCan.lihat ?? false}
           onApprove={(row) => {
             setError('');

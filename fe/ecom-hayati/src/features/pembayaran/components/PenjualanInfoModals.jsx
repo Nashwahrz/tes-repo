@@ -1,22 +1,6 @@
-import { useEffect, useState } from 'react';
-import { getMasterByKode } from '../../../api/authServices';
 import DetailModal from '../../../shared/components/DetailModal';
 import { googleMapsUrl } from '../../../shared/utils/maps';
 import { tglLahirOf } from '../../konsumen/form/konsumenFormConfig';
-
-const EMPTY_STNK_GEO = {
-  provinsi: '',
-  kabupaten: '',
-  kecamatan: '',
-  kelurahan: '',
-};
-
-const lookup = (path, kode) =>
-  kode
-    ? getMasterByKode(path, kode)
-        .then((res) => res?.name ?? String(kode))
-        .catch(() => String(kode))
-    : Promise.resolve('');
 
 export default function PenjualanInfoModals({
   refLabel,
@@ -30,27 +14,6 @@ export default function PenjualanInfoModals({
   onCloseMotor,
   onCloseStnk,
 }) {
-  const [stnkGeo, setStnkGeo] = useState(EMPTY_STNK_GEO);
-
-  useEffect(() => {
-    if (!showStnk || !stnk) {
-      setStnkGeo(EMPTY_STNK_GEO);
-      return undefined;
-    }
-    let active = true;
-    Promise.all([
-      lookup('/provinsis', stnk.fk_provinsi),
-      lookup('/kabupaten-kotas', stnk.fk_kabupaten_kota),
-      lookup('/kecamatans', stnk.fk_kecamatan),
-      lookup('/kelurahans', stnk.fk_kelurahan),
-    ]).then(([provinsi, kabupaten, kecamatan, kelurahan]) => {
-      if (active) setStnkGeo({ provinsi, kabupaten, kecamatan, kelurahan });
-    });
-    return () => {
-      active = false;
-    };
-  }, [showStnk, stnk]);
-
   const motor = motorUnit?.motor ?? null;
 
   return (
@@ -141,10 +104,10 @@ export default function PenjualanInfoModals({
             ['Hubungan', stnk.relation, false],
             ['Alamat STNK', stnk.alamat, false],
             ['RT / RW', `${stnk.rt} / ${stnk.rw}`, false],
-            ['Kelurahan / Desa', stnkGeo.kelurahan || stnk.fk_kelurahan, false],
-            ['Kecamatan', stnkGeo.kecamatan || stnk.fk_kecamatan, false],
-            ['Kabupaten / Kota', stnkGeo.kabupaten || stnk.fk_kabupaten_kota, false],
-            ['Provinsi', stnkGeo.provinsi || stnk.fk_provinsi, false],
+            ['Kelurahan / Desa', stnk.fk_kelurahan, false],
+            ['Kecamatan', stnk.fk_kecamatan, false],
+            ['Kabupaten / Kota', stnk.fk_kabupaten_kota, false],
+            ['Provinsi', stnk.fk_provinsi, false],
           ]}
           onClose={onCloseStnk}
         />

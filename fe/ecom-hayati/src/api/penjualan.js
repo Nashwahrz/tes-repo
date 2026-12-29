@@ -30,6 +30,11 @@ export const takeUnitPenjualan = async (id) =>
 export const verifikasiAdhPenjualan = async (id, payload = {}) =>
   (await api.post(`/penjualan/${id}/verifikasi-adh`, payload)).data;
 
+export const getPenjualanDetailLogs = async (id, params = {}) => {
+  const response = await api.get(`/penjualan/${id}/logs`, { params });
+  return toPage(response.data);
+};
+
 export const downloadFakturPenjualanPdf = async (id, noSpk = '') => {
   const res = await api.get(`/penjualan/${id}/faktur-pdf`, {
     responseType: 'blob',

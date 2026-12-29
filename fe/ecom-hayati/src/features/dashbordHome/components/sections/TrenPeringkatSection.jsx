@@ -145,7 +145,7 @@ export default function TrenPeringkatSection({
                 Lihat semua
               </button>
             </div>
-            <input
+            {/* <input
               id="top-motor-search"
               data-testid="input-top-motor-search"
               type="search"
@@ -153,7 +153,7 @@ export default function TrenPeringkatSection({
               value={motorQuery}
               onChange={(e) => setMotorQuery(e.target.value)}
               placeholder="Cari model atau kode motor..."
-            />
+            /> */}
             {topMotorRows.length === 0 ? (
               <p className="dash-empty">Belum ada data motor terlaris.</p>
             ) : (() => {

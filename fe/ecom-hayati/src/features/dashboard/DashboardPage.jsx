@@ -266,6 +266,7 @@ function DashboardPage() {
                     revisi:   can('penjualan.approve'),
                     takeUnit: can('penjualan.take-unit'),
                     verifikasiAdh: can('penjualan.verifikasi-adh'),
+                    logs: can('penjualan.logs'),
                   }}
                   konsumenMode={konsumenMode}
                   konsumenCan={{
