@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react';
-import { getKonsumen, getMasterByKode, ktpUrl } from '../../../api/authServices';
+import {
+  errorMessage,
+  getKonsumen,
+  getPenjualanDetailLogs,
+  ktpUrl,
+} from '../../../api/authServices';
 import DetailModal from '../../../shared/components/DetailModal';
 import ImagePreviewModal from '../../../shared/components/ImagePreviewModal';
+import Loading from '../../../shared/components/Loading';
+import Toast from '../../../shared/components/Toast';
 import { fmtWaktu } from '../../../shared/utils/formatDate';
 import { googleMapsUrl } from '../../../shared/utils/maps';
 import { tglLahirOf } from '../../konsumen/form/konsumenFormConfig';
 
 const rupiah = (n) => `Rp ${new Intl.NumberFormat('id-ID').format(Number(n) || 0)}`;
+
+const fmtLogStatus = (log) => {
+  const awal = log.status_awal ?? log.old_status;
+  const akhir = log.status_akhir ?? log.new_status ?? log.status;
+  if (awal && akhir) return `${awal} → ${akhir}`;
+  return akhir ?? awal ?? '-';
+};
 
 export default function PenjualanDetailModal({
   row,
@@ -16,6 +30,7 @@ export default function PenjualanDetailModal({
   canBatal = false,
   canRevisi = false,
   canVerifikasiAdh = false,
+  canLogs = false,
   canLihatKonsumen = false,
   onApprove,
   onCancel,
@@ -25,9 +40,11 @@ export default function PenjualanDetailModal({
 }) {
   const [showStnkModal, setShowStnkModal] = useState(false);
   const [showKonsumenModal, setShowKonsumenModal] = useState(false);
-  const [stnkGeo, setStnkGeo] = useState({ provinsi: '', kabupaten: '', kecamatan: '', kelurahan: '' });
   const [konsumenDetail, setKonsumenDetail] = useState(null);
   const [ktpPreviewOpen, setKtpPreviewOpen] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState('');
 
   const rawPembeli = row?.pembeli ?? row?.konsumen ?? null;
   const pembeli = rawPembeli
@@ -65,28 +82,28 @@ export default function PenjualanDetailModal({
   }, [row, canLihatKonsumen]);
 
   useEffect(() => {
-    const geoSrc = stnkData ?? stnk;
-    if (!showStnkModal || !geoSrc) {
-      setStnkGeo({ provinsi: '', kabupaten: '', kecamatan: '', kelurahan: '' });
+    setLogs([]);
+    setLogsError('');
+    if (!row?.id || !canLogs) {
+      setLogsLoading(false);
       return undefined;
     }
     let active = true;
-    const lookup = (path, kode) =>
-      kode ? getMasterByKode(path, kode).then((res) => res?.name ?? String(kode)).catch(() => String(kode)) : Promise.resolve('');
-
-    Promise.all([
-      lookup('/provinsis', geoSrc.fk_provinsi),
-      lookup('/kabupaten-kotas', geoSrc.fk_kabupaten_kota),
-      lookup('/kecamatans', geoSrc.fk_kecamatan),
-      lookup('/kelurahans', geoSrc.fk_kelurahan),
-    ]).then(([provinsi, kabupaten, kecamatan, kelurahan]) => {
-      if (active) setStnkGeo({ provinsi, kabupaten, kecamatan, kelurahan });
-    });
-
+    setLogsLoading(true);
+    getPenjualanDetailLogs(row.id, { per_page: 50 })
+      .then((res) => {
+        if (active) setLogs(Array.isArray(res?.rows) ? res.rows : []);
+      })
+      .catch((err) => {
+        if (active) setLogsError(errorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLogsLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [showStnkModal, stnkData, stnk]);
+  }, [row?.id, canLogs]);
 
   if (!row) return null;
 
@@ -259,10 +276,10 @@ export default function PenjualanDetailModal({
         ['Hubungan', stnk.relation ?? stnkData?.hubungan ?? stnk.hubungan ?? '-', false],
         ['Alamat STNK', stnk.alamat ?? '-', false],
         ['RT / RW', stnkData ? `${stnkData?.rt || '-'} / ${stnkData?.rw || '-'}` : '-', false],
-        ['Kelurahan / Desa', stnkGeo.kelurahan || stnkData?.fk_kelurahan || '-', false],
-        ['Kecamatan', stnkGeo.kecamatan || stnkData?.fk_kecamatan || '-', false],
-        ['Kabupaten / Kota', stnkGeo.kabupaten || stnkData?.fk_kabupaten_kota || '-', false],
-        ['Provinsi', stnkGeo.provinsi || stnkData?.fk_provinsi || '-', false],
+        ['Kelurahan / Desa', stnkData?.fk_kelurahan || stnk.fk_kelurahan || '-', false],
+        ['Kecamatan', stnkData?.fk_kecamatan || stnk.fk_kecamatan || '-', false],
+        ['Kabupaten / Kota', stnkData?.fk_kabupaten_kota || stnk.fk_kabupaten_kota || '-', false],
+        ['Provinsi', stnkData?.fk_provinsi || stnk.fk_provinsi || '-', false],
       ]
     : [];
 
@@ -372,7 +389,44 @@ export default function PenjualanDetailModal({
         actions={modalActions}
         showCloseButton={!isPending}
         onClose={onClose}
-      />
+      >
+        {canLogs && (
+          <div className="penjualan-log-section" data-testid="penjualan-detail-logs">
+            <h4 className="penjualan-log-title">Riwayat Log Penjualan</h4>
+            <Toast kind="error" message={logsError} onClose={() => setLogsError('')} />
+            {logsLoading ? (
+              <Loading rows={3} />
+            ) : logs.length === 0 ? (
+              <p className="dash-empty penjualan-log-empty">Belum ada riwayat log penjualan.</p>
+            ) : (
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead>
+                    <tr>
+                      <th>Waktu</th>
+                      <th>Aktivitas</th>
+                      <th>Status</th>
+                      <th>Catatan</th>
+                      <th>Oleh</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {logs.map((m, idx) => (
+                      <tr key={m.id ?? idx}>
+                        <td>{fmtWaktu(m.created_at ?? m.waktu)}</td>
+                        <td>{m.deskripsi ?? m.aksi ?? m.jenis_pergerakan ?? m.event ?? m.activity ?? '-'}</td>
+                        <td>{fmtLogStatus(m)}</td>
+                        <td>{m.catatan ?? m.note ?? m.keterangan ?? '-'}</td>
+                        <td>{m.user?.name ?? m.pelaku?.name ?? m.causer?.name ?? m.oleh ?? 'Sistem'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </DetailModal>
 
       {showKonsumenModal && pembeli && (
         <DetailModal

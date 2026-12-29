@@ -271,7 +271,7 @@ export default function PembayaranPanel({
                 )}
               </div>
             )}
-            <div className="motor-filter-group">
+            {/* <div className="motor-filter-group">
               <input
                 id="filter-pembayaran-from"
                 type="date"
@@ -300,8 +300,8 @@ export default function PembayaranPanel({
                   <Icon name="close" size={15} strokeWidth={2.2} />
                 </button>
               )}
-            </div>
-            <div className="motor-filter-group">
+            </div> */}
+            {/* <div className="motor-filter-group">
               <input
                 id="filter-pembayaran-to"
                 type="date"
@@ -330,7 +330,7 @@ export default function PembayaranPanel({
                   <Icon name="close" size={15} strokeWidth={2.2} />
                 </button>
               )}
-            </div>
+            </div> */}
           </div>
 
           {loading ? (
