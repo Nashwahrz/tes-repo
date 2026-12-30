@@ -14658,7 +14658,7 @@
         },
         "/penjualan/motor-stocks": {
             "get": {
-                "operationId": "motorStock.index_198",
+                "operationId": "motorStock.index_199",
                 "tags": [
                     "MotorStock"
                 ],
@@ -14838,7 +14838,7 @@
         },
         "/penjualan/motor-stocks/{id}": {
             "get": {
-                "operationId": "motorStock.show_199",
+                "operationId": "motorStock.show_200",
                 "tags": [
                     "MotorStock"
                 ],
@@ -18142,7 +18142,7 @@
         },
         "/penjualan/motor-units": {
             "get": {
-                "operationId": "motorUnit.index_200",
+                "operationId": "motorUnit.index_201",
                 "tags": [
                     "MotorUnit"
                 ],
@@ -18274,7 +18274,7 @@
         },
         "/penjualan/motor-units/{id}/price": {
             "get": {
-                "operationId": "motorUnit.price_201",
+                "operationId": "motorUnit.price_202",
                 "summary": "Cek harga unit fisik motor (otomatis cocokkan tahun dari nomor rangka atau pilih tahun_produksi & jenis_bbn)",
                 "tags": [
                     "MotorUnit"
@@ -22431,6 +22431,121 @@
                                         "message": {
                                             "type": "string",
                                             "const": "Faktur belum terbit. Silakan lakukan take unit terlebih dahulu."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Data transaksi penjualan tidak ditemukan."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/penjualan/{id}/laporan-adh-pdf": {
+            "get": {
+                "operationId": "penjualan.laporanAdhPdf",
+                "tags": [
+                    "Penjualan"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "500": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gagal membuat PDF laporan verifikasi ADH."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "max-age=0"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Laporan penyelesaian penjualan belum tersedia. Transaksi harus diverifikasi oleh ADH terlebih dahulu."
                                         }
                                     },
                                     "required": [
