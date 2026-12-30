@@ -385,6 +385,41 @@ class PenjualanController extends Controller
         }
     }
 
+    public function laporanAdhPdf(Request $request, int $id)
+    {
+        try {
+            $penjualan = $this->service->findById($id, $request->user());
+            if (! $penjualan) {
+                return $this->response->notFound('Data transaksi penjualan tidak ditemukan.');
+            }
+
+            if ($penjualan->status_adh !== \App\Models\Penjualan::STATUS_ADH_TERVERIFIKASI) {
+                return $this->response->error(
+                    'Laporan penyelesaian penjualan belum tersedia. Transaksi harus diverifikasi oleh ADH terlebih dahulu.',
+                    422
+                );
+            }
+
+            $pdfContent = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.penjualan_laporan_adh', [
+                'penjualan' => $penjualan,
+            ])->setPaper('a4', 'portrait')->output();
+
+            $safeSpk  = preg_replace('/[^A-Za-z0-9._-]/', '_', $penjualan->no_spk);
+            $fileName = "Laporan_Penyelesaian_Penjualan_{$safeSpk}.pdf";
+
+            return response($pdfContent, 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+                'Cache-Control'       => 'max-age=0',
+            ]);
+        } catch (Throwable $e) {
+            Log::error("Gagal membuat PDF laporan verifikasi ADH penjualan ID {$id}: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->response->serverError('Gagal membuat PDF laporan verifikasi ADH.');
+        }
+    }
+
     public function logs(Request $request): JsonResponse
     {
         try {

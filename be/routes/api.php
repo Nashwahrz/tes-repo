@@ -320,6 +320,7 @@ use Illuminate\Support\Facades\Route;
             Route::post('/{id}/bayar', [PembayaranController::class, 'store'])->whereNumber('id')->middleware('permission:pembayaran.bayar');
             Route::post('/{id}/verifikasi-adh', [PenjualanController::class, 'verifikasiAdh'])->whereNumber('id')->middleware('permission:penjualan.verifikasi-adh');
             Route::get('/{id}/faktur-pdf', [PenjualanController::class, 'fakturPdf'])->whereNumber('id')->middleware('permission:penjualan.lihat');
+            Route::get('/{id}/laporan-adh-pdf', [PenjualanController::class, 'laporanAdhPdf'])->whereNumber('id')->middleware('permission:penjualan.cetak-laporan-adh');
             Route::get('/{id}/kwitansi-pdf', [PembayaranController::class, 'kwitansiByPenjualanPdf'])->whereNumber('id')->middleware('permission:pembayaran.cetak-kwitansi,penjualan.lihat');
             // Route::post('/{id}/complete', [PenjualanController::class, 'complete'])->whereNumber('id')->middleware('permission:penjualan.selesai');
             Route::post('/{id}/cancel', [PenjualanController::class, 'cancel'])->whereNumber('id')->middleware('permission:penjualan.batal');
